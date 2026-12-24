@@ -1,8 +1,7 @@
+import { games } from '@vibey/catalog';
 import type { GameInfo } from '@vibey/engine';
-import { ticTacToe } from '@vibey/tic-tac-toe';
 
-/** Every game shown in the launcher. Add new games here. */
-export const games: GameInfo[] = [ticTacToe];
+export const findGame = (id?: string) => games.find((game) => game.id === id);
 
 export function playerCount({ minPlayers, maxPlayers }: GameInfo) {
   return minPlayers === maxPlayers

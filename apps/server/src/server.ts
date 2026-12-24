@@ -1,42 +1,41 @@
 import type { Server as HttpServer } from 'node:http';
 import { createAdaptorServer } from '@hono/node-server';
+import { games as allGames } from '@vibey/catalog';
 import { Hono } from 'hono';
 import { Server as SocketServer } from 'socket.io';
 import { createAuth } from './auth.ts';
 import type { Config } from './config.ts';
 import { openDatabase } from './db/index.ts';
+import { createLiveRooms, type LiveServer } from './rooms/live.ts';
+import { Presence } from './rooms/presence.ts';
+import { roomRoutes } from './rooms/routes.ts';
+import { createRoomStore } from './rooms/store.ts';
 
-export interface SocketData {
-  userId: string;
-  name: string;
-}
+/** How long an absent host keeps the role before it passes to someone else. */
+const HOST_GRACE_MS = 60_000;
 
-export function createServer(config: Config) {
+export function createServer(
+  config: Config,
+  { games = allGames, hostGraceMs = HOST_GRACE_MS } = {},
+) {
   const db = openDatabase(config.databaseUrl);
   const auth = createAuth(config, db);
+  const getUserId = async (headers: Headers) => (await auth.api.getSession({ headers }))?.user.id;
 
   const app = new Hono();
-  app.get('/api/health', (c) => c.json({ ok: true }));
-  app.get('/api/login-options', (c) => c.json({ discord: Boolean(config.discord) }));
-  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
-
   const http = createAdaptorServer({ fetch: app.fetch }) as HttpServer;
-
-  const io = new SocketServer<
-    Record<string, never>,
-    Record<string, never>,
-    Record<string, never>,
-    SocketData
-  >(http, {
-    // Browsers do not apply CORS to WebSockets, so other sites are refused here.
+  const io: LiveServer = new SocketServer(http, {
+    // WebSocket only: browsers always send their origin with it, unlike the default polling.
+    // CORS does not cover WebSockets, so other sites are refused here.
+    transports: ['websocket'],
     allowRequest: (req, done) => done(null, req.headers.origin === config.appUrl),
   });
   io.use(async (socket, next) => {
     try {
       const headers = new Headers({ cookie: socket.handshake.headers.cookie ?? '' });
-      const session = await auth.api.getSession({ headers });
-      if (!session) return next(new Error('Not signed in'));
-      socket.data = { userId: session.user.id, name: session.user.name };
+      const userId = await getUserId(headers);
+      if (!userId) return next(new Error('Not signed in'));
+      socket.data.userId = userId;
       next();
     } catch (error) {
       console.error('Could not check a socket session', error);
@@ -44,11 +43,22 @@ export function createServer(config: Config) {
     }
   });
 
+  const presence = new Presence();
+  const store = createRoomStore(db, presence, games);
+  const live = createLiveRooms(io, store, presence, hostGraceMs);
+
+  app.get('/api/health', (c) => c.json({ ok: true }));
+  app.get('/api/login-options', (c) => c.json({ discord: Boolean(config.discord) }));
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+  app.route('/api/rooms', roomRoutes(store, live.publish, getUserId, config.appUrl));
+
   return {
     http,
     io,
     async close() {
       await io.close();
+      await live.settled();
+      live.close();
       await db.$client.end();
     },
   };

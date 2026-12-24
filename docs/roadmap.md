@@ -19,9 +19,9 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 
 ## 3. Rooms
 
-- [ ] Create, join and leave a room; invite links; public or private
-- [ ] Host controls, and passing the host role on
-- [ ] Several rooms running at once
+- [x] Create, join and leave a room; invite links; public or private
+- [x] Host controls, and passing the host role on
+- [x] Several rooms running at once
 
 ## 4. Engine, proved with tic-tac-toe
 
@@ -31,6 +31,7 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 - [ ] Reconnect to a game in progress
 - [ ] Pause a game, list paused games, and resume them ([0006](decisions/0006-pausing-games.md))
 - [ ] Load a game saved by an older version
+- [ ] Keep the two-player browser check in the repo with Playwright
 - [ ] Automated tests using a small dummy game: 10 players and hidden information
 
 ## 5. First online release
@@ -38,6 +39,8 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 - [ ] Test Fly.io auto-stop with quiet open connections
 - [ ] Deploy to Fly.io and Neon
 - [ ] Choose an email provider; add verification and password reset
+- [ ] Disconnect idle tabs, so they do not keep the server awake
+- [ ] Clean up abandoned rooms
 - [ ] Rate limits on login and room creation; database backups
 
 ## 6. First full game: Catan-style

@@ -10,5 +10,6 @@ One short file per decision. To change an accepted decision, add a new record an
 | [0004](0004-accounts.md)             | Discord and email/password login                  | Accepted |
 | [0005](0005-games-as-packages.md)    | Each game is its own package, for 2 to 10 players | Accepted |
 | [0006](0006-pausing-games.md)        | Unfinished games can be paused and resumed        | Accepted |
+| [0007](0007-rooms.md)                | How rooms work                                    | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.

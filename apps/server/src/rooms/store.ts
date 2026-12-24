@@ -1,0 +1,189 @@
+import { randomInt } from 'node:crypto';
+import type { GameInfo } from '@vibey/engine';
+import type { RoomLists, RoomView } from '@vibey/protocol';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import type { Database } from '../db/index.ts';
+import { room, roomMember, user } from '../db/schema.ts';
+import type { Presence } from './presence.ts';
+
+/** A refusal the player should see, with the HTTP status to send. */
+export class RoomError extends Error {
+  status: 400 | 403 | 404 | 409;
+  constructor(status: RoomError['status'], message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// No lookalikes such as 0/O or 1/l. Ten characters are too many to guess.
+const CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
+const newCode = () =>
+  Array.from({ length: 10 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
+
+type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+export function createRoomStore(db: Database, presence: Presence, games: GameInfo[]) {
+  const findGame = (id: string) => games.find((game) => game.id === id);
+
+  async function load(codes: string[]): Promise<RoomView[]> {
+    if (codes.length === 0) return [];
+    const rows = await db
+      .select({ room, userId: user.id, name: user.name })
+      .from(room)
+      .innerJoin(roomMember, eq(roomMember.roomCode, room.code))
+      .innerJoin(user, eq(user.id, roomMember.userId))
+      .where(and(inArray(room.code, codes), eq(roomMember.removed, false)))
+      .orderBy(asc(room.createdAt), asc(room.code), asc(roomMember.joinedAt), asc(user.id));
+
+    const views = new Map<string, RoomView>();
+    for (const row of rows) {
+      const { code, gameId, hostId, isPublic } = row.room;
+      const game = findGame(gameId);
+      if (!game) continue;
+      let view = views.get(code);
+      if (!view) {
+        view = { code, gameId, hostId, isPublic, maxPlayers: game.maxPlayers, players: [] };
+        views.set(code, view);
+      }
+      const online = presence.isOnline(code, row.userId);
+      view.players.push({ id: row.userId, name: row.name, online });
+    }
+    return [...views.values()];
+  }
+
+  async function get(code: string): Promise<RoomView> {
+    const [view] = await load([code]);
+    if (!view) throw new RoomError(404, 'This room no longer exists.');
+    return view;
+  }
+
+  /** Locks the room, so simultaneous joins, leaves and host changes happen one at a time. */
+  function change<T>(
+    code: string,
+    action: (tx: Tx, locked: typeof room.$inferSelect) => Promise<T>,
+  ) {
+    return db.transaction(async (tx) => {
+      const [locked] = await tx.select().from(room).where(eq(room.code, code)).for('update');
+      if (!locked) throw new RoomError(404, 'This room no longer exists.');
+      return action(tx, locked);
+    });
+  }
+
+  const currentMembers = (tx: Tx, code: string) =>
+    tx
+      .select({ userId: roomMember.userId })
+      .from(roomMember)
+      .where(and(eq(roomMember.roomCode, code), eq(roomMember.removed, false)))
+      .orderBy(asc(roomMember.joinedAt), asc(roomMember.userId));
+
+  const memberRow = (code: string, userId: string) =>
+    and(eq(roomMember.roomCode, code), eq(roomMember.userId, userId));
+
+  function requireHost(locked: { hostId: string }, userId: string) {
+    if (locked.hostId !== userId) throw new RoomError(403, 'Only the host can do that.');
+  }
+
+  async function requireOtherMember(tx: Tx, code: string, userId: string, otherId: string) {
+    const members = await currentMembers(tx, code);
+    if (otherId === userId || !members.some((member) => member.userId === otherId)) {
+      throw new RoomError(400, 'That player is not in the room.');
+    }
+  }
+
+  return {
+    get,
+
+    async list(userId: string, gameId?: string): Promise<RoomLists> {
+      const joined = await db
+        .select({ code: roomMember.roomCode })
+        .from(roomMember)
+        .where(and(eq(roomMember.userId, userId), eq(roomMember.removed, false)));
+      const mineCodes = new Set(joined.map((row) => row.code));
+      const active = presence.activeRooms();
+      const views = await load([...new Set([...mineCodes, ...active])]);
+      const wanted = views.filter((view) => !gameId || view.gameId === gameId);
+      return {
+        mine: wanted.filter((view) => mineCodes.has(view.code)),
+        open: wanted.filter(
+          (view) =>
+            view.isPublic && !mineCodes.has(view.code) && view.players.length < view.maxPlayers,
+        ),
+      };
+    },
+
+    async create(userId: string, gameId: string, isPublic: boolean) {
+      if (!findGame(gameId)) throw new RoomError(400, "We don't have that game.");
+      const code = newCode();
+      await db.transaction(async (tx) => {
+        await tx.insert(room).values({ code, gameId, hostId: userId, isPublic });
+        await tx.insert(roomMember).values({ roomCode: code, userId });
+      });
+      return get(code);
+    },
+
+    /** Joining a room you are already in is fine and changes nothing. */
+    join: (code: string, userId: string) =>
+      change(code, async (tx, locked) => {
+        const [existing] = await tx.select().from(roomMember).where(memberRow(code, userId));
+        if (existing?.removed) throw new RoomError(403, 'The host removed you from this room.');
+        if (existing) return;
+        const members = await currentMembers(tx, code);
+        if (members.length >= (findGame(locked.gameId)?.maxPlayers ?? 0)) {
+          throw new RoomError(409, 'This room is full.');
+        }
+        // The current time, not the transaction start, so waiting for the lock keeps the join order right.
+        await tx
+          .insert(roomMember)
+          .values({ roomCode: code, userId, joinedAt: sql`clock_timestamp()` });
+      }),
+
+    /** The last player out deletes the room. A leaving host hands over to someone else. */
+    leave: (code: string, userId: string) =>
+      change(code, async (tx, locked) => {
+        const left = await tx
+          .delete(roomMember)
+          .where(and(memberRow(code, userId), eq(roomMember.removed, false)))
+          .returning();
+        if (left.length === 0) return;
+        const members = await currentMembers(tx, code);
+        const next = members.find((m) => presence.isOnline(code, m.userId)) ?? members[0];
+        if (!next) await tx.delete(room).where(eq(room.code, code));
+        else if (locked.hostId === userId) {
+          await tx.update(room).set({ hostId: next.userId }).where(eq(room.code, code));
+        }
+      }),
+
+    setPublic: (code: string, userId: string, isPublic: boolean) =>
+      change(code, async (tx, locked) => {
+        requireHost(locked, userId);
+        await tx.update(room).set({ isPublic }).where(eq(room.code, code));
+      }),
+
+    removePlayer: (code: string, userId: string, otherId: string) =>
+      change(code, async (tx, locked) => {
+        requireHost(locked, userId);
+        await requireOtherMember(tx, code, userId, otherId);
+        await tx.update(roomMember).set({ removed: true }).where(memberRow(code, otherId));
+      }),
+
+    makeHost: (code: string, userId: string, otherId: string) =>
+      change(code, async (tx, locked) => {
+        requireHost(locked, userId);
+        await requireOtherMember(tx, code, userId, otherId);
+        await tx.update(room).set({ hostId: otherId }).where(eq(room.code, code));
+      }),
+
+    /** Hands the room to an online player if the host is away. Returns whether it changed. */
+    replaceAwayHost: (code: string) =>
+      change(code, async (tx, locked) => {
+        if (presence.isOnline(code, locked.hostId)) return false;
+        const members = await currentMembers(tx, code);
+        const next = members.find((m) => presence.isOnline(code, m.userId));
+        if (!next) return false;
+        await tx.update(room).set({ hostId: next.userId }).where(eq(room.code, code));
+        return true;
+      }),
+  };
+}
+
+export type RoomStore = ReturnType<typeof createRoomStore>;

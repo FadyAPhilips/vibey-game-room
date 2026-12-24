@@ -1,20 +1,76 @@
-import { Link, useParams } from 'react-router';
-import { games, playerCount } from '../games.ts';
+import type { GameInfo } from '@vibey/engine';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { messageFrom, rooms } from '../api.ts';
+import { RoomList } from '../components/RoomList.tsx';
+import { useRoomLists } from '../components/useRoomLists.ts';
+import { findGame, playerCount } from '../games.ts';
 
 export function GameMenu() {
-  const { gameId } = useParams();
-  const game = games.find((g) => g.id === gameId);
-  if (!game) return <p>We don't have that game.</p>;
+  const game = findGame(useParams().gameId);
+  return game ? <Menu key={game.id} game={game} /> : <p>We don't have that game.</p>;
+}
+
+function Menu({ game }: { game: GameInfo }) {
+  const navigate = useNavigate();
+  const { lists, error, refresh } = useRoomLists(game.id);
+  const [isPublic, setIsPublic] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [createError, setCreateError] = useState('');
+
+  async function create() {
+    setBusy(true);
+    setCreateError('');
+    try {
+      const room = await rooms.create(game.id, isPublic);
+      navigate(`/rooms/${room.code}`);
+    } catch (cause) {
+      setCreateError(messageFrom(cause));
+      setBusy(false);
+    }
+  }
 
   return (
     <>
       <Link to="/">← All games</Link>
       <h1>{game.name}</h1>
-      <p>{game.description}</p>
-      <p>{playerCount(game)}</p>
-      <p className="empty">
-        Online rooms and paused games will appear here. They aren't built yet.
+      <p>
+        {game.description} {playerCount(game)}.
       </p>
+
+      <section className="actions">
+        <button type="button" onClick={create} disabled={busy}>
+          Create a room
+        </button>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={isPublic}
+            onChange={(event) => setIsPublic(event.target.checked)}
+          />
+          Public: anyone can find and join it
+        </label>
+      </section>
+      {createError && <p role="alert">{createError}</p>}
+      {error && <p role="alert">{error}</p>}
+
+      {lists && lists.mine.length > 0 && (
+        <section>
+          <h2>Your rooms</h2>
+          <RoomList rooms={lists.mine} />
+        </section>
+      )}
+
+      <section>
+        <div className="heading">
+          <h2>Public rooms</h2>
+          <button type="button" className="quiet" onClick={refresh}>
+            Refresh
+          </button>
+        </div>
+        {lists && lists.open.length > 0 && <RoomList rooms={lists.open} />}
+        {lists?.open.length === 0 && <p className="empty">No public rooms are open right now.</p>}
+      </section>
     </>
   );
 }

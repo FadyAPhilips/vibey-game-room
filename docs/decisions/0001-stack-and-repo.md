@@ -18,7 +18,9 @@ A small team is building several turn-based games that share accounts, lobbies a
 apps/web          launcher, lobby, game screens
 apps/server       accounts, rooms, live games
 packages/engine   interface and helpers shared by all games
+packages/protocol messages shared by the web app and server
 games/<name>      one package per game: rules, UI, tests
+games/catalog     list of every playable game
 docs/             decisions, roadmap, game specs
 ```
 

@@ -10,6 +10,9 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",
+    "@vibey/catalog": "*",
+    "@vibey/engine": "*",
+    "@vibey/protocol": "*",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.5",

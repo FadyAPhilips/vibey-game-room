@@ -2,6 +2,7 @@ import { Link, Route, Routes } from 'react-router';
 import { auth } from './auth.ts';
 import { GameMenu } from './pages/GameMenu.tsx';
 import { Launcher } from './pages/Launcher.tsx';
+import { Room } from './pages/Room.tsx';
 import { SignIn } from './pages/SignIn.tsx';
 
 export function App() {
@@ -36,6 +37,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Launcher />} />
           <Route path="/games/:gameId" element={<GameMenu />} />
+          <Route path="/rooms/:code" element={<Room userId={session.user.id} />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

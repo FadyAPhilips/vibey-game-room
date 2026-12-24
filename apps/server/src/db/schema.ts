@@ -1,6 +1,6 @@
-import { boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, index, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 
-// These four tables are defined by Better Auth. Their field names must match what it expects.
+// The user, session, account and verification tables are defined by Better Auth. Their field names must match what it expects.
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => time('created_at').notNull().defaultNow();
@@ -66,4 +66,37 @@ export const verification = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [index('verification_identifier_idx').on(table.identifier)],
+);
+
+export const room = pgTable(
+  'room',
+  {
+    code: text('code').primaryKey(),
+    gameId: text('game_id').notNull(),
+    hostId: text('host_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    isPublic: boolean('is_public').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (table) => [index('room_host_id_idx').on(table.hostId)],
+);
+
+export const roomMember = pgTable(
+  'room_member',
+  {
+    roomCode: text('room_code')
+      .notNull()
+      .references(() => room.code, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    joinedAt: time('joined_at').notNull().defaultNow(),
+    /** Set when the host removes someone. The row stays so the invite link stops working for them. */
+    removed: boolean('removed').notNull().default(false),
+  },
+  (table) => [
+    primaryKey({ columns: [table.roomCode, table.userId] }),
+    index('room_member_user_id_idx').on(table.userId),
+  ],
 );
