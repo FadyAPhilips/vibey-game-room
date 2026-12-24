@@ -22,10 +22,10 @@ export function createLiveRooms(
 
   async function send(code: string) {
     try {
-      const view = await store.get(code);
+      const view = await store.open(code);
       const members = new Set(view.players.map((player) => player.id));
       for (const socket of await io.in(code).fetchSockets()) {
-        if (members.has(socket.data.userId)) socket.emit('room', view);
+        if (members.has(socket.data.userId)) socket.emit('room', view.viewFor(socket.data.userId));
         else {
           socket.emit('removed');
           socket.disconnect();
@@ -88,7 +88,7 @@ export function createLiveRooms(
       socket.data.watching = code;
       let isMember = false;
       try {
-        const view = await store.get(code);
+        const view = await store.get(code, userId);
         isMember = view.players.some((player) => player.id === userId);
       } catch (error) {
         if (!(error instanceof RoomError)) console.error(`Could not open room ${code}`, error);

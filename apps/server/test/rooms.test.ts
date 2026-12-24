@@ -2,9 +2,10 @@ import type { RoomLists, RoomView } from '@vibey/protocol';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { createServer } from '../src/server.ts';
 import { listen, newPlayer } from './helpers.ts';
+import { highCard } from './high-card.ts';
 import { testConfig } from './test-config.ts';
 
-const trio = { id: 'trio', name: 'Trio', description: '', minPlayers: 2, maxPlayers: 3 };
+const trio = { ...highCard, id: 'trio', name: 'Trio', maxPlayers: 3 };
 const start = () => createServer(testConfig, { games: [trio], hostGraceMs: 150 });
 
 const server = start();

@@ -1,4 +1,15 @@
-import { boolean, index, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 
 // The user, session, account and verification tables are defined by Better Auth. Their field names must match what it expects.
 
@@ -98,5 +109,30 @@ export const roomMember = pgTable(
   (table) => [
     primaryKey({ columns: [table.roomCode, table.userId] }),
     index('room_member_user_id_idx').on(table.userId),
+  ],
+);
+
+export const match = pgTable(
+  'match',
+  {
+    id: text('id').primaryKey(),
+    roomCode: text('room_code')
+      .notNull()
+      .references(() => room.code, { onDelete: 'cascade' }),
+    gameId: text('game_id').notNull(),
+    /** The version of the rules it started with. */
+    gameVersion: integer('game_version').notNull(),
+    /** User ids by seat. */
+    seats: text('seats').array().notNull(),
+    /** Everything the game needs to continue. Contains secrets, so never send it to a browser. */
+    state: jsonb('state').notNull(),
+    startedAt: time('started_at').notNull().defaultNow(),
+    endedAt: time('ended_at'),
+    /** Set when the match ended early because this player left or was removed. */
+    leftBy: text('left_by'),
+  },
+  (table) => [
+    index('match_room_code_idx').on(table.roomCode, table.startedAt),
+    uniqueIndex('match_one_active_per_room').on(table.roomCode).where(sql`ended_at IS NULL`),
   ],
 );

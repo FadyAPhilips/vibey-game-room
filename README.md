@@ -2,7 +2,7 @@
 
 Play our own versions of board games online, with our house rules. Pick a game from the launcher, open a room, and share the invite link.
 
-**Status:** accounts, the launcher and rooms work locally. Playing a match is next.
+**Status:** accounts, rooms and online tic-tac-toe work locally. Pausing and resuming games is next.
 
 ## Run it on your computer
 

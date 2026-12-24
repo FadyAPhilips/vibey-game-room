@@ -33,4 +33,7 @@ export const rooms = {
   setPublic: (code: string, isPublic: boolean) => request(`/${code}/visibility`, { isPublic }),
   removePlayer: (code: string, playerId: string) => request(`/${code}/remove`, { playerId }),
   makeHost: (code: string, playerId: string) => request(`/${code}/host`, { playerId }),
+  start: (code: string) => request(`/${code}/start`, {}),
+  move: (code: string, matchId: string, move: unknown) =>
+    request(`/${code}/move`, { matchId, move }),
 };

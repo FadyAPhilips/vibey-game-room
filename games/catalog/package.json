@@ -3,9 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui": "./src/ui.ts"
+  },
   "dependencies": {
     "@vibey/engine": "*",
-    "@vibey/tic-tac-toe": "*"
+    "@vibey/tic-tac-toe": "*",
+    "react": "^19.3.1"
   }
 }

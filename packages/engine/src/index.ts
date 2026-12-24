@@ -7,3 +7,72 @@ export interface GameInfo {
   minPlayers: number;
   maxPlayers: number;
 }
+
+/** Every random choice in a game goes through this, so it happens on the server and tests can fix it. */
+export interface Random {
+  /** A whole number from 0 up to, but not including, max. */
+  int(max: number): number;
+  shuffle<T>(items: readonly T[]): T[];
+}
+
+export function createRandom(int: (max: number) => number): Random {
+  return {
+    int,
+    shuffle(items) {
+      const left = [...items];
+      const shuffled: typeof left = [];
+      while (left.length > 0) shuffled.push(...left.splice(int(left.length), 1));
+      return shuffled;
+    },
+  };
+}
+
+/**
+ * The rules of one game. Players are known only by seat: 0, 1, 2 and so on.
+ *
+ * State is saved as JSON after every move, so it must hold everything needed to continue, and only
+ * plain data. Use null instead of undefined.
+ */
+export interface Game<State = unknown, Move = unknown, View = unknown> extends GameInfo {
+  /** Increase this when a rules update changes the saved state or how a match plays. */
+  version: number;
+  setup(playerCount: number, random: Random): State;
+  /** Seats that may act now. More than one when players choose at the same time. */
+  active(state: State): number[];
+  /** Turns whatever the browser sent into a move, or undefined if it is not one. */
+  parseMove(input: unknown): Move | undefined;
+  /** Returns the new state without changing the old one. Throws IllegalMove if the rules forbid it. */
+  applyMove(state: State, seat: number, move: Move, random: Random): State;
+  /** What this seat is allowed to see. Anything hidden from them must be left out. */
+  viewFor(state: State, seat: number): View;
+  /** Null until the game is over. Several winners share the win; none means a draw. */
+  winners(state: State): number[] | null;
+}
+
+/** A move the rules forbid. The player sees the message. */
+export class IllegalMove extends Error {}
+
+/** Checks a move from a player and applies it. */
+export function playMove<State, Move>(
+  game: Game<State, Move>,
+  state: State,
+  seat: number,
+  input: unknown,
+  random: Random,
+): State {
+  if (game.winners(state)) throw new IllegalMove('This match is over.');
+  if (!game.active(state).includes(seat)) throw new IllegalMove("It isn't your turn.");
+  const move = game.parseMove(input);
+  if (move === undefined) throw new IllegalMove("That isn't a valid move.");
+  return game.applyMove(state, seat, move, random);
+}
+
+/** What a game's board component receives. */
+export interface BoardProps<View = unknown, Move = unknown> {
+  view: View;
+  /** The seat of the player looking at the board. */
+  seat: number;
+  /** Whether this player may act now. */
+  canAct: boolean;
+  play: (move: Move) => void;
+}

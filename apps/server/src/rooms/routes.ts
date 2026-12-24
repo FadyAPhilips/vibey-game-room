@@ -53,13 +53,13 @@ export function roomRoutes(
   });
 
   // Anyone with the link can see who is in the room before joining.
-  app.get('/:code', async (c) => c.json(await store.get(c.req.param('code'))));
+  app.get('/:code', async (c) => c.json(await store.get(c.req.param('code'), c.get('userId'))));
 
   app.post('/:code/join', async (c) => {
     const code = c.req.param('code');
     await store.join(code, c.get('userId'));
     publish(code);
-    return c.json(await store.get(code));
+    return c.json(await store.get(code, c.get('userId')));
   });
 
   app.post('/:code/leave', async (c) => {
@@ -90,6 +90,22 @@ export function roomRoutes(
     const body = await readBody(c);
     await store.makeHost(code, c.get('userId'), text(body.playerId));
     publish(code);
+    return c.json({ ok: true });
+  });
+
+  app.post('/:code/start', async (c) => {
+    const code = c.req.param('code');
+    await store.startMatch(code, c.get('userId'));
+    await publish(code);
+    return c.json({ ok: true });
+  });
+
+  app.post('/:code/move', async (c) => {
+    const code = c.req.param('code');
+    const body = await readBody(c);
+    await store.move(code, c.get('userId'), text(body.matchId), body.move);
+    // Players see the result before the reply, so the board never looks playable when it isn't.
+    await publish(code);
     return c.json({ ok: true });
   });
 

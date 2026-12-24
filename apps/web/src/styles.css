@@ -164,3 +164,7 @@ input:not([type="checkbox"]) {
   gap: 0.3rem;
   max-width: 32rem;
 }
+.match,
+.start {
+  margin-bottom: 1.5rem;
+}

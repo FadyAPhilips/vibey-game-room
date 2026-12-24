@@ -1,5 +1,5 @@
-import type { GameInfo } from '@vibey/engine';
+import type { Game } from '@vibey/engine';
 import { ticTacToe } from '@vibey/tic-tac-toe';
 
-/** Every game people can play. Add new games here. */
-export const games: GameInfo[] = [ticTacToe];
+/** Every game people can play. Add new games here, and their boards in ui.ts. */
+export const games: Game[] = [ticTacToe];

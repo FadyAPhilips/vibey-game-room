@@ -1,9 +1,9 @@
-import { randomInt } from 'node:crypto';
-import type { GameInfo } from '@vibey/engine';
-import type { RoomLists, RoomView } from '@vibey/protocol';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { randomInt, randomUUID } from 'node:crypto';
+import { createRandom, type Game, IllegalMove, playMove } from '@vibey/engine';
+import type { MatchView, RoomLists, RoomView } from '@vibey/protocol';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../db/index.ts';
-import { room, roomMember, user } from '../db/schema.ts';
+import { match, room, roomMember, user } from '../db/schema.ts';
 import type { Presence } from './presence.ts';
 
 /** A refusal the player should see, with the HTTP status to send. */
@@ -20,18 +20,21 @@ const CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 const newCode = () =>
   Array.from({ length: 10 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
 
+const random = createRandom((max) => randomInt(max));
+
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-export function createRoomStore(db: Database, presence: Presence, games: GameInfo[]) {
+export function createRoomStore(db: Database, presence: Presence, games: Game[]) {
   const findGame = (id: string) => games.find((game) => game.id === id);
 
   async function load(codes: string[]): Promise<RoomView[]> {
     if (codes.length === 0) return [];
     const rows = await db
-      .select({ room, userId: user.id, name: user.name })
+      .select({ room, userId: user.id, name: user.name, matchId: match.id })
       .from(room)
       .innerJoin(roomMember, eq(roomMember.roomCode, room.code))
       .innerJoin(user, eq(user.id, roomMember.userId))
+      .leftJoin(match, and(eq(match.roomCode, room.code), isNull(match.endedAt)))
       .where(and(inArray(room.code, codes), eq(roomMember.removed, false)))
       .orderBy(asc(room.createdAt), asc(room.code), asc(roomMember.joinedAt), asc(user.id));
 
@@ -42,7 +45,15 @@ export function createRoomStore(db: Database, presence: Presence, games: GameInf
       if (!game) continue;
       let view = views.get(code);
       if (!view) {
-        view = { code, gameId, hostId, isPublic, maxPlayers: game.maxPlayers, players: [] };
+        view = {
+          code,
+          gameId,
+          hostId,
+          isPublic,
+          maxPlayers: game.maxPlayers,
+          playing: row.matchId !== null,
+          players: [],
+        };
         views.set(code, view);
       }
       const online = presence.isOnline(code, row.userId);
@@ -51,11 +62,47 @@ export function createRoomStore(db: Database, presence: Presence, games: GameInf
     return [...views.values()];
   }
 
-  async function get(code: string): Promise<RoomView> {
+  /** The latest match in a room, as a function giving each player only what they may see. */
+  async function loadMatch(code: string): Promise<(userId: string) => MatchView | undefined> {
+    const [row] = await db
+      .select()
+      .from(match)
+      .where(eq(match.roomCode, code))
+      .orderBy(desc(match.startedAt))
+      .limit(1);
+    const game = row && findGame(row.gameId);
+    if (!game) return () => undefined;
+
+    const users = await db
+      .select({ id: user.id, name: user.name })
+      .from(user)
+      .where(inArray(user.id, row.seats));
+    const nameOf = (id: string) => users.find((found) => found.id === id)?.name ?? 'Someone';
+    const shared = {
+      id: row.id,
+      players: row.seats.map((id) => ({ id, name: nameOf(id) })),
+      active: row.endedAt ? [] : game.active(row.state),
+      winners: game.winners(row.state),
+      leftBy: row.leftBy && nameOf(row.leftBy),
+    };
+    return (userId) => {
+      const seat = row.seats.indexOf(userId);
+      return seat < 0 ? undefined : { ...shared, seat, view: game.viewFor(row.state, seat) };
+    };
+  }
+
+  /** Loads a room once, to be shown to several players. */
+  async function open(code: string) {
     const [view] = await load([code]);
     if (!view) throw new RoomError(404, 'This room no longer exists.');
-    return view;
+    const matchFor = await loadMatch(code);
+    return {
+      ...view,
+      viewFor: (userId: string): RoomView => ({ ...view, match: matchFor(userId) }),
+    };
   }
+
+  const get = async (code: string, userId: string) => (await open(code)).viewFor(userId);
 
   /** Locks the room, so simultaneous joins, leaves and host changes happen one at a time. */
   function change<T>(
@@ -83,6 +130,21 @@ export function createRoomStore(db: Database, presence: Presence, games: GameInf
     if (locked.hostId !== userId) throw new RoomError(403, 'Only the host can do that.');
   }
 
+  const currentMatch = async (tx: Tx, code: string) =>
+    (
+      await tx
+        .select()
+        .from(match)
+        .where(and(eq(match.roomCode, code), isNull(match.endedAt)))
+    )[0];
+
+  /** A match cannot go on without one of its players. */
+  const endMatchWithout = (tx: Tx, code: string, userId: string) =>
+    tx
+      .update(match)
+      .set({ endedAt: new Date(), leftBy: userId })
+      .where(and(eq(match.roomCode, code), isNull(match.endedAt)));
+
   async function requireOtherMember(tx: Tx, code: string, userId: string, otherId: string) {
     const members = await currentMembers(tx, code);
     if (otherId === userId || !members.some((member) => member.userId === otherId)) {
@@ -92,6 +154,7 @@ export function createRoomStore(db: Database, presence: Presence, games: GameInf
 
   return {
     get,
+    open,
 
     async list(userId: string, gameId?: string): Promise<RoomLists> {
       const joined = await db
@@ -106,7 +169,10 @@ export function createRoomStore(db: Database, presence: Presence, games: GameInf
         mine: wanted.filter((view) => mineCodes.has(view.code)),
         open: wanted.filter(
           (view) =>
-            view.isPublic && !mineCodes.has(view.code) && view.players.length < view.maxPlayers,
+            view.isPublic &&
+            !view.playing &&
+            !mineCodes.has(view.code) &&
+            view.players.length < view.maxPlayers,
         ),
       };
     },
@@ -118,7 +184,7 @@ export function createRoomStore(db: Database, presence: Presence, games: GameInf
         await tx.insert(room).values({ code, gameId, hostId: userId, isPublic });
         await tx.insert(roomMember).values({ roomCode: code, userId });
       });
-      return get(code);
+      return get(code, userId);
     },
 
     /** Joining a room you are already in is fine and changes nothing. */
@@ -127,6 +193,9 @@ export function createRoomStore(db: Database, presence: Presence, games: GameInf
         const [existing] = await tx.select().from(roomMember).where(memberRow(code, userId));
         if (existing?.removed) throw new RoomError(403, 'The host removed you from this room.');
         if (existing) return;
+        if (await currentMatch(tx, code)) {
+          throw new RoomError(409, 'A match is being played. Try again when it ends.');
+        }
         const members = await currentMembers(tx, code);
         if (members.length >= (findGame(locked.gameId)?.maxPlayers ?? 0)) {
           throw new RoomError(409, 'This room is full.');
@@ -145,6 +214,7 @@ export function createRoomStore(db: Database, presence: Presence, games: GameInf
           .where(and(memberRow(code, userId), eq(roomMember.removed, false)))
           .returning();
         if (left.length === 0) return;
+        await endMatchWithout(tx, code, userId);
         const members = await currentMembers(tx, code);
         const next = members.find((m) => presence.isOnline(code, m.userId)) ?? members[0];
         if (!next) await tx.delete(room).where(eq(room.code, code));
@@ -164,6 +234,7 @@ export function createRoomStore(db: Database, presence: Presence, games: GameInf
         requireHost(locked, userId);
         await requireOtherMember(tx, code, userId, otherId);
         await tx.update(roomMember).set({ removed: true }).where(memberRow(code, otherId));
+        await endMatchWithout(tx, code, otherId);
       }),
 
     makeHost: (code: string, userId: string, otherId: string) =>
@@ -171,6 +242,49 @@ export function createRoomStore(db: Database, presence: Presence, games: GameInf
         requireHost(locked, userId);
         await requireOtherMember(tx, code, userId, otherId);
         await tx.update(room).set({ hostId: otherId }).where(eq(room.code, code));
+      }),
+
+    startMatch: (code: string, userId: string) =>
+      change(code, async (tx, locked) => {
+        requireHost(locked, userId);
+        const game = findGame(locked.gameId);
+        if (!game) throw new RoomError(400, "We don't have that game.");
+        if (await currentMatch(tx, code)) {
+          throw new RoomError(409, 'A match is already being played.');
+        }
+        const members = await currentMembers(tx, code);
+        if (members.length < game.minPlayers) {
+          throw new RoomError(409, `This game needs at least ${game.minPlayers} players.`);
+        }
+        await tx.insert(match).values({
+          id: randomUUID(),
+          roomCode: code,
+          gameId: game.id,
+          gameVersion: game.version,
+          // Shuffled, so the same person does not always go first.
+          seats: random.shuffle(members.map((member) => member.userId)),
+          state: game.setup(members.length, random),
+        });
+      }),
+
+    /** The match id stops a late click from counting in the next match. */
+    move: (code: string, userId: string, matchId: string, input: unknown) =>
+      change(code, async (tx, locked) => {
+        const current = await currentMatch(tx, code);
+        const game = findGame(locked.gameId);
+        if (!current || !game || current.id !== matchId) {
+          throw new RoomError(409, 'This match is over.');
+        }
+        const seat = current.seats.indexOf(userId);
+        if (seat < 0) throw new RoomError(403, "You aren't in this match.");
+        try {
+          const state = playMove(game, current.state, seat, input, random);
+          const endedAt = game.winners(state) ? new Date() : null;
+          await tx.update(match).set({ state, endedAt }).where(eq(match.id, matchId));
+        } catch (error) {
+          if (error instanceof IllegalMove) throw new RoomError(409, error.message);
+          throw error;
+        }
       }),
 
     /** Hands the room to an online player if the host is away. Returns whether it changed. */

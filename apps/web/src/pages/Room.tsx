@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import { messageFrom, rooms } from '../api.ts';
+import { Match } from '../components/Match.tsx';
 import { findGame } from '../games.ts';
 
 export function Room({ userId }: { userId: string }) {
@@ -62,8 +63,8 @@ function RoomLoader({ code, userId }: { code: string; userId: string }) {
         {host?.name} is hosting. {room.players.length} of {room.maxPlayers} players are in.
       </p>
       {error && <p role="alert">{error}</p>}
-      <button type="button" onClick={join} disabled={busy || isFull}>
-        {isFull ? 'Room is full' : 'Join room'}
+      <button type="button" onClick={join} disabled={busy || isFull || room.playing}>
+        {isFull ? 'Room is full' : room.playing ? 'Match in progress' : 'Join room'}
       </button>
     </>
   );
@@ -122,6 +123,8 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
   }
 
   const isHost = room.hostId === userId;
+  const { match } = room;
+  const missing = (findGame(room.gameId)?.minPlayers ?? 0) - room.players.length;
   const link = `${window.location.origin}/rooms/${code}`;
 
   return (
@@ -130,6 +133,30 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
       <h1>{findGame(room.gameId)?.name} room</h1>
       {!connected && <p role="status">Connecting…</p>}
       {error && <p role="alert">{error}</p>}
+
+      {match && (
+        <Match
+          gameId={room.gameId}
+          match={match}
+          disabled={busy || !connected}
+          play={(move) => run(() => rooms.move(code, match.id, move))}
+        />
+      )}
+      {!room.playing && (
+        <section className="start">
+          {missing > 0 ? (
+            <p>
+              Waiting for {missing} more {missing === 1 ? 'player' : 'players'}.
+            </p>
+          ) : isHost ? (
+            <button type="button" disabled={busy} onClick={() => run(() => rooms.start(code))}>
+              {match ? 'Play again' : 'Start match'}
+            </button>
+          ) : (
+            <p>Waiting for the host to start.</p>
+          )}
+        </section>
+      )}
 
       <section className="actions">
         <label className="invite">
@@ -178,7 +205,12 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
                   aria-label={`Remove ${player.name}`}
                   disabled={busy}
                   onClick={() => {
-                    if (window.confirm(`Remove ${player.name}? They won't be able to rejoin.`)) {
+                    const ending = room.playing ? ' This ends the match.' : '';
+                    if (
+                      window.confirm(
+                        `Remove ${player.name}? They won't be able to rejoin.${ending}`,
+                      )
+                    ) {
                       run(() => rooms.removePlayer(code, player.id));
                     }
                   }}
@@ -205,17 +237,22 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
         <p>{room.isPublic ? 'Public room' : 'Private room: only people with the link can join'}</p>
       )}
 
-      <p className="empty">Starting a match isn't built yet.</p>
       <button
         type="button"
         className="quiet"
         disabled={busy}
-        onClick={() =>
+        onClick={() => {
+          if (
+            room.playing &&
+            !window.confirm('Leave the room? This ends the match for everyone.')
+          ) {
+            return;
+          }
           run(async () => {
             await rooms.leave(code);
             navigate(`/games/${room.gameId}`);
-          })
-        }
+          });
+        }}
       >
         Leave room
       </button>

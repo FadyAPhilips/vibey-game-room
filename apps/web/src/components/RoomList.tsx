@@ -12,7 +12,7 @@ export function RoomList({ rooms }: { rooms: RoomView[] }) {
             {room.players.map((player) => player.name).join(', ')}
           </span>
           <small>
-            {room.players.length} of {room.maxPlayers} players
+            {room.playing ? 'Playing now' : `${room.players.length} of ${room.maxPlayers} players`}
           </small>
           <Link to={`/rooms/${room.code}`} className="button">
             Open
