@@ -1,0 +1,14 @@
+# Decisions
+
+One short file per decision. To change an accepted decision, add a new record and mark the old one "Superseded by NNNN", so the history stays readable.
+
+| #                                    | Decision                                          | Status   |
+| ------------------------------------ | ------------------------------------------------- | -------- |
+| [0001](0001-stack-and-repo.md)       | TypeScript monorepo, React, Socket.IO, Postgres   | Accepted |
+| [0002](0002-server-runs-the-game.md) | The server runs every game                        | Accepted |
+| [0003](0003-hosting.md)              | Local development, then Fly.io and Neon           | Accepted |
+| [0004](0004-accounts.md)             | Discord and email/password login                  | Accepted |
+| [0005](0005-games-as-packages.md)    | Each game is its own package, for 2 to 10 players | Accepted |
+| [0006](0006-pausing-games.md)        | Unfinished games can be paused and resumed        | Accepted |
+
+New records use these headings: Status, Context, Decision, Consequences.

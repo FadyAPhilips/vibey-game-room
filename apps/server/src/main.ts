@@ -1,0 +1,13 @@
+import { loadConfig } from './config.ts';
+import { createServer } from './server.ts';
+
+const config = loadConfig();
+const server = createServer(config);
+
+server.http.listen(config.port, () => {
+  console.log(`Server ready on port ${config.port}. Open ${config.appUrl}`);
+});
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => server.close().finally(() => process.exit(0)));
+}
