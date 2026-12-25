@@ -6,7 +6,7 @@ import { highCard } from './high-card.ts';
 import { testConfig } from './test-config.ts';
 
 const trio = { ...highCard, id: 'trio', name: 'Trio', maxPlayers: 3 };
-const start = () => createServer(testConfig, { games: [trio], hostGraceMs: 150 });
+const start = () => createServer(testConfig, { games: [trio], graceMs: 150 });
 
 const server = start();
 let base: string;

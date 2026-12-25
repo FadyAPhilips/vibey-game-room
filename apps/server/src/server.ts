@@ -11,13 +11,10 @@ import { Presence } from './rooms/presence.ts';
 import { roomRoutes } from './rooms/routes.ts';
 import { createRoomStore } from './rooms/store.ts';
 
-/** How long an absent host keeps the role before it passes to someone else. */
-const HOST_GRACE_MS = 60_000;
+/** How long players can be gone before the host role passes on or their match is paused. */
+const GRACE_MS = 60_000;
 
-export function createServer(
-  config: Config,
-  { games = allGames, hostGraceMs = HOST_GRACE_MS } = {},
-) {
+export function createServer(config: Config, { games = allGames, graceMs = GRACE_MS } = {}) {
   const db = openDatabase(config.databaseUrl);
   const auth = createAuth(config, db);
   const getUserId = async (headers: Headers) => (await auth.api.getSession({ headers }))?.user.id;
@@ -45,7 +42,7 @@ export function createServer(
 
   const presence = new Presence();
   const store = createRoomStore(db, presence, games);
-  const live = createLiveRooms(io, store, presence, hostGraceMs);
+  const live = createLiveRooms(io, store, presence, graceMs);
 
   app.get('/api/health', (c) => c.json({ ok: true }));
   app.get('/api/login-options', (c) => c.json({ discord: Boolean(config.discord) }));
@@ -55,10 +52,10 @@ export function createServer(
   return {
     http,
     io,
+    pauseAbandoned: live.pauseAbandoned,
     async close() {
       await io.close();
-      await live.settled();
-      live.close();
+      await live.close();
       await db.$client.end();
     },
   };

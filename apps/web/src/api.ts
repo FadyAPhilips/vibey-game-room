@@ -34,6 +34,9 @@ export const rooms = {
   removePlayer: (code: string, playerId: string) => request(`/${code}/remove`, { playerId }),
   makeHost: (code: string, playerId: string) => request(`/${code}/host`, { playerId }),
   start: (code: string) => request(`/${code}/start`, {}),
+  pause: (code: string) => request(`/${code}/pause`, {}),
+  resume: (code: string) => request(`/${code}/resume`, {}),
+  endPaused: (code: string) => request(`/${code}/end`, {}),
   move: (code: string, matchId: string, move: unknown) =>
     request(`/${code}/move`, { matchId, move }),
 };

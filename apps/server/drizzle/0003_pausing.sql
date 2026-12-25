@@ -1,0 +1,1 @@
+ALTER TABLE "match" ADD COLUMN "paused_at" timestamp with time zone;

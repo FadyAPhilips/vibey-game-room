@@ -1,6 +1,6 @@
 import { games } from '@vibey/catalog';
 import { Link } from 'react-router';
-import { RoomList } from '../components/RoomList.tsx';
+import { MyRooms } from '../components/RoomList.tsx';
 import { useRoomLists } from '../components/useRoomLists.ts';
 import { playerCount } from '../games.ts';
 
@@ -21,12 +21,7 @@ export function Launcher() {
         ))}
       </ul>
       {error && <p role="alert">{error}</p>}
-      {lists && lists.mine.length > 0 && (
-        <section>
-          <h2>Your rooms</h2>
-          <RoomList rooms={lists.mine} />
-        </section>
-      )}
+      {lists && <MyRooms rooms={lists.mine} />}
     </>
   );
 }

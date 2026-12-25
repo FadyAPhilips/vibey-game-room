@@ -15,6 +15,8 @@ export interface RoomView {
   maxPlayers: number;
   /** Whether a match is going on. Nobody can join until it ends. */
   playing: boolean;
+  /** Whether that match is paused. */
+  paused: boolean;
   /** In the order they joined. */
   players: RoomPlayer[];
   /** The current or latest match, as this player may see it. Left out for anyone not in it. */
@@ -27,12 +29,15 @@ export interface MatchView {
   players: { id: string; name: string }[];
   /** The seat of the player receiving this. */
   seat: number;
-  /** Seats that may act now. Empty once the match has ended. */
+  /** Seats that may act now. Empty while paused and once the match has ended. */
   active: number[];
   /** What the game shows this seat. Its shape depends on the game. */
   view: unknown;
   /** Winning seats, or an empty list for a draw. Null if the game was not played to the end. */
   winners: number[] | null;
+  paused: boolean;
+  /** True once the match is over, including when it was ended early. */
+  ended: boolean;
   /** Who ended the match early by leaving or being removed. */
   leftBy: string | null;
 }

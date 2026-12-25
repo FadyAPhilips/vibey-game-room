@@ -16,6 +16,6 @@
 
 - Reloading the page, reconnecting and restarting the server all continue the match without special handling.
 - Saved state must be plain JSON.
-- Each match records the version of the rules it started with. Nothing reads it yet: loading older versions comes with pausing ([0006](0006-pausing-games.md)).
+- Each match records the version of the rules it started with. Nothing reads it yet. The first rules update must add that, as [0006](0006-pausing-games.md) requires.
 - Games have no lobby options yet. The first game that needs them should add them to the saved match.
-- Ending the match when someone leaves is the simple answer for now. The open questions in [0006](0006-pausing-games.md) may replace it for longer games.
+- Ending the match when someone leaves is the simple answer for now. Longer games may need a way to replace a player instead.

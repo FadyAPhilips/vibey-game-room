@@ -27,11 +27,13 @@ export function Match({
   );
 }
 
-function statusOf({ players, seat, active, winners, leftBy }: MatchView) {
+function statusOf({ players, seat, active, winners, leftBy, paused, ended }: MatchView) {
   const nameAll = (seats: number[]) => seats.map((s) => players[s]?.name).join(', ');
   if (leftBy) return `Match ended: ${leftBy} left`;
+  if (paused) return 'Game paused';
   if (winners?.length === 0) return "It's a draw";
   if (winners?.includes(seat)) return winners.length > 1 ? 'You share the win!' : 'You won!';
   if (winners) return `${nameAll(winners)} won`;
+  if (ended) return 'Match ended early';
   return active.includes(seat) ? 'Your turn' : `Waiting for ${nameAll(active)}`;
 }

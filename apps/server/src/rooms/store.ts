@@ -30,7 +30,13 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
   async function load(codes: string[]): Promise<RoomView[]> {
     if (codes.length === 0) return [];
     const rows = await db
-      .select({ room, userId: user.id, name: user.name, matchId: match.id })
+      .select({
+        room,
+        userId: user.id,
+        name: user.name,
+        matchId: match.id,
+        pausedAt: match.pausedAt,
+      })
       .from(room)
       .innerJoin(roomMember, eq(roomMember.roomCode, room.code))
       .innerJoin(user, eq(user.id, roomMember.userId))
@@ -52,6 +58,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
           isPublic,
           maxPlayers: game.maxPlayers,
           playing: row.matchId !== null,
+          paused: row.pausedAt !== null,
           players: [],
         };
         views.set(code, view);
@@ -81,8 +88,10 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     const shared = {
       id: row.id,
       players: row.seats.map((id) => ({ id, name: nameOf(id) })),
-      active: row.endedAt ? [] : game.active(row.state),
+      active: row.endedAt || row.pausedAt ? [] : game.active(row.state),
       winners: game.winners(row.state),
+      paused: !row.endedAt && row.pausedAt !== null,
+      ended: row.endedAt !== null,
       leftBy: row.leftBy && nameOf(row.leftBy),
     };
     return (userId) => {
@@ -137,6 +146,15 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         .from(match)
         .where(and(eq(match.roomCode, code), isNull(match.endedAt)))
     )[0];
+
+  async function requireMatch(tx: Tx, code: string) {
+    const current = await currentMatch(tx, code);
+    if (!current) throw new RoomError(409, 'This match is over.');
+    return current;
+  }
+
+  const updateMatch = (tx: Tx, id: string, values: Partial<typeof match.$inferInsert>) =>
+    tx.update(match).set(values).where(eq(match.id, id));
 
   /** A match cannot go on without one of its players. */
   const endMatchWithout = (tx: Tx, code: string, userId: string) =>
@@ -277,15 +295,64 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         }
         const seat = current.seats.indexOf(userId);
         if (seat < 0) throw new RoomError(403, "You aren't in this match.");
+        if (current.pausedAt) throw new RoomError(409, 'This game is paused.');
         try {
           const state = playMove(game, current.state, seat, input, random);
           const endedAt = game.winners(state) ? new Date() : null;
-          await tx.update(match).set({ state, endedAt }).where(eq(match.id, matchId));
+          await updateMatch(tx, matchId, { state, endedAt });
         } catch (error) {
           if (error instanceof IllegalMove) throw new RoomError(409, error.message);
           throw error;
         }
       }),
+
+    pause: (code: string, userId: string) =>
+      change(code, async (tx, locked) => {
+        requireHost(locked, userId);
+        const current = await requireMatch(tx, code);
+        if (!current.pausedAt) await updateMatch(tx, current.id, { pausedAt: new Date() });
+      }),
+
+    /** Everyone must have the room open, so nobody misses their turn. */
+    resume: (code: string, userId: string) =>
+      change(code, async (tx, locked) => {
+        requireHost(locked, userId);
+        const current = await requireMatch(tx, code);
+        if (!current.seats.every((id) => presence.isOnline(code, id))) {
+          throw new RoomError(409, 'Everyone needs to be here to resume.');
+        }
+        await updateMatch(tx, current.id, { pausedAt: null });
+      }),
+
+    /** Any player may give up on a paused game, in case someone cannot come back. */
+    endPaused: (code: string, userId: string) =>
+      change(code, async (tx) => {
+        const current = await requireMatch(tx, code);
+        if (!current.seats.includes(userId)) {
+          throw new RoomError(403, "You aren't in this match.");
+        }
+        if (!current.pausedAt) throw new RoomError(409, 'Only a paused game can be ended.');
+        await updateMatch(tx, current.id, { endedAt: new Date() });
+      }),
+
+    /** Pauses the match if every player has gone. Returns whether it changed. */
+    pauseIfEmpty: (code: string) =>
+      change(code, async (tx) => {
+        const current = await currentMatch(tx, code);
+        if (!current || current.pausedAt) return false;
+        if (current.seats.some((id) => presence.isOnline(code, id))) return false;
+        await updateMatch(tx, current.id, { pausedAt: new Date() });
+        return true;
+      }),
+
+    /** Rooms with a match that is not paused. */
+    async roomsInPlay() {
+      const rows = await db
+        .select({ code: match.roomCode })
+        .from(match)
+        .where(and(isNull(match.endedAt), isNull(match.pausedAt)));
+      return rows.map((row) => row.code);
+    },
 
     /** Hands the room to an online player if the host is away. Returns whether it changed. */
     replaceAwayHost: (code: string) =>

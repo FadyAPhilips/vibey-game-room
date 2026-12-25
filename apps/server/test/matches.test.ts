@@ -180,3 +180,85 @@ test('a match continues after a server restart', async () => {
   ]);
   expect(active).toEqual([0]);
 });
+
+test('the host pauses, and resumes once everyone is back', async () => {
+  const { code, host, seated, move } = await startMatch('tic-tac-toe', 2);
+  const guest = seated.find((player) => player !== host) as Player;
+  await move(0, { cell: 4 });
+  const hostScreen = await host.watch(code);
+
+  expect((await guest.post(`/${code}/pause`)).status).toBe(403);
+  expect((await host.post(`/${code}/end`)).status).toBe(409);
+  expect((await host.post(`/${code}/pause`)).status).toBe(200);
+  await vi.waitFor(() =>
+    expect(hostScreen.latest?.match).toMatchObject({ paused: true, active: [] }),
+  );
+  const refused = await move(1, { cell: 0 });
+  expect((await refused.json()).message).toBe('This game is paused.');
+  const { mine } = await (await guest.get('')).json();
+  expect(mine).toMatchObject([{ code, playing: true, paused: true }]);
+
+  expect((await host.post(`/${code}/resume`)).status).toBe(409);
+  const guestScreen = await guest.watch(code);
+  expect((await guest.post(`/${code}/resume`)).status).toBe(403);
+  expect((await host.post(`/${code}/resume`)).status).toBe(200);
+  expect((await move(1, { cell: 0 })).status).toBe(200);
+  const { view, paused } = await matchOf(host, code);
+  expect(paused).toBe(false);
+  expect((view as { cells: unknown[] }).cells.slice(0, 5)).toEqual([1, null, null, null, 0]);
+  hostScreen.close();
+  guestScreen.close();
+});
+
+test('any player can end a paused game, but outsiders cannot', async () => {
+  const { code, host, seated } = await startMatch('tic-tac-toe', 2);
+  const guest = seated.find((player) => player !== host) as Player;
+  const eve = await newPlayer(base, 'eve');
+  await host.post(`/${code}/pause`);
+  expect((await eve.post(`/${code}/end`)).status).toBe(403);
+  expect((await guest.post(`/${code}/end`)).status).toBe(200);
+  expect(await matchOf(host, code)).toMatchObject({ ended: true, paused: false, winners: null });
+  expect((await host.post(`/${code}/resume`)).status).toBe(409);
+  expect((await host.post(`/${code}/start`)).status).toBe(200);
+});
+
+test('a match pauses by itself once everyone has gone, but not for a quick refresh', async () => {
+  const quick = createServer(testConfig, { games: [ticTacToe], graceMs: 200 });
+  const url = await listen(quick);
+  const [ana, ben] = (await Promise.all(['ana', 'ben'].map((n) => newPlayer(url, n)))) as [
+    Player,
+    Player,
+  ];
+  const { code } = await (await ana.post('', { gameId: 'tic-tac-toe', isPublic: false })).json();
+  await ben.post(`/${code}/join`);
+  await ana.post(`/${code}/start`);
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 400));
+
+  const benScreen = await ben.watch(code);
+  (await ana.watch(code)).close();
+  await wait();
+  expect((await matchOf(ana, code)).paused).toBe(false);
+
+  benScreen.close();
+  const back = await ben.watch(code);
+  await wait();
+  expect((await matchOf(ana, code)).paused).toBe(false);
+
+  back.close();
+  await vi.waitFor(async () => expect((await matchOf(ana, code)).paused).toBe(true));
+  await quick.close();
+});
+
+// This looks at every match in the test database, so keep tests that start matches in this file.
+test('after a restart, matches nobody returns to are paused', async () => {
+  const left = await startMatch('tic-tac-toe', 2);
+  const back = await startMatch('tic-tac-toe', 2);
+  const restarted = createServer(testConfig, { games: [ticTacToe], graceMs: 300 });
+  const url = await listen(restarted);
+  await restarted.pauseAbandoned();
+  const screen = await back.host.watch(back.code, url);
+  await vi.waitFor(async () => expect((await matchOf(left.host, left.code)).paused).toBe(true));
+  expect((await matchOf(back.host, back.code)).paused).toBe(false);
+  screen.close();
+  await restarted.close();
+});

@@ -29,7 +29,7 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 - [x] Moves checked on the server, with a separate view per player
 - [x] Save after every move, and resume after a server restart
 - [x] Reconnect to a game in progress
-- [ ] Pause a game, list paused games, and resume them ([0006](decisions/0006-pausing-games.md))
+- [x] Pause a game, list paused games, and resume them ([0006](decisions/0006-pausing-games.md))
 - [ ] Load a game saved by an older version
 - [ ] Keep the two-player browser check in the repo with Playwright
 - [x] Automated tests using a small dummy game: 10 players and hidden information

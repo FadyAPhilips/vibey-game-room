@@ -1,6 +1,6 @@
 # 0006: Pausing and resuming games
 
-**Status:** Accepted, 2026-12-24. The open questions below are still to be decided.
+**Status:** Accepted, 2026-12-24. The open questions were settled the same day.
 
 ## Context
 
@@ -8,11 +8,12 @@ Some games will not finish in one sitting. Players want to come back to them lat
 
 ## Decision
 
-- The host can pause a game. It also pauses by itself when every player has left.
+- The host can pause a game. It also pauses by itself once every player has been gone for a minute.
 - A paused game keeps its full state, seats, options and log in the database. It needs no running server.
 - Paused games appear in each player's launcher and in that game's menu.
-- Seats stay reserved for the same accounts. Play resumes when all of them are back.
-- Paused games do not expire.
+- Seats stay reserved for the same accounts. Once all of them are back, the host resumes play.
+- Paused games do not expire. Any player can end one, for example when someone cannot return.
+- Leaving the room or being removed still ends the match ([0008](0008-matches.md)).
 
 ## Consequences
 
@@ -20,7 +21,7 @@ Some games will not finish in one sitting. Players want to come back to them lat
 - A paused game may outlive several rules updates. An update must still load older saved games, converting them if needed, and must include a test that does so.
 - A house rule added in an update applies to new matches only. Paused matches keep the rules they started with.
 
-## Open questions
+## Settled questions
 
-- If someone cannot return, can the others replace that player, remove them, or only end the game?
-- Should pausing need a vote instead of being the host's choice?
+- **If someone cannot return, can the others replace that player?** Not for now. They can wait or end the game. Replacing a player can be added when a longer game needs it.
+- **Should pausing need a vote?** No. The host decides alone.

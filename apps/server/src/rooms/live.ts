@@ -10,15 +10,19 @@ export interface SocketData {
 
 export type LiveServer = Server<ClientToServer, ServerToClient, Record<string, never>, SocketData>;
 
+type RoomAction = (code: string) => Promise<boolean>;
+
 /** Sends room changes to everyone who has the room open. */
 export function createLiveRooms(
   io: LiveServer,
   store: RoomStore,
   presence: Presence,
-  hostGraceMs: number,
+  graceMs: number,
 ) {
   const publishing = new Map<string, Promise<void>>();
-  const hostTimers = new Map<string, NodeJS.Timeout>();
+  const timers = new Map<string, NodeJS.Timeout>();
+  const running = new Set<Promise<void>>();
+  let closing = false;
 
   async function send(code: string) {
     try {
@@ -31,9 +35,10 @@ export function createLiveRooms(
           socket.disconnect();
         }
       }
-      const hostOnline = presence.isOnline(code, view.hostId);
-      if (hostOnline) cancelHostTimer(code);
-      else if (view.players.some((player) => player.online)) startHostTimer(code);
+      const isEmpty = !view.players.some((player) => player.online);
+      const hostIsAway = !presence.isOnline(code, view.hostId);
+      afterGrace('host', code, hostIsAway && !isEmpty, store.replaceAwayHost);
+      afterGrace('pause', code, isEmpty && view.playing && !view.paused, store.pauseIfEmpty);
     } catch (error) {
       if (error instanceof RoomError && error.status === 404) {
         io.in(code).emit('removed');
@@ -51,24 +56,32 @@ export function createLiveRooms(
     });
   }
 
-  function cancelHostTimer(code: string) {
-    clearTimeout(hostTimers.get(code));
-    hostTimers.delete(code);
+  /**
+   * Runs an action once something has been true for a while, so a refresh or a brief dropout
+   * changes nothing. The action checks again for itself and returns whether it changed the room.
+   */
+  function afterGrace(name: string, code: string, isNeeded: boolean, action: RoomAction) {
+    const key = `${name}:${code}`;
+    if (!isNeeded) {
+      clearTimeout(timers.get(key));
+      timers.delete(key);
+      return;
+    }
+    if (closing || timers.has(key)) return;
+    const timer = setTimeout(() => {
+      timers.delete(key);
+      const run = runAction(code, action).finally(() => running.delete(run));
+      running.add(run);
+    }, graceMs);
+    timers.set(key, timer);
   }
 
-  /** A short wait, so a host who refreshes or briefly loses connection keeps the role. */
-  function startHostTimer(code: string) {
-    if (hostTimers.has(code)) return;
-    const timer = setTimeout(async () => {
-      hostTimers.delete(code);
-      try {
-        if (await store.replaceAwayHost(code)) await publish(code);
-      } catch (error) {
-        if (!(error instanceof RoomError))
-          console.error(`Could not replace host of ${code}`, error);
-      }
-    }, hostGraceMs);
-    hostTimers.set(code, timer);
+  async function runAction(code: string, action: RoomAction) {
+    try {
+      if (await action(code)) await publish(code);
+    } catch (error) {
+      if (!(error instanceof RoomError)) console.error(`Could not update room ${code}`, error);
+    }
   }
 
   io.on('connection', (socket) => {
@@ -108,11 +121,20 @@ export function createLiveRooms(
 
   return {
     publish,
-    close() {
-      for (const timer of hostTimers.values()) clearTimeout(timer);
-      hostTimers.clear();
+    /** After a restart nobody is connected yet, so matches nobody returns to are paused. */
+    async pauseAbandoned() {
+      for (const code of await store.roomsInPlay()) {
+        const isEmpty = !presence.activeRooms().includes(code);
+        afterGrace('pause', code, isEmpty, store.pauseIfEmpty);
+      }
     },
-    /** Waits for updates already on their way, so the database can be closed safely. */
-    settled: () => Promise.all(publishing.values()),
+    /** Finishes work already under way, so the database can be closed safely. */
+    async close() {
+      closing = true;
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+      await Promise.all(running);
+      await Promise.all(publishing.values());
+    },
   };
 }

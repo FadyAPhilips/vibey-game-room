@@ -2,7 +2,7 @@ import type { GameInfo } from '@vibey/engine';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { messageFrom, rooms } from '../api.ts';
-import { RoomList } from '../components/RoomList.tsx';
+import { MyRooms, RoomList } from '../components/RoomList.tsx';
 import { useRoomLists } from '../components/useRoomLists.ts';
 import { findGame, playerCount } from '../games.ts';
 
@@ -54,12 +54,7 @@ function Menu({ game }: { game: GameInfo }) {
       {createError && <p role="alert">{createError}</p>}
       {error && <p role="alert">{error}</p>}
 
-      {lists && lists.mine.length > 0 && (
-        <section>
-          <h2>Your rooms</h2>
-          <RoomList rooms={lists.mine} />
-        </section>
-      )}
+      {lists && <MyRooms rooms={lists.mine} />}
 
       <section>
         <div className="heading">

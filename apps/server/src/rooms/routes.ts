@@ -109,5 +109,26 @@ export function roomRoutes(
     return c.json({ ok: true });
   });
 
+  app.post('/:code/pause', async (c) => {
+    const code = c.req.param('code');
+    await store.pause(code, c.get('userId'));
+    await publish(code);
+    return c.json({ ok: true });
+  });
+
+  app.post('/:code/resume', async (c) => {
+    const code = c.req.param('code');
+    await store.resume(code, c.get('userId'));
+    await publish(code);
+    return c.json({ ok: true });
+  });
+
+  app.post('/:code/end', async (c) => {
+    const code = c.req.param('code');
+    await store.endPaused(code, c.get('userId'));
+    await publish(code);
+    return c.json({ ok: true });
+  });
+
   return app;
 }

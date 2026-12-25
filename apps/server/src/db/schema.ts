@@ -127,6 +127,8 @@ export const match = pgTable(
     /** Everything the game needs to continue. Contains secrets, so never send it to a browser. */
     state: jsonb('state').notNull(),
     startedAt: time('started_at').notNull().defaultNow(),
+    /** Set while the match is paused. */
+    pausedAt: time('paused_at'),
     endedAt: time('ended_at'),
     /** Set when the match ended early because this player left or was removed. */
     leftBy: text('left_by'),

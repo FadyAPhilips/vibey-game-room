@@ -2,6 +2,28 @@ import type { RoomView } from '@vibey/protocol';
 import { Link } from 'react-router';
 import { findGame } from '../games.ts';
 
+/** The player's own rooms, with paused games first so they are easy to come back to. */
+export function MyRooms({ rooms }: { rooms: RoomView[] }) {
+  const paused = rooms.filter((room) => room.paused);
+  const others = rooms.filter((room) => !room.paused);
+  return (
+    <>
+      {paused.length > 0 && (
+        <section>
+          <h2>Paused games</h2>
+          <RoomList rooms={paused} />
+        </section>
+      )}
+      {others.length > 0 && (
+        <section>
+          <h2>Your rooms</h2>
+          <RoomList rooms={others} />
+        </section>
+      )}
+    </>
+  );
+}
+
 export function RoomList({ rooms }: { rooms: RoomView[] }) {
   return (
     <ul className="rows">
@@ -12,7 +34,11 @@ export function RoomList({ rooms }: { rooms: RoomView[] }) {
             {room.players.map((player) => player.name).join(', ')}
           </span>
           <small>
-            {room.playing ? 'Playing now' : `${room.players.length} of ${room.maxPlayers} players`}
+            {room.paused
+              ? 'Paused'
+              : room.playing
+                ? 'Playing now'
+                : `${room.players.length} of ${room.maxPlayers} players`}
           </small>
           <Link to={`/rooms/${room.code}`} className="button">
             Open

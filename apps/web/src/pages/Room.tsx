@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import { messageFrom, rooms } from '../api.ts';
 import { Match } from '../components/Match.tsx';
+import { PauseControls } from '../components/PauseControls.tsx';
 import { findGame } from '../games.ts';
 
 export function Room({ userId }: { userId: string }) {
@@ -140,6 +141,15 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
           match={match}
           disabled={busy || !connected}
           play={(move) => run(() => rooms.move(code, match.id, move))}
+        />
+      )}
+      {match && !match.ended && (
+        <PauseControls
+          room={room}
+          isPaused={match.paused}
+          isHost={isHost}
+          disabled={busy || !connected}
+          run={run}
         />
       )}
       {!room.playing && (

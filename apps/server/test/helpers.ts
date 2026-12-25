@@ -42,8 +42,8 @@ export async function newPlayer(base: string, name: string) {
         headers: { 'content-type': 'application/json', origin, cookie },
         body: JSON.stringify(body),
       }),
-    async watch(code: string) {
-      const socket: Socket<ServerToClient, ClientToServer> = io(base, {
+    async watch(code: string, server = base) {
+      const socket: Socket<ServerToClient, ClientToServer> = io(server, {
         transports: ['websocket'],
         forceNew: true,
         reconnection: false,
