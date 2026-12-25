@@ -32,13 +32,14 @@ Never commit `.env`.
 
 ## Before you open a pull request
 
-| Command             | What it does                               |
-| ------------------- | ------------------------------------------ |
-| `npm run fix`       | Formats the code and fixes simple problems |
-| `npm run check`     | Reports formatting and lint problems       |
-| `npm run typecheck` | Checks types                               |
-| `npm test`          | Runs the tests; needs the database running |
-| `npm run build`     | Builds the web app                         |
+| Command                | What it does                                                       |
+| ---------------------- | ------------------------------------------------------------------ |
+| `npm run fix`          | Formats the code and fixes simple problems                         |
+| `npm run check`        | Reports formatting and lint problems                               |
+| `npm run typecheck`    | Checks types                                                       |
+| `npm test`             | Runs the tests; needs the database running                         |
+| `npm run test:browser` | Plays the game as two people in Chrome; needs the database running |
+| `npm run build`        | Builds the web app                                                 |
 
 GitHub runs the same checks on every pull request. If you change `apps/server/src/db/schema.ts`, run `npm run db:generate` and commit the new migration.
 

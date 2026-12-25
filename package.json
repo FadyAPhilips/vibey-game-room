@@ -21,10 +21,12 @@
     "fix": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "playwright test",
     "build": "npm run build -w @vibey/web"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "concurrently": "^10.1.0",
     "typescript": "^7.1.2",

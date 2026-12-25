@@ -31,7 +31,7 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 - [x] Reconnect to a game in progress
 - [x] Pause a game, list paused games, and resume them ([0006](decisions/0006-pausing-games.md))
 - [ ] Load a game saved by an older version
-- [ ] Keep the two-player browser check in the repo with Playwright
+- [x] Keep the two-player browser check in the repo with Playwright
 - [x] Automated tests using a small dummy game: 10 players and hidden information
 
 ## 5. First online release

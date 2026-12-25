@@ -14,6 +14,6 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["apps", "packages", "games", "scripts", "*.ts"],
+  "include": ["apps", "packages", "games", "e2e", "scripts", "*.ts"],
   "exclude": ["**/node_modules", "**/dist"]
 }
