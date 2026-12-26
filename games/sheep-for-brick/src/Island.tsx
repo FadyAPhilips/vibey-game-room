@@ -83,148 +83,168 @@ export function Island({
   };
 
   return (
-    <div className="sfb-island" style={{ '--ratio': width / height } as CSSProperties}>
-      <svg viewBox={`${left} ${top} ${width} ${height}`} role="img" aria-label="The island">
-        {ports.map(({ edge, resource }) => {
-          const middle = middleOf(edge);
-          const land = toScreen(centreOf(hexes[edges[edge]?.hexes[0] ?? 0] ?? { q: 0, r: 0 }));
-          const x = middle.x + (middle.x - land.x) * 0.62;
-          const y = middle.y + (middle.y - land.y) * 0.62;
-          return (
-            <g key={edge}>
-              {edges[edge]?.ends.map((end) => (
-                <line key={end} x1={x} y1={y} x2={at(end).x} y2={at(end).y} className="sfb-pier" />
-              ))}
-              <circle cx={x} cy={y} r=".36" className="sfb-port" />
-              {resource && (
-                <g transform={`translate(${x - 0.17} ${y - 0.29}) scale(.034)`}>
-                  <ResourceArt resource={resource} />
-                </g>
-              )}
-              <text x={x} y={y + (resource ? 0.24 : 0.07)} className="sfb-port-rate">
-                {resource ? '2:1' : '3:1'}
-              </text>
-            </g>
-          );
-        })}
+    <div className="sfb-scroll">
+      <div
+        className="sfb-island"
+        style={
+          {
+            '--ratio': width / height,
+            '--least': `${width * 1.9}rem`,
+            '--spot': `${Math.min(5, 62 / width)}%`,
+          } as CSSProperties
+        }
+      >
+        <svg viewBox={`${left} ${top} ${width} ${height}`} role="img" aria-label="The island">
+          {ports.map(({ edge, resource }) => {
+            const middle = middleOf(edge);
+            const land = toScreen(centreOf(hexes[edges[edge]?.hexes[0] ?? 0] ?? { q: 0, r: 0 }));
+            const x = middle.x + (middle.x - land.x) * 0.62;
+            const y = middle.y + (middle.y - land.y) * 0.62;
+            return (
+              <g key={edge}>
+                {edges[edge]?.ends.map((end) => (
+                  <line
+                    key={end}
+                    x1={x}
+                    y1={y}
+                    x2={at(end).x}
+                    y2={at(end).y}
+                    className="sfb-pier"
+                  />
+                ))}
+                <circle cx={x} cy={y} r=".36" className="sfb-port" />
+                {resource && (
+                  <g transform={`translate(${x - 0.17} ${y - 0.29}) scale(.034)`}>
+                    <ResourceArt resource={resource} />
+                  </g>
+                )}
+                <text x={x} y={y + (resource ? 0.24 : 0.07)} className="sfb-port-rate">
+                  {resource ? '2:1' : '3:1'}
+                </text>
+              </g>
+            );
+          })}
 
-        {hexes.map(({ q, r, terrain, token }) => {
-          const { x, y } = toScreen(centreOf({ q, r }));
-          const isRed = token === 6 || token === 8;
-          return (
-            <g key={`${q},${r}`} transform={`translate(${x} ${y})`}>
-              <path d={HEX} fill={TERRAIN_COLORS[terrain]} className="sfb-hex" />
-              {terrain !== 'desert' && (
-                <g transform="translate(-.29 -.76) scale(.058)">
+          {hexes.map(({ q, r, terrain, token }) => {
+            const { x, y } = toScreen(centreOf({ q, r }));
+            const isRed = token === 6 || token === 8;
+            return (
+              <g key={`${q},${r}`} transform={`translate(${x} ${y})`}>
+                <path d={HEX} fill={TERRAIN_COLORS[terrain]} className="sfb-hex" />
+                {terrain !== 'desert' && (
+                  <g transform="translate(-.29 -.76) scale(.058)">
+                    <ResourceArt resource={terrain} />
+                  </g>
+                )}
+                {token && (
+                  <g className={isRed ? 'sfb-token sfb-red' : 'sfb-token'}>
+                    <circle cy=".24" r=".31" />
+                    <text y=".32">{token}</text>
+                    {/* One dot for each way two dice can make the number. */}
+                    <text y=".48" className="sfb-dots">
+                      {'•'.repeat(6 - Math.abs(7 - token))}
+                    </text>
+                  </g>
+                )}
+              </g>
+            );
+          })}
+
+          {paying.map((hex) => {
+            const { x, y } = middleOfHex(hex);
+            return (
+              <path
+                key={`${freshRoll?.id} ${hex}`}
+                d={HEX}
+                transform={`translate(${x} ${y})`}
+                className={hex === robber ? 'sfb-paying sfb-blocked' : 'sfb-paying'}
+              />
+            );
+          })}
+          {robberAt && (
+            <path
+              className="sfb-robber"
+              style={{ transform: `translate(${robberAt.x}px, ${robberAt.y}px)` }}
+              d="M-.2.35C-.2.1-.13 0-.08-.06a.17.17 0 1 1 .16 0C.13 0 .2.1.2.35z"
+            />
+          )}
+
+          {roads.map((seat, edge) => {
+            if (seat === null) return null;
+            const [a, b] = (edges[edge]?.ends ?? [0, 0]).map(at) as [
+              { x: number; y: number },
+              { x: number; y: number },
+            ];
+            const inset = (from: typeof a, to: typeof a) => ({
+              x: from.x + (to.x - from.x) * 0.18,
+              y: from.y + (to.y - from.y) * 0.18,
+            });
+            const from = inset(a, b);
+            const to = inset(b, a);
+            const line = { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: an edge's number is its identity
+              <g key={edge} className="sfb-road">
+                <line {...line} stroke="#1c1c1c" strokeWidth=".22" />
+                <line {...line} stroke={colorOf(seat)} strokeWidth=".14" />
+              </g>
+            );
+          })}
+
+          {buildings.map((building, corner) => {
+            if (!building) return null;
+            const { x, y } = at(corner);
+            return (
+              // A city is a new piece, so it gets its own entrance.
+              // biome-ignore lint/suspicious/noArrayIndexKey: a corner's number is its identity
+              <g key={`${corner} ${building.isCity}`} transform={`translate(${x} ${y})`}>
+                <path
+                  className="sfb-building"
+                  fill={colorOf(building.seat)}
+                  d={
+                    building.isCity
+                      ? 'M-.3.22V-.06H-.04V-.2L.13-.37.3-.2V.22z'
+                      : 'M-.18.18V-.05L0-.23.18-.05V.18z'
+                  }
+                />
+              </g>
+            );
+          })}
+
+          {cards.map(({ key, terrain, from, to }) => (
+            <g key={key} transform={`translate(${from.x} ${from.y})`}>
+              <g
+                className="sfb-flying"
+                style={
+                  { '--x': `${to.x - from.x}px`, '--y': `${to.y - from.y}px` } as CSSProperties
+                }
+              >
+                <circle r=".3" />
+                <g transform="translate(-.2 -.2) scale(.04)">
                   <ResourceArt resource={terrain} />
                 </g>
-              )}
-              {token && (
-                <g className={isRed ? 'sfb-token sfb-red' : 'sfb-token'}>
-                  <circle cy=".24" r=".31" />
-                  <text y=".32">{token}</text>
-                  {/* One dot for each way two dice can make the number. */}
-                  <text y=".48" className="sfb-dots">
-                    {'•'.repeat(6 - Math.abs(7 - token))}
-                  </text>
-                </g>
-              )}
+              </g>
             </g>
-          );
-        })}
+          ))}
+        </svg>
 
-        {paying.map((hex) => {
-          const { x, y } = middleOfHex(hex);
+        {spots?.places.map((place) => {
+          const { x, y } = positionOf(spots.piece, place);
           return (
-            <path
-              key={`${freshRoll?.id} ${hex}`}
-              d={HEX}
-              transform={`translate(${x} ${y})`}
-              className={hex === robber ? 'sfb-paying sfb-blocked' : 'sfb-paying'}
+            <button
+              key={place}
+              type="button"
+              className="sfb-spot"
+              aria-label={describe(spots.piece, place)}
+              style={{
+                left: `${((x - left) / width) * 100}%`,
+                top: `${((y - top) / height) * 100}%`,
+              }}
+              onClick={() => onPick(place)}
             />
           );
         })}
-        {robberAt && (
-          <path
-            className="sfb-robber"
-            style={{ transform: `translate(${robberAt.x}px, ${robberAt.y}px)` }}
-            d="M-.2.35C-.2.1-.13 0-.08-.06a.17.17 0 1 1 .16 0C.13 0 .2.1.2.35z"
-          />
-        )}
-
-        {roads.map((seat, edge) => {
-          if (seat === null) return null;
-          const [a, b] = (edges[edge]?.ends ?? [0, 0]).map(at) as [
-            { x: number; y: number },
-            { x: number; y: number },
-          ];
-          const inset = (from: typeof a, to: typeof a) => ({
-            x: from.x + (to.x - from.x) * 0.18,
-            y: from.y + (to.y - from.y) * 0.18,
-          });
-          const from = inset(a, b);
-          const to = inset(b, a);
-          const line = { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: an edge's number is its identity
-            <g key={edge} className="sfb-road">
-              <line {...line} stroke="#1c1c1c" strokeWidth=".22" />
-              <line {...line} stroke={colorOf(seat)} strokeWidth=".14" />
-            </g>
-          );
-        })}
-
-        {buildings.map((building, corner) => {
-          if (!building) return null;
-          const { x, y } = at(corner);
-          return (
-            // A city is a new piece, so it gets its own entrance.
-            // biome-ignore lint/suspicious/noArrayIndexKey: a corner's number is its identity
-            <g key={`${corner} ${building.isCity}`} transform={`translate(${x} ${y})`}>
-              <path
-                className="sfb-building"
-                fill={colorOf(building.seat)}
-                d={
-                  building.isCity
-                    ? 'M-.3.22V-.06H-.04V-.2L.13-.37.3-.2V.22z'
-                    : 'M-.18.18V-.05L0-.23.18-.05V.18z'
-                }
-              />
-            </g>
-          );
-        })}
-
-        {cards.map(({ key, terrain, from, to }) => (
-          <g key={key} transform={`translate(${from.x} ${from.y})`}>
-            <g
-              className="sfb-flying"
-              style={{ '--x': `${to.x - from.x}px`, '--y': `${to.y - from.y}px` } as CSSProperties}
-            >
-              <circle r=".3" />
-              <g transform="translate(-.2 -.2) scale(.04)">
-                <ResourceArt resource={terrain} />
-              </g>
-            </g>
-          </g>
-        ))}
-      </svg>
-
-      {spots?.places.map((place) => {
-        const { x, y } = positionOf(spots.piece, place);
-        return (
-          <button
-            key={place}
-            type="button"
-            className="sfb-spot"
-            aria-label={describe(spots.piece, place)}
-            style={{
-              left: `${((x - left) / width) * 100}%`,
-              top: `${((y - top) / height) * 100}%`,
-            }}
-            onClick={() => onPick(place)}
-          />
-        );
-      })}
+      </div>
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { Hono } from 'hono';
 import { Server as SocketServer } from 'socket.io';
 import { createAuth } from './auth.ts';
 import type { Config } from './config.ts';
+import { creationRoutes } from './creations/routes.ts';
+import { createCreationStore } from './creations/store.ts';
 import { openDatabase } from './db/index.ts';
 import { createLiveRooms, type LiveServer } from './rooms/live.ts';
 import { Presence } from './rooms/presence.ts';
@@ -48,6 +50,9 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
   app.get('/api/login-options', (c) => c.json({ discord: Boolean(config.discord) }));
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
   app.route('/api/rooms', roomRoutes(store, live.publish, getUserId, config.appUrl));
+
+  const creations = createCreationStore(db, games);
+  app.route('/api/creations', creationRoutes(creations, getUserId, config.appUrl));
 
   return {
     http,

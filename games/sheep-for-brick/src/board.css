@@ -23,6 +23,10 @@
   container-type: size;
   background: #3b8fb8;
 }
+/* Only does something on small screens. */
+.sfb-scroll {
+  display: contents;
+}
 /* As large as fits, whichever way the space is shaped. */
 .sfb-island {
   position: relative;
@@ -90,7 +94,8 @@
 }
 .sfb-spot {
   position: absolute;
-  width: 5%;
+  /* Smaller on wide maps, so that they never touch. */
+  width: var(--spot);
   aspect-ratio: 1;
   padding: 0;
   border: 2px solid #26221c;
@@ -590,8 +595,13 @@
     place-items: normal;
     container-type: inline-size;
   }
-  .sfb-island {
-    width: 100%;
+  /* Wide maps scroll sideways, so that every place to build can be tapped. */
+  .sfb-sea .sfb-scroll {
+    display: block;
+    overflow-x: auto;
+  }
+  .sfb-sea .sfb-island {
+    width: max(100%, var(--least));
   }
   /* The roll button is below the board, so the dice stay on the screen instead. */
   .sfb-rolling {

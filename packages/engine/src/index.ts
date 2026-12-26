@@ -15,6 +15,26 @@ export interface GameInfo {
   playersFor?(options: Options): PlayerLimits;
   /** What the host can choose before a match, in the order to show it. */
   options?: GameOption[];
+  /** For games that players can make things for, such as maps. */
+  creations?: CreationKind;
+}
+
+export interface CreationKind<Data = unknown> {
+  /** What to call one, such as "map". */
+  name: string;
+  /** What the editor starts with. */
+  blank: Data;
+  /** Turns whatever the browser sent into clean data, or undefined if it can't be read. */
+  parse(input: unknown): Data | undefined;
+  /** Why it can't be used in a match yet. Empty when it can. */
+  problems(data: Data): string[];
+}
+
+/** What a game's editor component receives. */
+export interface EditorProps<Data = unknown> {
+  data: Data;
+  disabled: boolean;
+  onChange: (change: (data: Data) => Data) => void;
 }
 
 export interface PlayerLimits {

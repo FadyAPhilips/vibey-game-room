@@ -10,6 +10,12 @@ interface Position {
   r: number;
 }
 
+/** A hex of a map before it is shuffled. */
+export interface LandHex extends Position {
+  /** Any means it gets one of the map's shuffled terrains. */
+  terrain: 'any' | 'desert';
+}
+
 export interface Hex extends Position {
   terrain: Resource | 'desert';
   /** The roll that makes it produce. Null for the desert. */
@@ -160,7 +166,7 @@ function seaAround(hexes: Position[]): Set<string> {
 }
 
 /** The edges along the open sea, in order around one island after another. */
-function coastOf(hexes: Position[], { corners, edges }: Layout) {
+export function coastOf(hexes: Position[], { corners, edges }: Layout) {
   const sea = seaAround(hexes);
   /** The water a coastal edge faces. */
   const waterAt = (edge: number) => {
@@ -224,22 +230,16 @@ function placePorts(
 
 const RED_TOKENS = [6, 8];
 
-function positionsOf(shape: string[]): Position[] {
-  // Which of the two ways the rows are offset does not matter, as long as positions are whole.
-  const shift = (shape[0]?.search(/[#.]/) ?? 0) % 2;
-  return shape.flatMap((row, r) =>
-    [...row].flatMap((mark, x) => (mark === '#' ? [{ q: (x - shift - r) / 2, r }] : [])),
-  );
-}
-
-/** Shuffles a map, with a 6 or 8 never beside another. */
+/** Shuffles a map, with a 6 or 8 never beside another if it can be helped. */
 export function createMap(plan: MapPlan, random: Random): { hexes: Hex[]; ports: Port[] } {
-  const positions = positionsOf(plan.shape);
-  const layout = layOut(positions);
-  const terrains = random.shuffle(
+  const layout = layOut(plan.land);
+  const pool = random.shuffle(
     Object.entries(plan.terrains).flatMap(([terrain, count]) =>
       Array<Hex['terrain']>(count).fill(terrain as Hex['terrain']),
     ),
+  );
+  const terrains = plan.land.map(({ terrain }) =>
+    terrain === 'any' ? (pool.pop() as Hex['terrain']) : terrain,
   );
 
   const isRed = (token: number) => RED_TOKENS.includes(token);
@@ -248,16 +248,17 @@ export function createMap(plan: MapPlan, random: Random): { hexes: Hex[]; ports:
   );
   const reds = random.shuffle(plan.tokens.filter(isRed));
   const others = random.shuffle(plan.tokens.filter((token) => !isRed(token)));
-  const redHexes = pickApart(producing, reds.length, layout) ?? [];
+  const redHexes = pickApart(producing, reds.length, layout, random);
   const tokens = new Map<number, number>();
   for (const hex of redHexes) tokens.set(hex, reds.pop() as number);
   for (const hex of producing) if (!tokens.has(hex)) tokens.set(hex, others.pop() as number);
 
-  const ports = placePorts(random.shuffle(plan.ports), positions, layout, random);
+  const ports = placePorts(random.shuffle(plan.ports), plan.land, layout, random);
 
   return {
-    hexes: positions.map((position, hex) => ({
-      ...position,
+    hexes: plan.land.map(({ q, r }, hex) => ({
+      q,
+      r,
       terrain: terrains[hex] as Hex['terrain'],
       token: tokens.get(hex) ?? null,
     })),
@@ -265,17 +266,23 @@ export function createMap(plan: MapPlan, random: Random): { hexes: Hex[]; ports:
   };
 }
 
-/** The first way to choose this many hexes, in the order given, with none side by side. */
-function pickApart(hexes: number[], count: number, layout: Layout): number[] | undefined {
-  if (count === 0) return [];
-  for (const [i, hex] of hexes.entries()) {
-    const touches = (other: number) =>
-      layout.edges.some((edge) => edge.hexes.includes(hex) && edge.hexes.includes(other));
-    const rest = pickApart(
-      hexes.slice(i + 1).filter((other) => !touches(other)),
-      count - 1,
-      layout,
-    );
-    if (rest) return [hex, ...rest];
+/** Chooses this many hexes with none side by side. If that seems impossible, some will be. */
+function pickApart(hexes: number[], count: number, layout: Layout, random: Random): number[] {
+  const beside = new Map(hexes.map((hex) => [hex, new Set<number>()]));
+  for (const { hexes: both } of layout.edges) {
+    const [a, b] = both as [number, number?];
+    if (b === undefined) continue;
+    beside.get(a)?.add(b);
+    beside.get(b)?.add(a);
   }
+  let best: number[] = [];
+  for (let attempt = 0; attempt < 100 && best.length < count; attempt++) {
+    const picked: number[] = [];
+    for (const hex of random.shuffle(hexes)) {
+      if (!picked.some((other) => beside.get(hex)?.has(other))) picked.push(hex);
+    }
+    if (picked.length > best.length) best = picked;
+  }
+  const others = hexes.filter((hex) => !best.includes(hex));
+  return [...best, ...others].slice(0, count);
 }

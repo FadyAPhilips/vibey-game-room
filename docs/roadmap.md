@@ -75,10 +75,12 @@ The rules are in the [spec](games/sheep-for-brick.md).
 
 ### D. Map editor
 
-- [ ] Place land, water, numbers and ports, each fixed or random
-- [ ] Check that a map is playable before it can be used
-- [ ] Save, rename, copy and delete your maps
-- [ ] Use your map in a room
+- [x] Draw land, desert and water, and set the number of players
+- [x] Check that a map is playable before it can be used
+- [x] Save, rename and delete your maps
+- [x] Use your map in a room
+- [ ] Fix chosen resources, numbers and ports in place
+- [ ] Copy a map
 
 ### E. Graphics and animations
 

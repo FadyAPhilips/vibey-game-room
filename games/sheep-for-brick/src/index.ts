@@ -1,4 +1,4 @@
-import { type Game, IllegalMove } from '@vibey/engine';
+import { type CreationKind, type Game, IllegalMove } from '@vibey/engine';
 import { roadLengthOf, shownPointsOf, updateLongestRoad } from './awards.ts';
 import {
   applyCardMove,
@@ -10,10 +10,10 @@ import {
   type HeldCard,
   parseCardMove,
 } from './cards.ts';
+import { CUSTOM_MAPS, mapFrom, PLAYERS, playersFor } from './custom.ts';
 import { type Dice, rollDice } from './dice.ts';
 import { addToLog, type LogEntry, logFor } from './log.ts';
 import { createMap, type Hex, layOut, type Port, RESOURCES, type Resource } from './map.ts';
-import { MAPS, mapFrom } from './maps.ts';
 import { type HouseRules, houseRulesFrom, OPTIONS } from './options.ts';
 import {
   countCards,
@@ -336,11 +336,12 @@ export const sheepForBrick: Game<State, Move, View> = {
   id: 'sheep-for-brick',
   name: 'Sheep for Brick',
   description: 'Settle an island, trade with your friends and build your way to victory.',
-  minPlayers: Math.min(...MAPS.map(({ players }) => players.min)),
-  maxPlayers: Math.max(...MAPS.map(({ players }) => players.max)),
-  playersFor: (options) => mapFrom(options).players,
+  minPlayers: PLAYERS.min,
+  maxPlayers: PLAYERS.max,
+  playersFor,
   version: 5,
   options: OPTIONS,
+  creations: CUSTOM_MAPS as CreationKind,
 
   setup(playerCount, random, options) {
     const plan = mapFrom(options);

@@ -9,6 +9,7 @@ import {
 import { expect, test } from 'vitest';
 import { roadLengthOf, updateLongestRoad } from '../src/awards.ts';
 import { type Card, type Cards, canPlayCard } from '../src/cards.ts';
+import { CANVAS, CUSTOM_MAPS, type CustomMap, mapFrom, placeOf } from '../src/custom.ts';
 import { sheepForBrick as game, type Hand, type Move, type State } from '../src/index.ts';
 import { addToLog } from '../src/log.ts';
 import { createMap, type Hex, type Layout, layOut, RESOURCES } from '../src/map.ts';
@@ -161,6 +162,89 @@ test('maps can have lakes and islands', () => {
   }
 });
 
+/** A custom map with this chance out of 10 of land in every place, as the room would hold it. */
+function drawn(random: Random, land: number, min: number, max: number) {
+  const hexes = Array.from({ length: CANVAS.columns * CANVAS.rows }, (_, i) =>
+    placeOf(i % CANVAS.columns, Math.floor(i / CANVAS.columns)),
+  ).flatMap((place) =>
+    random.int(10) < land
+      ? [{ ...place, terrain: random.int(12) === 0 ? ('desert' as const) : ('any' as const) }]
+      : [],
+  );
+  const data = CUSTOM_MAPS.parse({ players: { min, max }, hexes }) as CustomMap;
+  return { id: 'a', name: 'Mine', savedAt: 'now', data };
+}
+
+test('any map that passes the checks can be set up and started', () => {
+  let playable = 0;
+  for (let seed = 1; seed <= 150; seed++) {
+    const random = seeded(seed);
+    const players = 2 + random.int(7);
+    const map = drawn(random, 1 + random.int(10), players, players);
+    if (CUSTOM_MAPS.problems(map.data).length > 0) continue;
+    playable++;
+    let state = start(players, seed, { map });
+    expect(state.hexes).toHaveLength(map.data.hexes.length);
+    for (const [i, { terrain, token }] of state.hexes.entries()) {
+      expect(terrain === 'desert').toBe(map.data.hexes[i]?.terrain === 'desert');
+      expect(token === null).toBe(terrain === 'desert');
+    }
+    expect(new Set(state.hexes.map(({ terrain }) => terrain)).size).toBeGreaterThanOrEqual(5);
+    expect(state.robber === null).toBe(state.hexes.every(({ terrain }) => terrain !== 'desert'));
+    const { edges } = layOut(state.hexes);
+    const isRed = (hex: number) => [6, 8].includes(state.hexes[hex]?.token ?? 0);
+    expect(edges.some((edge) => edge.hexes.length === 2 && edge.hexes.every(isRed))).toBe(false);
+    // Everyone finds a place for both settlements, however badly the others choose.
+    for (let i = 0; i < 2 * players; i++) {
+      state = placeOne(state, random.int(spots(state).settlement.length));
+    }
+    expect(state.phase.name).toBe('rolling');
+  }
+  expect(playable).toBeGreaterThan(80);
+}, 20_000);
+
+test('a custom map gets the same pieces and cards as a built-in map of its size', () => {
+  const mapOf = (index: number) => {
+    const { land, players } = MAPS[index] as MapPlan;
+    const desert = index + 1;
+    const hexes = land.map((hex, i) => (i < desert ? { ...hex, terrain: 'desert' as const } : hex));
+    return mapFrom({ map: { id: 'a', name: 'Mine', savedAt: 'now', data: { players, hexes } } });
+  };
+  for (const index of [0, 1]) {
+    const { terrains, tokens, ports, cardsPerResource, deck } = MAPS[index] as MapPlan;
+    const made = mapOf(index);
+    expect(made).toMatchObject({ terrains: { ...terrains, desert: 0 }, cardsPerResource, deck });
+    expect(made.tokens.toSorted()).toEqual(tokens.toSorted());
+    expect(made.ports.toSorted()).toEqual(ports.toSorted());
+  }
+});
+
+test('custom maps are checked before they are saved or played', () => {
+  const { blank, parse, problems } = CUSTOM_MAPS;
+  expect(parse(JSON.parse(JSON.stringify(blank)))).toEqual(blank);
+  expect(problems(blank)).toEqual([]);
+  const [first, ...others] = blank.hexes;
+  const { players } = blank;
+  for (const bad of [
+    null,
+    { ...blank, players: { min: 1, max: 4 } },
+    { ...blank, players: { min: 4, max: 3 } },
+    { ...blank, players: { min: 2, max: 9 } },
+    { players, hexes: [first, first] },
+    { players, hexes: [{ q: -1, r: 0, terrain: 'any' }] },
+    { players, hexes: [{ q: 0, r: 9, terrain: 'any' }] },
+    { players, hexes: [{ q: 0.5, r: 0, terrain: 'any' }] },
+    { players, hexes: [{ ...first, terrain: 'lava' }] },
+  ]) {
+    expect(parse(bad)).toBeUndefined();
+  }
+  expect(problems({ players, hexes: [] })).toHaveLength(2);
+  expect(problems({ ...blank, players: { min: 2, max: 8 } })[0]).toContain('room for 8 players');
+  expect(
+    problems({ players, hexes: others.map((hex) => ({ ...hex, terrain: 'desert' })) }),
+  ).toEqual(['Add at least 5 land hexes, so that every resource appears.']);
+});
+
 test('settlements keep apart across a gap in the coast', () => {
   // Two hexes with a corner of water between them: no road can join them, but they are too close.
   const hexes = [
@@ -202,7 +286,13 @@ test('players place in order, then in reverse, and the second settlement pays ou
   }
   expect(order).toEqual([0, 1, 2, 2, 1, 0]);
   expect(state).toMatchObject({ turn: 0, phase: { name: 'rolling' } });
-  expect(state.hands.every((hand) => cards(hand) >= 1 && cards(hand) <= 3)).toBe(true);
+  // Later settlements have later corners here, so the second is always the last one found.
+  const { corners } = layOut(state.hexes);
+  for (const [seat, hand] of state.hands.entries()) {
+    const second = state.buildings.findLastIndex((building) => building?.seat === seat);
+    const beside = corners[second]?.hexes.filter((hex) => state.hexes[hex]?.token) ?? [];
+    expect(cards(hand)).toBe(beside.length);
+  }
 });
 
 test('settlements keep two edges apart, and the starting road touches the new settlement', () => {
@@ -1106,9 +1196,10 @@ test('whole games keep to the rules all the way to a win', () => {
     const isOn = seed % 2 === 1;
     const chosen = { gentleStart: isOn, fairDice: isOn, protectTrailing: isOn, catchUp: isOn };
     // Every number of players takes part, on the map that fits.
-    const playerCount = 2 + (seed % 5);
-    const map = playerCount > 4 ? 1 : ([0, 2, 3][seed % 3] as number);
-    const { cardsPerResource, deck: counts } = MAPS[map] as MapPlan;
+    const playerCount = 2 + (seed % 7);
+    const builtIn = playerCount > 4 ? 1 : ([0, 2, 3][seed % 3] as number);
+    const map = playerCount > 6 ? drawn(random, 7, 7, 8) : builtIn;
+    const { cardsPerResource, deck: counts } = mapFrom({ map });
     const deckSize = Object.values(counts).reduce((sum, count) => sum + count, 0);
     let state = start(playerCount, seed, { ...chosen, map });
     for (let turn = 0; turn < 1500 && !game.winners(state); turn++) {

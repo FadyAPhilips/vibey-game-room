@@ -11,6 +11,7 @@ import { MatchEnd } from '../components/MatchEnd.tsx';
 import { PauseControls } from '../components/PauseControls.tsx';
 import { RoomPlayers } from '../components/RoomPlayers.tsx';
 import { TopBar } from '../components/TopBar.tsx';
+import { useCreations } from '../components/useCreations.ts';
 import { findGame } from '../games.ts';
 import { isMuted, playSound, setMuted, YOUR_TURN } from '../sound.ts';
 
@@ -120,6 +121,10 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
     }
   }
 
+  const canEdit = room.hostId === userId && !room.playing && !isOut;
+  const kind = findGame(room.gameId)?.creations;
+  const { list: made } = useCreations(room.gameId, canEdit && kind !== undefined);
+
   const { match: latest } = room;
   const gameName = findGame(room.gameId)?.name ?? '';
   const isMyTurn = !isOut && latest !== undefined && latest.active.includes(latest.seat);
@@ -156,7 +161,10 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
     <GameSetup
       options={game.options}
       values={room.options}
-      canEdit={isHost && !room.playing}
+      canEdit={canEdit}
+      gameId={room.gameId}
+      kind={kind}
+      made={made}
       disabled={busy}
       onChange={(id, value) => run(() => rooms.setOption(code, id, value))}
     />

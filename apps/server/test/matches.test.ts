@@ -360,7 +360,8 @@ test('time stops while paused, and carries on after a restart', async () => {
   await wait(100);
   expect(await left()).toBe(paused);
   await host.post(`/${code}/resume`);
-  await wait(50);
+  // Long enough that a slow computer doesn't use up the difference below.
+  await wait(600);
   const resumed = await left();
   expect(resumed).toBeLessThan(paused);
   expect(resumed).toBeGreaterThan(paused - 5000);

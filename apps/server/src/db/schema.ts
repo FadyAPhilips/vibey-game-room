@@ -116,6 +116,24 @@ export const roomMember = pgTable(
   ],
 );
 
+/** What players have made for games, such as maps. */
+export const creation = pgTable(
+  'creation',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    gameId: text('game_id').notNull(),
+    name: text('name').notNull(),
+    /** Its shape depends on the game. It may be unfinished. */
+    data: jsonb('data').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index('creation_owner_id_idx').on(table.ownerId, table.gameId)],
+);
+
 export const match = pgTable(
   'match',
   {

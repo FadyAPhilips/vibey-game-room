@@ -14,7 +14,7 @@ import {
 } from './trade.ts';
 
 /** Nobody holds more of anything than this, even on the largest map. */
-const MOST_CARDS = 24;
+const MOST_CARDS = 29;
 
 export const NOTHING: Hand = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
 /** The same trade, seen from the other side. */

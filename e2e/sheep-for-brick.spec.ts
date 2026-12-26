@@ -430,3 +430,54 @@ test('nothing covers the places to build on a map that fills the corner', async 
   );
   expect(Math.max(...counts)).toBeGreaterThan(60);
 });
+
+test('a player draws a map, saves it and hosts a game on it', async ({ browser }) => {
+  const { pages } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben'], async (host) => {
+    const opening = host.waitForEvent('popup');
+    await host.getByRole('link', { name: 'Make or edit maps' }).click();
+    const editor = await opening;
+    await editor.getByRole('link', { name: 'New map' }).click();
+    await editor.getByLabel('Name').fill('Two rows');
+    await press(editor, 'Clear');
+    await expect(editor.getByText('Add at least 5 land hexes')).toBeVisible();
+    const hex = (row: number, column: number) =>
+      editor.getByRole('button', { name: `Row ${row}, hex ${column}:` });
+
+    // Draws the first row by dragging, and the second by keyboard.
+    const [from, to] = [await hex(3, 2).boundingBox(), await hex(3, 8).boundingBox()];
+    if (!from || !to) throw new Error('The canvas is missing.');
+    const y = from.y + from.height / 2;
+    await editor.mouse.move(from.x + from.width / 2, y);
+    await editor.mouse.down();
+    await editor.mouse.move(to.x + to.width / 2, y, { steps: 30 });
+    await editor.mouse.up();
+    for (const column of [2, 3, 4, 5, 6, 7]) await hex(4, column).press('Enter');
+    await expect(editor.getByRole('button', { name: /^Row .*: land$/ })).toHaveCount(13);
+    await press(editor, 'desert');
+    await hex(4, 4).click();
+    await expect(editor.getByText('13 hexes, for 2 to 4 players.')).toBeVisible();
+    await press(editor, 'Save');
+    await expect(editor.getByRole('status')).toHaveText('Saved');
+    await editor.reload();
+    await expect(editor.getByLabel('Name')).toHaveValue('Two rows');
+    await expect(editor.getByRole('button', { name: /^Row .*: land$/ })).toHaveCount(12);
+    await editor.close();
+
+    // The list refreshes when the host comes back to the room.
+    await host.evaluate(() => window.dispatchEvent(new Event('focus')));
+    const map = host.getByRole('combobox', { name: 'Map' });
+    await expect(map.getByRole('option', { name: 'Two rows' })).toBeAttached();
+    await map.selectOption({ label: 'Two rows' });
+    await expect(host.getByRole('heading', { name: 'Two rows' })).toBeVisible();
+  });
+  await expect((pages[1] as Page).getByRole('heading', { name: 'Two rows' })).toBeVisible();
+  await press(pages[0] as Page, 'Start match');
+  const counts = await Promise.all(
+    pages.map(async (page) => {
+      await expect(points(page, '0/10')).toHaveCount(2);
+      return spots(page, 'settlement').count();
+    }),
+  );
+  // A row of 7 has 30 corners, and the 6 below add 13.
+  expect(counts.sort((a, b) => a - b)).toEqual([0, 43]);
+});

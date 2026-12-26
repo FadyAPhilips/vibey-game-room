@@ -50,6 +50,11 @@ function Menu({ game }: { game: GameInfo }) {
           />
           Public: anyone can find and join it
         </label>
+        {game.creations && (
+          <Link to="creations" className="button">
+            My {game.creations.name}s
+          </Link>
+        )}
       </section>
       {createError && <p role="alert">{createError}</p>}
       {error && <p role="alert">{error}</p>}

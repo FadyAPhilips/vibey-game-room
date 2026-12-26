@@ -1,6 +1,16 @@
-import type { GameOption } from '@vibey/engine';
+import { type CreationKind, type GameOption, isCreation } from '@vibey/engine';
+import type { Creation } from '@vibey/protocol';
+import type { OptionChoice } from '../api.ts';
 
-type Value = boolean | number;
+type Value = boolean | number | Creation;
+
+/** For games where the host can choose something they made. */
+interface Made {
+  gameId: string;
+  kind: CreationKind | undefined;
+  /** What the host has made. Undefined until it is loaded. */
+  made: Creation[] | undefined;
+}
 
 /** The choices for a match. The host can change them, and everyone else can read them. */
 export function GameSetup({
@@ -9,12 +19,13 @@ export function GameSetup({
   canEdit,
   disabled,
   onChange,
-}: {
+  ...made
+}: Made & {
   options: GameOption[];
   values: Record<string, Value>;
   canEdit: boolean;
   disabled: boolean;
-  onChange: (id: string, value: Value) => void;
+  onChange: (id: string, value: OptionChoice) => void;
 }) {
   return (
     <ul className="rows setup">
@@ -30,6 +41,7 @@ export function GameSetup({
             canEdit={canEdit}
             disabled={disabled}
             onChange={(value) => onChange(option.id, value)}
+            {...made}
           />
         </li>
       ))}
@@ -43,12 +55,15 @@ function OptionValue({
   canEdit,
   disabled,
   onChange,
-}: {
+  gameId,
+  kind,
+  made = [],
+}: Made & {
   option: GameOption;
   value: Value;
   canEdit: boolean;
   disabled: boolean;
-  onChange: (value: Value) => void;
+  onChange: (value: OptionChoice) => void;
 }) {
   if (!canEdit) return <span className="value">{describe(option, value)}</span>;
   if (option.type === 'switch') {
@@ -66,20 +81,61 @@ function OptionValue({
     );
   }
   if (option.type === 'choice') {
-    return (
+    const current = isCreation(value) ? value : undefined;
+    const isCurrent = ({ id, savedAt }: Creation) =>
+      id === current?.id && savedAt === current.savedAt;
+    const canUseMade = option.creations && kind;
+    const select = (
       <select
         aria-labelledby={`option-${option.id}`}
         aria-describedby={`about-${option.id}`}
-        value={Number(value)}
+        value={current ? 'current' : Number(value)}
         disabled={disabled}
-        onChange={(event) => onChange(Number(event.target.value))}
+        onChange={({ target }) => {
+          const creation = made.find(({ id }) => id === target.value);
+          onChange(creation ? { creation: creation.id } : Number(target.value));
+        }}
       >
         {option.choices.map((choice) => (
           <option key={choice.value} value={choice.value}>
             {choice.label}
           </option>
         ))}
+        {canUseMade && (current || made.length > 0) && (
+          <optgroup label={`My ${kind.name}s`}>
+            {/* The room keeps its own copy, so this can be an older version or someone else's. */}
+            {current && !made.some(isCurrent) && (
+              <option value="current">
+                {current.name}
+                {made.some(({ id }) => id === current.id) && ' (before your changes)'}
+              </option>
+            )}
+            {made.map((creation) => {
+              const isFinished = kind.problems(creation.data).length === 0;
+              return (
+                <option
+                  key={creation.id}
+                  value={isCurrent(creation) ? 'current' : creation.id}
+                  disabled={!isFinished}
+                >
+                  {creation.name}
+                  {!isFinished && ' (not finished)'}
+                </option>
+              );
+            })}
+          </optgroup>
+        )}
       </select>
+    );
+    if (!canUseMade) return select;
+    return (
+      <span className="choice">
+        {select}
+        {/* In a new tab, because leaving the room could hand it to another host. */}
+        <a href={`/games/${gameId}/creations`} target="_blank" rel="noreferrer">
+          Make or edit {kind.name}s
+        </a>
+      </span>
     );
   }
   const number = Number(value);
@@ -107,6 +163,7 @@ function OptionValue({
 }
 
 function describe(option: GameOption, value: Value) {
+  if (isCreation(value)) return value.name;
   if (option.type === 'switch') return value ? 'On' : 'Off';
   if (option.type === 'number') return value;
   return option.choices.find((choice) => choice.value === value)?.label;

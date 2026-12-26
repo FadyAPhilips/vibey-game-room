@@ -8,6 +8,7 @@ export const OPTIONS: GameOption[] = [
     name: 'Map',
     description: 'Sets how many people can play.',
     default: 0,
+    creations: true,
     choices: MAPS.map(({ name, players }, value) => ({
       value,
       label: `${name} (${players.min}–${players.max} players)`,

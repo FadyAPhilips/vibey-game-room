@@ -1,7 +1,8 @@
 import type { ClientToServer, ServerToClient } from '@vibey/protocol';
 import type { Server } from 'socket.io';
+import { Refusal } from '../http.ts';
 import type { Presence } from './presence.ts';
-import { RoomError, type RoomStore } from './store.ts';
+import type { RoomStore } from './store.ts';
 
 export interface SocketData {
   userId: string;
@@ -43,7 +44,7 @@ export function createLiveRooms(
       afterGrace('pause', code, isEmpty && view.playing && !view.paused, store.pauseIfEmpty);
       setClock(code, view.timeLeft);
     } catch (error) {
-      if (error instanceof RoomError && error.status === 404) {
+      if (error instanceof Refusal && error.status === 404) {
         io.in(code).emit('removed');
         io.in(code).disconnectSockets();
       } else console.error(`Could not update room ${code}`, error);
@@ -96,7 +97,7 @@ export function createLiveRooms(
       // Even if nothing changed, because it was a moment early: this sets the timer again.
       await publish(code);
     } catch (error) {
-      if (!(error instanceof RoomError)) console.error(`Could not end a turn in ${code}`, error);
+      if (!(error instanceof Refusal)) console.error(`Could not end a turn in ${code}`, error);
     }
   }
 
@@ -109,7 +110,7 @@ export function createLiveRooms(
     try {
       if (await action(code)) await publish(code);
     } catch (error) {
-      if (!(error instanceof RoomError)) console.error(`Could not update room ${code}`, error);
+      if (!(error instanceof Refusal)) console.error(`Could not update room ${code}`, error);
     }
   }
 
@@ -133,7 +134,7 @@ export function createLiveRooms(
         const view = await store.get(code, userId);
         isMember = view.players.some((player) => player.id === userId);
       } catch (error) {
-        if (!(error instanceof RoomError)) console.error(`Could not open room ${code}`, error);
+        if (!(error instanceof Refusal)) console.error(`Could not open room ${code}`, error);
       }
       if (!isMember || !socket.connected) {
         socket.data.watching = undefined;

@@ -1,6 +1,8 @@
 import { Outlet, Route, Routes } from 'react-router';
 import { auth } from './auth.ts';
 import { TopBar } from './components/TopBar.tsx';
+import { Creations } from './pages/Creations.tsx';
+import { EditCreation } from './pages/EditCreation.tsx';
 import { GameMenu } from './pages/GameMenu.tsx';
 import { Launcher } from './pages/Launcher.tsx';
 import { Room } from './pages/Room.tsx';
@@ -28,6 +30,8 @@ export function App() {
       <Route element={<Page />}>
         <Route path="/" element={<Launcher />} />
         <Route path="/games/:gameId" element={<GameMenu />} />
+        <Route path="/games/:gameId/creations" element={<Creations />} />
+        <Route path="/games/:gameId/creations/:id" element={<EditCreation />} />
         <Route path="*" element={<p>Page not found.</p>} />
       </Route>
       {/* A room has its own top bar, and uses the whole screen during a match. */}

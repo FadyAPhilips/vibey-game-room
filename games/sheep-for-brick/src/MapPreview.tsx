@@ -1,9 +1,10 @@
-import { createRandom, type Options } from '@vibey/engine';
+import { createRandom, isCreation, type Options } from '@vibey/engine';
 import { useMemo } from 'react';
 import './board.css';
+import { mapFrom } from './custom.ts';
 import { Island } from './Island.tsx';
 import { createMap, layOut } from './map.ts';
-import { type MapPlan, mapFrom } from './maps.ts';
+import type { MapPlan } from './maps.ts';
 
 /** Always the same shuffle, so everyone in the room sees the same example. */
 function exampleOf(plan: MapPlan) {
@@ -17,7 +18,9 @@ function exampleOf(plan: MapPlan) {
   return {
     hexes,
     ports,
-    robber: hexes.findIndex(({ terrain }) => terrain === 'desert'),
+    robber: hexes.some(({ terrain }) => terrain === 'desert')
+      ? hexes.findIndex(({ terrain }) => terrain === 'desert')
+      : null,
     buildings: corners.map(() => null),
     roads: edges.map(() => null),
     roll: null,
@@ -25,20 +28,23 @@ function exampleOf(plan: MapPlan) {
   };
 }
 
+const describePlayers = ({ players: { min, max } }: MapPlan) =>
+  min === max ? min : `${min} to ${max}`;
+
 /** The chosen map, on the setup screen. */
 export function MapPreview({ options }: { options: Options }) {
-  const plan = mapFrom(options);
+  const plan = useMemo(() => mapFrom(options), [options]);
   const example = useMemo(() => exampleOf(plan), [plan]);
   return (
     <>
-      <h2>{plan.name} map</h2>
+      <h2>{isCreation(options.map) ? plan.name : `${plan.name} map`}</h2>
       <div className="sfb-preview">
         {/* The key stops the robber sliding over from the last map. */}
         <Island key={plan.name} view={example} freshRoll={null} spots={null} onPick={() => {}} />
       </div>
       <p>
-        {example.hexes.length} hexes, for {plan.players.min} to {plan.players.max} players. This is
-        an example: it's shuffled for every game.
+        {example.hexes.length} hexes, for {describePlayers(plan)} players. This is an example: it's
+        shuffled for every game.
       </p>
     </>
   );

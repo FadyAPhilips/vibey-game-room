@@ -1,0 +1,81 @@
+.sfb-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+.sfb-tools,
+.sfb-limits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.sfb-tools button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-transform: capitalize;
+}
+.sfb-tools [aria-pressed="false"] {
+  background: var(--felt-light);
+  color: inherit;
+}
+.sfb-land {
+  background: #8fc06a;
+}
+.sfb-desert {
+  background: #e6d5a8;
+}
+.sfb-water {
+  background: #4b9dc6;
+}
+.sfb-swatch {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid #1c1c1c;
+  border-radius: 0.25rem;
+}
+/* Dragging draws here, so it must not scroll the page. */
+.sfb-canvas {
+  position: relative;
+  margin-top: 1rem;
+  border: 0.5rem solid #3b8fb8;
+  border-radius: 0.75rem;
+  background: #3b8fb8;
+  touch-action: none;
+  user-select: none;
+}
+.sfb-canvas button {
+  position: absolute;
+  padding: 0;
+  border-radius: 0;
+  clip-path: polygon(50% 2%, 98% 26%, 98% 74%, 50% 98%, 2% 74%, 2% 26%);
+}
+.sfb-canvas button:disabled {
+  opacity: 1;
+}
+.sfb-canvas button:hover,
+.sfb-canvas button:focus-visible {
+  filter: brightness(1.2);
+}
+/* The outline is cut off by the hexagon, so the hex itself changes. */
+.sfb-canvas button:focus-visible {
+  box-shadow: inset 0 0 0 0.4rem var(--accent);
+}
+.sfb-limits label {
+  display: grid;
+  gap: 0.3rem;
+}
+.sfb-limits select {
+  padding: 0.6rem 0.4rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+@media (max-width: 56rem) {
+  .sfb-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

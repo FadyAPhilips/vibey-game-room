@@ -6,6 +6,15 @@ export interface RoomPlayer {
   online: boolean;
 }
 
+/** Something a player made for a game, such as a map. */
+export interface Creation {
+  id: string;
+  name: string;
+  data: unknown;
+  /** When this version was saved. */
+  savedAt: string;
+}
+
 export interface RoomView {
   /** Identifies the room in its invite link. */
   code: string;
@@ -16,7 +25,7 @@ export interface RoomView {
   minPlayers: number;
   maxPlayers: number;
   /** The value of every option the game has. They can't change during a match. */
-  options: Record<string, boolean | number>;
+  options: Record<string, boolean | number | Creation>;
   /** Whether a match is going on. Nobody can join until it ends. */
   playing: boolean;
   /** Whether that match is paused. */

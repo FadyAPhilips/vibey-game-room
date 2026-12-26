@@ -3,6 +3,7 @@ import {
   createRandom,
   type Game,
   IllegalMove,
+  isCreation,
   isValidOption,
   playerLimits,
   playMove,
@@ -10,19 +11,12 @@ import {
 } from '@vibey/engine';
 import type { MatchView, RoomLists, RoomView } from '@vibey/protocol';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { toCreation } from '../creations/store.ts';
 import type { Database } from '../db/index.ts';
-import { match, room, roomMember, user } from '../db/schema.ts';
+import { creation, match, room, roomMember, user } from '../db/schema.ts';
+import { Refusal } from '../http.ts';
 import { startClock, stopClock, timeLeft, updateClock } from './clock.ts';
 import type { Presence } from './presence.ts';
-
-/** A refusal the player should see, with the HTTP status to send. */
-export class RoomError extends Error {
-  status: 400 | 403 | 404 | 409;
-  constructor(status: RoomError['status'], message: string) {
-    super(message);
-    this.status = status;
-  }
-}
 
 // No lookalikes such as 0/O or 1/l. Ten characters are too many to guess.
 const CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -125,7 +119,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
   /** Loads a room once, to be shown to several players. */
   async function open(code: string) {
     const [view] = await load([code]);
-    if (!view) throw new RoomError(404, 'This room no longer exists.');
+    if (!view) throw new Refusal(404, 'This room no longer exists.');
     const latest = await loadMatch(code);
     return {
       ...view,
@@ -144,7 +138,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
   ) {
     return db.transaction(async (tx) => {
       const [locked] = await tx.select().from(room).where(eq(room.code, code)).for('update');
-      if (!locked) throw new RoomError(404, 'This room no longer exists.');
+      if (!locked) throw new Refusal(404, 'This room no longer exists.');
       return action(tx, locked);
     });
   }
@@ -160,7 +154,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     and(eq(roomMember.roomCode, code), eq(roomMember.userId, userId));
 
   function requireHost(locked: { hostId: string }, userId: string) {
-    if (locked.hostId !== userId) throw new RoomError(403, 'Only the host can do that.');
+    if (locked.hostId !== userId) throw new Refusal(403, 'Only the host can do that.');
   }
 
   const currentMatch = async (tx: Tx, code: string) =>
@@ -173,7 +167,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
 
   async function requireMatch(tx: Tx, code: string) {
     const current = await currentMatch(tx, code);
-    if (!current) throw new RoomError(409, 'This match is over.');
+    if (!current) throw new Refusal(409, 'This match is over.');
     return current;
   }
 
@@ -201,8 +195,26 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
   async function requireOtherMember(tx: Tx, code: string, userId: string, otherId: string) {
     const members = await currentMembers(tx, code);
     if (otherId === userId || !members.some((member) => member.userId === otherId)) {
-      throw new RoomError(400, 'That player is not in the room.');
+      throw new Refusal(400, 'That player is not in the room.');
     }
+  }
+
+  /**
+   * Swaps a request for one of the host's creations for a copy of it, so that changing or deleting
+   * it later leaves the room as it is. Leaves any other value alone.
+   */
+  async function findCreation(tx: Tx, game: Game | undefined, userId: string, value: unknown) {
+    if (typeof value !== 'object' || value === null) return value;
+    const { creation: id } = value as { creation?: unknown };
+    if (!game?.creations || typeof id !== 'string') return;
+    const { name, problems } = game.creations;
+    const [row] = await tx
+      .select()
+      .from(creation)
+      .where(and(eq(creation.id, id), eq(creation.ownerId, userId), eq(creation.gameId, game.id)));
+    if (!row) throw new Refusal(404, `That ${name} no longer exists.`);
+    if (problems(row.data).length > 0) throw new Refusal(409, `That ${name} isn't finished yet.`);
+    return toCreation(row);
   }
 
   return {
@@ -231,7 +243,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     },
 
     async create(userId: string, gameId: string, isPublic: boolean) {
-      if (!findGame(gameId)) throw new RoomError(400, "We don't have that game.");
+      if (!findGame(gameId)) throw new Refusal(400, "We don't have that game.");
       const code = newCode();
       await db.transaction(async (tx) => {
         await tx.insert(room).values({ code, gameId, hostId: userId, isPublic });
@@ -244,16 +256,16 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     join: (code: string, userId: string) =>
       change(code, async (tx, locked) => {
         const [existing] = await tx.select().from(roomMember).where(memberRow(code, userId));
-        if (existing?.removed) throw new RoomError(403, 'The host removed you from this room.');
+        if (existing?.removed) throw new Refusal(403, 'The host removed you from this room.');
         if (existing) return;
         if (await currentMatch(tx, code)) {
-          throw new RoomError(409, 'A match is being played. Try again when it ends.');
+          throw new Refusal(409, 'A match is being played. Try again when it ends.');
         }
         const members = await currentMembers(tx, code);
         const game = findGame(locked.gameId);
         const options = readOptions(game?.options, locked.options);
         if (!game || members.length >= playerLimits(game, options).max) {
-          throw new RoomError(409, 'This room is full.');
+          throw new Refusal(409, 'This room is full.');
         }
         // The current time, not the transaction start, so waiting for the lock keeps the join order right.
         await tx
@@ -297,17 +309,19 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         requireHost(locked, userId);
         const game = findGame(locked.gameId);
         const option = game?.options?.find((found) => found.id === id);
-        if (!game || !option || !isValidOption(option, value)) {
-          throw new RoomError(400, "That isn't a choice in this game.");
+        const isMade = option?.type === 'choice' && option.creations;
+        const chosen = isMade ? await findCreation(tx, game, userId, value) : value;
+        if (!game || !option || !(isCreation(chosen) || isValidOption(option, chosen))) {
+          throw new Refusal(400, "That isn't a choice in this game.");
         }
         if (await currentMatch(tx, code)) {
-          throw new RoomError(409, "The rules can't change during a match.");
+          throw new Refusal(409, "The rules can't change during a match.");
         }
-        const options = { ...locked.options, [id]: value };
+        const options = { ...locked.options, [id]: chosen };
         const { max } = playerLimits(game, readOptions(game.options, options));
         const { length } = await currentMembers(tx, code);
         if (length > max) {
-          throw new RoomError(409, `That only fits ${max} players, and ${length} are here.`);
+          throw new Refusal(409, `That only fits ${max} players, and ${length} are here.`);
         }
         await tx.update(room).set({ options }).where(eq(room.code, code));
       }),
@@ -331,15 +345,15 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       change(code, async (tx, locked) => {
         requireHost(locked, userId);
         const game = findGame(locked.gameId);
-        if (!game) throw new RoomError(400, "We don't have that game.");
+        if (!game) throw new Refusal(400, "We don't have that game.");
         if (await currentMatch(tx, code)) {
-          throw new RoomError(409, 'A match is already being played.');
+          throw new Refusal(409, 'A match is already being played.');
         }
         const members = await currentMembers(tx, code);
         const options = readOptions(game.options, locked.options);
         const { min } = playerLimits(game, options);
         if (members.length < min) {
-          throw new RoomError(409, `This game needs at least ${min} players.`);
+          throw new Refusal(409, `This game needs at least ${min} players.`);
         }
         const state = game.setup(members.length, random, options);
         await tx.insert(match).values({
@@ -360,15 +374,15 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         const current = await currentMatch(tx, code);
         const game = findGame(locked.gameId);
         if (!current || !game || current.id !== matchId) {
-          throw new RoomError(409, 'This match is over.');
+          throw new Refusal(409, 'This match is over.');
         }
         const seat = current.seats.indexOf(userId);
-        if (seat < 0) throw new RoomError(403, "You aren't in this match.");
-        if (current.pausedAt) throw new RoomError(409, 'This game is paused.');
+        if (seat < 0) throw new Refusal(403, "You aren't in this match.");
+        if (current.pausedAt) throw new Refusal(409, 'This game is paused.');
         try {
           await saveState(tx, game, current, playMove(game, current.state, seat, input, random));
         } catch (error) {
-          if (error instanceof IllegalMove) throw new RoomError(409, error.message);
+          if (error instanceof IllegalMove) throw new Refusal(409, error.message);
           throw error;
         }
       }),
@@ -406,7 +420,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         requireHost(locked, userId);
         const current = await requireMatch(tx, code);
         if (!current.seats.every((id) => presence.isOnline(code, id))) {
-          throw new RoomError(409, 'Everyone needs to be here to resume.');
+          throw new Refusal(409, 'Everyone needs to be here to resume.');
         }
         // Resuming twice must not start the clock again.
         if (!current.pausedAt) return;
@@ -419,9 +433,9 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       change(code, async (tx) => {
         const current = await requireMatch(tx, code);
         if (!current.seats.includes(userId)) {
-          throw new RoomError(403, "You aren't in this match.");
+          throw new Refusal(403, "You aren't in this match.");
         }
-        if (!current.pausedAt) throw new RoomError(409, 'Only a paused game can be ended.');
+        if (!current.pausedAt) throw new Refusal(409, 'Only a paused game can be ended.');
         await updateMatch(tx, current.id, { endedAt: new Date() });
       }),
 

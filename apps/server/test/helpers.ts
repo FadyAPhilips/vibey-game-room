@@ -31,17 +31,24 @@ export async function newPlayer(base: string, name: string) {
   });
   const cookie = cookieFrom(signUp);
   const id: string = (await signUp.json()).user.id;
+  const get = (path: string) => fetch(`${base}/api${path}`, { headers: { cookie } });
+  const post = (path: string, body: unknown = {}) =>
+    fetch(`${base}/api${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin, cookie },
+      body: JSON.stringify(body),
+    });
 
   return {
     id,
     cookie,
-    get: (path: string) => fetch(`${base}/api/rooms${path}`, { headers: { cookie } }),
-    post: (path: string, body: unknown = {}) =>
-      fetch(`${base}/api/rooms${path}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', origin, cookie },
-        body: JSON.stringify(body),
-      }),
+    get: (path: string) => get(`/rooms${path}`),
+    post: (path: string, body?: unknown) => post(`/rooms${path}`, body),
+    /** For what the player has made, such as maps. */
+    made: {
+      get: (path = '') => get(`/creations${path}`),
+      post: (path: string, body?: unknown) => post(`/creations${path}`, body),
+    },
     async watch(code: string, server = base) {
       const socket: Socket<ServerToClient, ClientToServer> = io(server, {
         transports: ['websocket'],
