@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import { messageFrom, rooms } from '../api.ts';
+import { Countdown } from '../components/Countdown.tsx';
 import { GameSetup } from '../components/GameSetup.tsx';
 import { Match } from '../components/Match.tsx';
 import { PauseControls } from '../components/PauseControls.tsx';
@@ -166,6 +167,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
     <div className="room">
       <TopBar back={{ to: `/games/${room.gameId}`, label: 'Game menu' }} title={game?.name}>
         {!connected && <span role="status">Connecting…</span>}
+        {match && <Countdown match={match} />}
         {match && gamesWithLog.includes(room.gameId) && (
           <button type="button" aria-pressed={showLog} onClick={() => setShowLog(!showLog)}>
             Log

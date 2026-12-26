@@ -22,6 +22,7 @@ export function Board({ view, seat, players, status, canAct, showLog, play }: Pr
   const [openCard, setOpenCard] = useState<Card | null>(null);
   /** The hex chosen for the robber, while deciding whom to rob there. */
   const [target, setTarget] = useState<Target | null>(null);
+  const [turn, setTurn] = useState(view.turn);
   const { phase, spots, offer, targets, log } = view;
   const owed = phase.name === 'discarding' ? (phase.owed[seat] ?? 0) : 0;
   // Others can act too, to answer an offer or discard. `canAct` is also false for a moment while a
@@ -54,6 +55,13 @@ export function Board({ view, seat, players, status, canAct, showLog, play }: Pr
     open({});
     play(move);
   };
+
+  // A turn can end by itself when time runs out. Nothing half done may carry over to the next.
+  if (turn !== view.turn) {
+    setTurn(view.turn);
+    setTarget(null);
+    open({});
+  }
 
   const isRobbing = canAct && isMyTurn && phase.name === 'robbing';
   function rob(hex: number, victim: number | null) {

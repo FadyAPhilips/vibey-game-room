@@ -13,5 +13,6 @@ One short file per decision. To change an accepted decision, add a new record an
 | [0007](0007-rooms.md)                | How rooms work                                    | Accepted |
 | [0008](0008-matches.md)              | How matches work                                  | Accepted |
 | [0009](0009-game-options.md)         | How games are set up                              | Accepted |
+| [0010](0010-turn-timer.md)           | How the turn timer works                          | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.

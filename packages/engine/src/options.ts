@@ -7,6 +7,7 @@ export type GameOption = {
 } & (
   | { type: 'switch'; default: boolean }
   | { type: 'number'; default: number; min: number; max: number }
+  | { type: 'choice'; default: number; choices: { value: number; label: string }[] }
 );
 
 /** The chosen value of every option, by id. */
@@ -14,6 +15,7 @@ export type Options = Record<string, boolean | number>;
 
 export function isValidOption(option: GameOption, value: unknown): value is boolean | number {
   if (option.type === 'switch') return typeof value === 'boolean';
+  if (option.type === 'choice') return option.choices.some((choice) => choice.value === value);
   return (
     typeof value === 'number' &&
     Number.isInteger(value) &&

@@ -50,11 +50,7 @@ function OptionValue({
   disabled: boolean;
   onChange: (value: Value) => void;
 }) {
-  if (!canEdit) {
-    return (
-      <span className="value">{typeof value === 'number' ? value : value ? 'On' : 'Off'}</span>
-    );
-  }
+  if (!canEdit) return <span className="value">{describe(option, value)}</span>;
   if (option.type === 'switch') {
     return (
       <button
@@ -67,6 +63,23 @@ function OptionValue({
         disabled={disabled}
         onClick={() => onChange(value !== true)}
       />
+    );
+  }
+  if (option.type === 'choice') {
+    return (
+      <select
+        aria-labelledby={`option-${option.id}`}
+        aria-describedby={`about-${option.id}`}
+        value={Number(value)}
+        disabled={disabled}
+        onChange={(event) => onChange(Number(event.target.value))}
+      >
+        {option.choices.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+          </option>
+        ))}
+      </select>
     );
   }
   const number = Number(value);
@@ -91,4 +104,10 @@ function OptionValue({
       </button>
     </span>
   );
+}
+
+function describe(option: GameOption, value: Value) {
+  if (option.type === 'switch') return value ? 'On' : 'Off';
+  if (option.type === 'number') return value;
+  return option.choices.find((choice) => choice.value === value)?.label;
 }

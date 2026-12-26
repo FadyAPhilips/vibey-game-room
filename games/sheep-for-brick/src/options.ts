@@ -40,6 +40,21 @@ export const OPTIONS: GameOption[] = [
       'A roll that gives you nothing earns a token, except a 7. Trade tokens with players, or 4 to the bank for any resource (3 with a 3:1 port).',
     default: false,
   },
+  {
+    id: 'turnSeconds',
+    type: 'choice',
+    name: 'Turn timer',
+    description:
+      'When time runs out, the turn ends by itself, and anything that must be chosen is random.',
+    default: 0,
+    choices: [
+      { value: 0, label: 'Off' },
+      { value: 30, label: '30 seconds' },
+      { value: 60, label: '1 minute' },
+      { value: 120, label: '2 minutes' },
+      { value: 300, label: '5 minutes' },
+    ],
+  },
 ];
 
 export interface HouseRules {

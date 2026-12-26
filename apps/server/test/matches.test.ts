@@ -21,8 +21,23 @@ const optional: Game = {
     return highCard.setup(playerCount, random, options);
   },
 };
+/** Whoever takes too long keeps their card. */
+const timed = (id: string, seconds: number): Game =>
+  ({
+    ...highCard,
+    id,
+    countdowns: ({ done }) => {
+      const seat = done.indexOf(false);
+      return seat < 0 ? [] : [{ id: String(seat), seconds }];
+    },
+    timeUp: (state, random) =>
+      highCard.applyMove(state, state.done.indexOf(false), { swap: false }, random),
+  }) satisfies typeof highCard as Game;
 const trio = { ...highCard, id: 'trio', maxPlayers: 3 };
-const start = () => createServer(testConfig, { games: [ticTacToe, highCard, trio, optional] });
+const start = () =>
+  createServer(testConfig, {
+    games: [ticTacToe, highCard, trio, optional, timed('quick', 0.3), timed('slow', 60)],
+  });
 
 const server = start();
 let base: string;
@@ -270,7 +285,7 @@ test('after a restart, matches nobody returns to are paused', async () => {
   const back = await startMatch('tic-tac-toe', 2);
   const restarted = createServer(testConfig, { games: [ticTacToe], graceMs: 300 });
   const url = await listen(restarted);
-  await restarted.pauseAbandoned();
+  await restarted.continueMatches();
   const screen = await back.host.watch(back.code, url);
   await vi.waitFor(async () => expect((await matchOf(left.host, left.code)).paused).toBe(true));
   expect((await matchOf(back.host, back.code)).paused).toBe(false);
@@ -311,4 +326,43 @@ test('the host chooses options before a match, and everyone sees them', async ()
   expect(chosen).toEqual({ speed: 5, wild: true });
   expect((await set(ana, 'speed', 1)).status).toBe(409);
   screen.close();
+});
+
+test('the server moves the match on when time runs out, up to the end', async () => {
+  const { code, host } = await startMatch('quick', 3);
+  const screen = await host.watch(code);
+  await vi.waitFor(() => expect(screen.latest?.match?.active).toHaveLength(2));
+  expect(screen.latest?.match?.timeLeft).toBeGreaterThan(0);
+  await vi.waitFor(() => expect(screen.latest?.match?.ended).toBe(true), 3000);
+  expect(screen.latest?.match).toMatchObject({ timeLeft: null, active: [] });
+  screen.close();
+});
+
+test('time stops while paused, and carries on after a restart', async () => {
+  const { code, host, seated, move } = await startMatch('slow', 2);
+  const screens = await Promise.all(seated.map((player) => player.watch(code)));
+  const left = async () => (await matchOf(host, code)).timeLeft as number;
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  await wait(100);
+  await host.post(`/${code}/pause`);
+  const paused = await left();
+  expect(paused).toBeLessThanOrEqual(59_900);
+  await wait(100);
+  expect(await left()).toBe(paused);
+  await host.post(`/${code}/resume`);
+  await wait(50);
+  const resumed = await left();
+  expect(resumed).toBeLessThan(paused);
+  expect(resumed).toBeGreaterThan(paused - 5000);
+
+  // The time the server was away does not count, so it is back to what it was when resumed.
+  const restarted = start();
+  await restarted.continueMatches();
+  expect(await left()).toBeGreaterThan(resumed);
+  await restarted.close();
+
+  // The next player gets a full countdown.
+  await move(0, { swap: false });
+  expect(await left()).toBeGreaterThan(paused);
+  for (const screen of screens) screen.close();
 });

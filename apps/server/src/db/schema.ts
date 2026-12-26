@@ -11,6 +11,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import type { Clock } from '../rooms/clock.ts';
 
 // The user, session, account and verification tables are defined by Better Auth. Their field names must match what it expects.
 
@@ -129,6 +130,8 @@ export const match = pgTable(
     seats: text('seats').array().notNull(),
     /** Everything the game needs to continue. Contains secrets, so never send it to a browser. */
     state: jsonb('state').notNull(),
+    /** The turn timer. Null when nothing is timed. */
+    clock: jsonb('clock').$type<Clock>(),
     startedAt: time('started_at').notNull().defaultNow(),
     /** Set while the match is paused. */
     pausedAt: time('paused_at'),

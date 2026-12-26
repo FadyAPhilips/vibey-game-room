@@ -38,6 +38,8 @@ export interface MatchView {
   /** Winning seats, or an empty list for a draw. Null if the game was not played to the end. */
   winners: number[] | null;
   paused: boolean;
+  /** Milliseconds left on the turn timer when this was sent, or null without one. */
+  timeLeft: number | null;
   /** True once the match is over, including when it was ended early. */
   ended: boolean;
   /** Who ended the match early by leaving or being removed. */

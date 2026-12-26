@@ -21,6 +21,8 @@ export function createLiveRooms(
 ) {
   const publishing = new Map<string, Promise<void>>();
   const timers = new Map<string, NodeJS.Timeout>();
+  /** Turn timers. */
+  const clocks = new Map<string, NodeJS.Timeout>();
   const running = new Set<Promise<void>>();
   let closing = false;
 
@@ -39,6 +41,7 @@ export function createLiveRooms(
       const hostIsAway = !presence.isOnline(code, view.hostId);
       afterGrace('host', code, hostIsAway && !isEmpty, store.replaceAwayHost);
       afterGrace('pause', code, isEmpty && view.playing && !view.paused, store.pauseIfEmpty);
+      setClock(code, view.timeLeft);
     } catch (error) {
       if (error instanceof RoomError && error.status === 404) {
         io.in(code).emit('removed');
@@ -70,10 +73,36 @@ export function createLiveRooms(
     if (closing || timers.has(key)) return;
     const timer = setTimeout(() => {
       timers.delete(key);
-      const run = runAction(code, action).finally(() => running.delete(run));
-      running.add(run);
+      track(runAction(code, action));
     }, graceMs);
     timers.set(key, timer);
+  }
+
+  /** Every update sets this again, so it always follows the time left that players were sent. */
+  function setClock(code: string, timeLeft: number | null) {
+    clearTimeout(clocks.get(code));
+    clocks.delete(code);
+    if (closing || timeLeft === null) return;
+    const timer = setTimeout(() => {
+      clocks.delete(code);
+      track(timeUp(code));
+    }, timeLeft);
+    clocks.set(code, timer);
+  }
+
+  async function timeUp(code: string) {
+    try {
+      await store.timeUp(code);
+      // Even if nothing changed, because it was a moment early: this sets the timer again.
+      await publish(code);
+    } catch (error) {
+      if (!(error instanceof RoomError)) console.error(`Could not end a turn in ${code}`, error);
+    }
+  }
+
+  function track(work: Promise<void>) {
+    const run = work.finally(() => running.delete(run));
+    running.add(run);
   }
 
   async function runAction(code: string, action: RoomAction) {
@@ -121,18 +150,20 @@ export function createLiveRooms(
 
   return {
     publish,
-    /** After a restart nobody is connected yet, so matches nobody returns to are paused. */
-    async pauseAbandoned() {
-      for (const code of await store.roomsInPlay()) {
-        const isEmpty = !presence.activeRooms().includes(code);
-        afterGrace('pause', code, isEmpty, store.pauseIfEmpty);
-      }
+    /**
+     * After a restart. Turn timers carry on, and as nobody is connected yet, matches nobody returns
+     * to are paused.
+     */
+    async continueMatches() {
+      for (const code of await store.roomsInPlay()) await runAction(code, store.restartClock);
     },
     /** Finishes work already under way, so the database can be closed safely. */
     async close() {
       closing = true;
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();
+      for (const timer of clocks.values()) clearTimeout(timer);
+      clocks.clear();
       await Promise.all(running);
       await Promise.all(publishing.values());
     },

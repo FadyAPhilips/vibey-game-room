@@ -17,6 +17,7 @@ export type LogEvent =
   | { type: 'gentle'; seat: number }
   /** Everywhere the robber could go is protected. */
   | { type: 'stuck'; seat: number }
+  | { type: 'timeout'; seat: number }
   | { type: 'win'; seat: number };
 
 export type LogEntry = LogEvent & { id: number };

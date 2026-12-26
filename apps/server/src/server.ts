@@ -52,7 +52,7 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
   return {
     http,
     io,
-    pauseAbandoned: live.pauseAbandoned,
+    continueMatches: live.continueMatches,
     async close() {
       await io.close();
       await live.close();

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { State } from '../games/sheep-for-brick/src/index.ts';
-import { editMatch, openTable, press, startMatch, startTable } from './players.ts';
+import { editMatch, openTable, press, setTimeLeft, startMatch, startTable } from './players.ts';
 
 const spots = (page: Page, piece: string) =>
   page.getByRole('button', { name: new RegExp(`^Build ${piece} `) });
@@ -359,5 +359,33 @@ test('the host sets up the game, and the rules apply to the match', async ({ bro
   await press(second, 'Accept');
   for (const page of pages) {
     await expect(page.getByText('1 sheep, 2 tokens for 1 brick.')).toBeVisible();
+  }
+});
+
+test('the turn timer counts down, stops while paused, and ends the turn', async ({ browser }) => {
+  const { pages, link } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben']);
+  const [ana, ben] = pages as [Page, Page];
+  await ana.getByRole('combobox', { name: 'Turn timer' }).selectOption('1 minute');
+  await expect(ben.getByRole('listitem').filter({ hasText: 'Turn timer' })).toContainText(
+    '1 minute',
+  );
+  await press(ana, 'Start match');
+  for (const page of pages) await expect(page.getByRole('timer')).toHaveText(/^0:5\d$/);
+
+  await press(ana, 'Pause game');
+  await expect(ana.getByRole('button', { name: 'Resume game' })).toBeEnabled();
+  const stopped = (await ben.getByRole('timer').textContent()) as string;
+  await ben.waitForTimeout(1500);
+  await expect(ben.getByRole('timer')).toHaveText(stopped);
+  await press(ana, 'Resume game');
+  await expect(ben.getByRole('timer')).not.toHaveText(stopped);
+
+  // The first player does nothing, so their pieces are placed for them.
+  await setTimeLeft(link, 2500);
+  await ben.reload();
+  for (const page of pages) {
+    await expect(page.getByText(/ran out of time\.$/)).toBeVisible();
+    await expect(points(page, '1/10')).toHaveCount(1);
+    await expect(page.getByRole('timer')).toHaveText(/^(1:00|0:5\d)$/);
   }
 });

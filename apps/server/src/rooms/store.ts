@@ -11,6 +11,7 @@ import type { MatchView, RoomLists, RoomView } from '@vibey/protocol';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../db/index.ts';
 import { match, room, roomMember, user } from '../db/schema.ts';
+import { startClock, stopClock, timeLeft, updateClock } from './clock.ts';
 import type { Presence } from './presence.ts';
 
 /** A refusal the player should see, with the HTTP status to send. */
@@ -77,8 +78,11 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     return [...views.values()];
   }
 
-  /** The latest match in a room, as a function giving each player only what they may see. */
-  async function loadMatch(code: string): Promise<(userId: string) => MatchView | undefined> {
+  /** The latest match in a room, with a function giving each player only what they may see. */
+  async function loadMatch(code: string): Promise<{
+    timeLeft: number | null;
+    viewFor: (userId: string) => MatchView | undefined;
+  }> {
     const [row] = await db
       .select()
       .from(match)
@@ -86,7 +90,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       .orderBy(desc(match.startedAt))
       .limit(1);
     const game = row && findGame(row.gameId);
-    if (!game) return () => undefined;
+    if (!game) return { timeLeft: null, viewFor: () => undefined };
 
     const users = await db
       .select({ id: user.id, name: user.name })
@@ -99,12 +103,16 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       active: row.endedAt || row.pausedAt ? [] : game.active(row.state),
       winners: game.winners(row.state),
       paused: !row.endedAt && row.pausedAt !== null,
+      timeLeft: row.endedAt ? null : timeLeft(row.clock, Date.now()),
       ended: row.endedAt !== null,
       leftBy: row.leftBy && nameOf(row.leftBy),
     };
-    return (userId) => {
-      const seat = row.seats.indexOf(userId);
-      return seat < 0 ? undefined : { ...shared, seat, view: game.viewFor(row.state, seat) };
+    return {
+      timeLeft: shared.timeLeft,
+      viewFor(userId) {
+        const seat = row.seats.indexOf(userId);
+        return seat < 0 ? undefined : { ...shared, seat, view: game.viewFor(row.state, seat) };
+      },
     };
   }
 
@@ -112,10 +120,12 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
   async function open(code: string) {
     const [view] = await load([code]);
     if (!view) throw new RoomError(404, 'This room no longer exists.');
-    const matchFor = await loadMatch(code);
+    const latest = await loadMatch(code);
     return {
       ...view,
-      viewFor: (userId: string): RoomView => ({ ...view, match: matchFor(userId) }),
+      /** Until the turn timer runs out, or null while it isn't running. */
+      timeLeft: view.paused ? null : latest.timeLeft,
+      viewFor: (userId: string): RoomView => ({ ...view, match: latest.viewFor(userId) }),
     };
   }
 
@@ -163,6 +173,17 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
 
   const updateMatch = (tx: Tx, id: string, values: Partial<typeof match.$inferInsert>) =>
     tx.update(match).set(values).where(eq(match.id, id));
+
+  /** Saves the match after a move, and ends it if someone has won. */
+  const saveState = (tx: Tx, game: Game, current: typeof match.$inferSelect, state: unknown) =>
+    updateMatch(tx, current.id, {
+      state,
+      clock: updateClock(current.clock, game.countdowns?.(state) ?? [], Date.now()),
+      endedAt: game.winners(state) ? new Date() : null,
+    });
+
+  const pauseMatch = (tx: Tx, { id, clock }: typeof match.$inferSelect) =>
+    updateMatch(tx, id, { pausedAt: new Date(), clock: stopClock(clock, Date.now()) });
 
   /** A match cannot go on without one of its players. */
   const endMatchWithout = (tx: Tx, code: string, userId: string) =>
@@ -297,6 +318,8 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         if (members.length < game.minPlayers) {
           throw new RoomError(409, `This game needs at least ${game.minPlayers} players.`);
         }
+        const options = readOptions(game.options, locked.options);
+        const state = game.setup(members.length, random, options);
         await tx.insert(match).values({
           id: randomUUID(),
           roomCode: code,
@@ -304,7 +327,8 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
           gameVersion: game.version,
           // Shuffled, so the same person does not always go first.
           seats: random.shuffle(members.map((member) => member.userId)),
-          state: game.setup(members.length, random, readOptions(game.options, locked.options)),
+          state,
+          clock: updateClock(null, game.countdowns?.(state) ?? [], Date.now()),
         });
       }),
 
@@ -320,20 +344,38 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         if (seat < 0) throw new RoomError(403, "You aren't in this match.");
         if (current.pausedAt) throw new RoomError(409, 'This game is paused.');
         try {
-          const state = playMove(game, current.state, seat, input, random);
-          const endedAt = game.winners(state) ? new Date() : null;
-          await updateMatch(tx, matchId, { state, endedAt });
+          await saveState(tx, game, current, playMove(game, current.state, seat, input, random));
         } catch (error) {
           if (error instanceof IllegalMove) throw new RoomError(409, error.message);
           throw error;
         }
       }),
 
+    /** Moves the match on if the turn timer has run out. Returns whether it changed. */
+    timeUp: (code: string) =>
+      change(code, async (tx, locked) => {
+        const current = await currentMatch(tx, code);
+        const game = findGame(locked.gameId);
+        if (!current || current.pausedAt || !game?.timeUp) return false;
+        if (timeLeft(current.clock, Date.now()) !== 0) return false;
+        await saveState(tx, game, current, game.timeUp(current.state, random));
+        return true;
+      }),
+
+    /** After a restart, so that nobody loses the time the server was away. */
+    restartClock: (code: string) =>
+      change(code, async (tx) => {
+        const current = await currentMatch(tx, code);
+        if (!current || current.pausedAt) return false;
+        await updateMatch(tx, current.id, { clock: startClock(current.clock, Date.now()) });
+        return true;
+      }),
+
     pause: (code: string, userId: string) =>
       change(code, async (tx, locked) => {
         requireHost(locked, userId);
         const current = await requireMatch(tx, code);
-        if (!current.pausedAt) await updateMatch(tx, current.id, { pausedAt: new Date() });
+        if (!current.pausedAt) await pauseMatch(tx, current);
       }),
 
     /** Everyone must have the room open, so nobody misses their turn. */
@@ -344,7 +386,10 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         if (!current.seats.every((id) => presence.isOnline(code, id))) {
           throw new RoomError(409, 'Everyone needs to be here to resume.');
         }
-        await updateMatch(tx, current.id, { pausedAt: null });
+        // Resuming twice must not start the clock again.
+        if (!current.pausedAt) return;
+        const clock = startClock(current.clock, Date.now());
+        await updateMatch(tx, current.id, { pausedAt: null, clock });
       }),
 
     /** Any player may give up on a paused game, in case someone cannot come back. */
@@ -364,7 +409,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         const current = await currentMatch(tx, code);
         if (!current || current.pausedAt) return false;
         if (current.seats.some((id) => presence.isOnline(code, id))) return false;
-        await updateMatch(tx, current.id, { pausedAt: new Date() });
+        await pauseMatch(tx, current);
         return true;
       }),
 

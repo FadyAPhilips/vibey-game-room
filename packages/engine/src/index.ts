@@ -54,6 +54,21 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
   viewFor(state: State, seat: number): View;
   /** Null until the game is over. Several winners share the win; none means a draw. */
   winners(state: State): number[] | null;
+  /**
+   * For games with a turn timer. What is being timed now: the last one runs, and any before it wait.
+   * A countdown carries on for as long as its id is listed. Empty when nothing is timed.
+   */
+  countdowns?(state: State): Countdown[];
+  /**
+   * Moves the game on when a countdown reaches zero, without changing the old state. It must finish
+   * that countdown or start another, or time would be up again at once.
+   */
+  timeUp?(state: State, random: Random): State;
+}
+
+export interface Countdown {
+  id: string;
+  seconds: number;
 }
 
 /** A move the rules forbid. The player sees the message. */

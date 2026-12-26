@@ -41,6 +41,8 @@ export function describeEntry(entry: LogEntry, nameOf: (seat: number) => string)
       return 'Gentle start: the 7 does nothing yet.';
     case 'stuck':
       return 'The robber stayed put, because every other hex is protected.';
+    case 'timeout':
+      return `${name} ran out of time.`;
     case 'win':
       return `${name} won the game!`;
   }

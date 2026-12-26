@@ -252,6 +252,28 @@ main .strip {
   font-weight: 700;
   text-align: center;
 }
+.setup select {
+  flex: none;
+  padding: 0.6rem 0.4rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+.countdown {
+  min-width: 3.6rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.4rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.countdown.hurry {
+  background: #b3261e;
+  color: #fff;
+}
 .switch {
   flex: none;
   position: relative;

@@ -63,3 +63,15 @@ export async function editMatch<State>(link: string, change: (state: State) => v
   await client.query('UPDATE match SET state = $1 WHERE id = $2', [rows[0].state, rows[0].id]);
   await client.end();
 }
+
+/** Leaves this much on the turn timer. Reload a page afterwards, so the server notices. */
+export async function setTimeLeft(link: string, left: number) {
+  const code = new URL(link).pathname.split('/').pop();
+  const { $client: client } = openDatabase(DATABASE_URL);
+  const current = 'FROM match WHERE room_code = $1 AND ended_at IS NULL';
+  const { rows } = await client.query(`SELECT id, clock ${current}`, [code]);
+  const countdowns = rows[0].clock.countdowns.map((countdown: object) => ({ ...countdown, left }));
+  const clock = { countdowns, startedAt: Date.now() };
+  await client.query('UPDATE match SET clock = $1 WHERE id = $2', [clock, rows[0].id]);
+  await client.end();
+}

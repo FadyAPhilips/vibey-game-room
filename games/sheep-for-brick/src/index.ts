@@ -23,6 +23,7 @@ import {
   type Target,
   targetsFor,
 } from './robber.ts';
+import { countdownsFor, forcedMove, randomCards, turnIdOf } from './timer.ts';
 import {
   addTokens,
   applyTradeMove,
@@ -101,6 +102,8 @@ export interface State extends Table {
   diceDeck?: Dice[];
   /** How many turns have ended. */
   turnsTaken?: number;
+  /** How long a turn may last. Zero or missing without a turn timer. */
+  turnSeconds?: number;
 }
 
 export type Move =
@@ -363,6 +366,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       rules: houseRulesFrom(options),
       tokens: Array.from({ length: playerCount }, () => 0),
       turnsTaken: 0,
+      turnSeconds: Number(options.turnSeconds),
     };
     cardsIn(state, random);
     return state;
@@ -509,4 +513,27 @@ export const sheepForBrick: Game<State, Move, View> = {
   },
 
   winners,
+
+  countdowns: (state) => (winners(state) ? [] : countdownsFor(state)),
+
+  timeUp(before, random) {
+    let state = structuredClone(before);
+    if (state.phase.name === 'discarding') {
+      for (const [seat, count] of [...state.phase.owed].entries()) {
+        if (count === 0) continue;
+        addToLog(state, { type: 'timeout', seat });
+        discard(state, seat, randomCards(state.hands[seat] as Hand, count, random));
+      }
+      return state;
+    }
+    const { turn } = state;
+    const id = turnIdOf(state);
+    addToLog(state, { type: 'timeout', seat: turn });
+    // Rolling a 7 can stop this, to give everyone time to discard. It then carries on afterwards.
+    while (!winners(state) && state.phase.name !== 'discarding' && turnIdOf(state) === id) {
+      const move = forcedMove(state, spotsFor(state, turn), random);
+      state = sheepForBrick.applyMove(state, turn, move, random);
+    }
+    return state;
+  },
 };

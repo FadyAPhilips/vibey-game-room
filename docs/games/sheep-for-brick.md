@@ -3,7 +3,7 @@
 Our own version of the classic island trading and building game, with the familiar resources and development cards. We use our own name, artwork and wording, never the original's.
 
 **Players:** 2 to 8, depending on the map
-**Status:** the core game is playable with 2 to 4 players on the regular map. The host can choose the points to win and the house rules. Still to come: the turn timer, the expanded map and custom maps
+**Status:** the core game is playable with 2 to 4 players on the regular map. The host can choose the points to win and the house rules. The turn timer works too. Still to come: the expanded map and custom maps
 
 Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
@@ -129,8 +129,8 @@ Players act outside their own turn to discard after a 7 and to answer trade offe
 Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes _(choices proposed)_.
 
 - When time runs out, the server rolls if needed, makes any forced choices at random, such as moving the robber, and ends the turn. This also applies while placing the first settlements.
-- Discards get their own countdown, and do not use up the current player's time _(proposed)_.
-- The timer stops while the game is paused.
+- Discards get their own countdown of 30 seconds, and do not use up the current player's time _(proposed)_.
+- The timer stops while the game is paused. If the server restarts, the countdown goes back to what it was after the last move.
 
 ## Hidden information
 
@@ -180,7 +180,7 @@ Offers, discards and hidden cards already fit the engine, because several player
 2. Trading between players (done)
 3. Robber, development cards, longest road and largest army: the first complete game (done)
 4. Lobby options: points to win and house rules (done)
-5. Turn timer
+5. Turn timer (done)
 6. Expanded map
 7. Map editor
 

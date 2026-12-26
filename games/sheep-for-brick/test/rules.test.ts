@@ -764,6 +764,74 @@ test('players can trade tokens like cards', () => {
   expect(() => offer(sandbox(), { ...some({}), token: 1 }, brick)).toThrow("doesn't have those");
 });
 
+test('when time runs out, starting pieces are placed at random', () => {
+  let state = start(3, 1, { turnSeconds: 30 });
+  const ids: unknown[] = [];
+  while (state.phase.name === 'placing') {
+    const [countdown, ...others] = game.countdowns?.(state) ?? [];
+    expect([countdown?.seconds, others]).toEqual([30, []]);
+    ids.push(countdown?.id);
+    // Someone who has only placed their settlement still gets the road.
+    if (ids.length === 2) {
+      state = play(state, { type: 'settlement', corner: spots(state).settlement[0] as number });
+      expect(game.countdowns?.(state)[0]?.id).toBe(ids[1]);
+    }
+    state = game.timeUp?.(state, seeded(ids.length)) as State;
+  }
+  expect(new Set(ids).size).toBe(6);
+  expect(state).toMatchObject({ turn: 0, phase: { name: 'rolling' } });
+  expect(state.buildings.filter(Boolean)).toHaveLength(6);
+  expect(state.roads.filter((owner) => owner !== null)).toHaveLength(6);
+});
+
+test('when time runs out, the turn ends, but others get their own time to discard', () => {
+  const state = { ...sandbox({ turnSeconds: 60 }), phase: { name: 'rolling' as const } };
+  const timeUp = (from: State, random = seeded(3)) => game.timeUp?.(from, random) as State;
+  const [turn] = game.countdowns?.(state) ?? [];
+  expect(timeUp(state, dice(2, 1))).toMatchObject({ turn: 1, phase: { name: 'rolling' } });
+  expect(timeUp({ ...state, phase: { name: 'building' } })).toMatchObject({ turn: 1 });
+
+  // A 7 stops for the discards, while the turn waits.
+  state.hands[1] = some({ wood: 9 });
+  state.hands[0] = some({ ore: 1 });
+  const seven = timeUp(state, dice(3, 4));
+  expect(seven).toMatchObject({ turn: 0, phase: { name: 'discarding', owed: [0, 4] } });
+  expect(game.countdowns?.(seven)).toEqual([turn, { id: 'discard', seconds: 30 }]);
+  const discarded = timeUp(seven);
+  expect(discarded).toMatchObject({ turn: 0, phase: { name: 'robbing' } });
+  expect(cards(discarded.hands[1] as Hand)).toBe(5);
+  expect(game.countdowns?.(discarded)).toEqual([turn]);
+  const ended = timeUp(discarded);
+  expect(ended).toMatchObject({ turn: 1, phase: { name: 'rolling' } });
+  expect(ended.robber).not.toBe(state.robber);
+  expect(game.countdowns?.(ended)[0]?.id).not.toBe(turn?.id);
+
+  // Free roads that were not placed yet are placed too.
+  const roads: State = { ...placeAll(), phase: { name: 'roads', left: 2, next: 'building' } };
+  expect(timeUp(roads)).toMatchObject({ turn: 1 });
+  expect(timeUp(roads).roads.filter((owner) => owner === 0)).toHaveLength(4);
+});
+
+test('a game nobody plays keeps going by itself', () => {
+  const on = { gentleStart: true, fairDice: true, protectTrailing: true, catchUp: true };
+  for (const chosen of [{}, on]) {
+    const random = seeded(4);
+    let state = start(4, 4, { ...chosen, turnSeconds: 30 });
+    for (let i = 0; i < 400; i++) {
+      const before = JSON.stringify(game.countdowns?.(state));
+      state = game.timeUp?.(state, random) as State;
+      expect(JSON.stringify(game.countdowns?.(state))).not.toBe(before);
+      for (const resource of RESOURCES) {
+        const held = state.hands.reduce((sum, hand) => sum + hand[resource], 0);
+        expect(held + state.bank[resource]).toBe(19);
+      }
+    }
+    expect(state.turnsTaken).toBeGreaterThan(200);
+  }
+  // Without the timer, nothing is timed.
+  expect(game.countdowns?.(start())).toEqual([]);
+});
+
 test('a match saved before player trading existed carries on', () => {
   const {
     offer: _,
