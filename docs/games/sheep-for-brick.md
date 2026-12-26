@@ -1,0 +1,189 @@
+# Sheep for Brick
+
+Our own version of the classic island trading and building game, with the familiar resources and development cards. We use our own name, artwork and wording, never the original's.
+
+**Players:** 2 to 8, depending on the map
+**Status:** idea; rules ready to review
+
+Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
+
+## Goal and end of game
+
+The first player to reach the target on their own turn wins at once. The target is 10 points, and the host can choose another from 5 to 15 _(range proposed)_. There is no overall time limit.
+
+| Points | For                                                            |
+| ------ | -------------------------------------------------------------- |
+| 1      | Each settlement                                                |
+| 2      | Each city                                                      |
+| 1      | Each victory point card, kept secret until it wins the game    |
+| 2      | Longest road: 5 or more connected roads, more than anyone else |
+| 2      | Largest army: 3 or more knights played, more than anyone else  |
+
+- The first player to qualify for longest road or largest army keeps it until someone beats them. A tie is not enough.
+- An opponent's settlement breaks a road that runs through it. If the holder no longer has the longest road, it goes to the player who does. If several tie, nobody holds it until one leads.
+
+## Maps
+
+The host picks a map in the room. The map sets how many people can join.
+
+| Map      | Players | Land hexes | Status      |
+| -------- | ------- | ---------- | ----------- |
+| Regular  | 2 to 4  | 19         | First       |
+| Expanded | 5 to 6  | 30         | Second      |
+| Custom   | 2 to 8  | Any        | After those |
+
+|                    | Regular                                   | Expanded                                    |
+| ------------------ | ----------------------------------------- | ------------------------------------------- |
+| Wood, sheep, wheat | 4 hexes each                              | 6 hexes each                                |
+| Brick, ore         | 3 hexes each                              | 5 hexes each                                |
+| Desert             | 1                                         | 2                                           |
+| Number tokens      | 18: one each of 2 and 12, two of the rest | 28: two each of 2 and 12, three of the rest |
+| Ports              | 4 any (3:1), 1 per resource (2:1)         | 5 any, 2 sheep, 1 per other resource        |
+| Resource cards     | 19 of each                                | 24 of each                                  |
+| Development cards  | 25                                        | 34                                          |
+
+There is no 7 token. A map is data: its hexes, tokens, ports and player limits. The rules read whichever map they are given, so custom maps need no new rules.
+
+On the regular and expanded maps, hexes, tokens and ports are shuffled for every game. A 6 or 8 is never placed next to another 6 or 8 _(proposed)_.
+
+### Custom maps
+
+Players make their own maps in an editor in the browser. Everything in this section is _(proposed)_.
+
+- The maker places land, desert and water hexes, number tokens and ports, and sets the smallest and largest number of players, from 2 to 8.
+- Each resource hex, number token and port can be fixed, or left random and shuffled for each game.
+- A map can be saved unfinished, but only played once it passes these checks:
+  - Every resource hex has a number token, or a random one to receive, and no desert does.
+  - Every port is on a coast.
+  - There is room for every player's two starting settlements, wherever the others are placed.
+  - All five resources appear, or the maker confirms that one is missing on purpose.
+- Maps are private to their maker until used. A host can pick any map they made, and everyone in the room can see it before starting.
+- A match keeps its own copy of the map, so editing or deleting the map never changes a game in progress.
+- Card counts follow the number of players the map allows:
+
+| Largest number of players | Resource cards | Development cards                                                                             |
+| ------------------------- | -------------- | --------------------------------------------------------------------------------------------- |
+| 2 to 4                    | 19 of each     | 25                                                                                            |
+| 5 or 6                    | 24 of each     | 34                                                                                            |
+| 7 or 8                    | 29 of each     | 43: the expanded deck plus 6 knights and 1 each of road building, year of plenty and monopoly |
+
+## Setup
+
+1. Seats are shuffled, and each player gets a colour, 15 roads, 5 settlements and 4 cities.
+2. In turn order, each player places a settlement and a road touching it. Then everyone does it again in reverse order.
+3. Each player receives one resource for every land hex around their second settlement.
+4. The robber starts on the desert. With two deserts, it starts on one chosen at random. On a custom map without a desert, it starts off the board _(proposed)_.
+
+Settlements must always be at least two edges apart, including during setup.
+
+## Turn order and actions
+
+1. **Roll.** Every hex with that number gives 1 resource to each settlement on it and 2 to each city, unless the robber is there.
+2. **Trade and build,** in any order and as often as you can afford.
+3. **End the turn.**
+
+If the bank cannot give everyone what they are owed of a resource, nobody gets that resource. If only one player is owed it, they get what is left.
+
+### Building
+
+| Build            | Cost                              | Where                                           |
+| ---------------- | --------------------------------- | ----------------------------------------------- |
+| Road             | 1 wood, 1 brick                   | Next to your road, settlement or city           |
+| Settlement       | 1 wood, 1 brick, 1 sheep, 1 wheat | On your road, two edges from any other building |
+| City             | 2 wheat, 3 ore                    | Replaces one of your settlements                |
+| Development card | 1 sheep, 1 wheat, 1 ore           | Drawn from a shuffled deck                      |
+
+You cannot build a road past an opponent's settlement or city.
+
+### Trading
+
+- **With the bank:** 4 of one resource for 1 of another, or 3:1 or 2:1 if you have a building on that port.
+- **With players:** only the player whose turn it is can trade, and always as one side of the deal. They make an offer, and the others accept, decline or suggest a change. They then choose whom to trade with.
+- Both sides must give something, and not the same resource. Development cards cannot be traded.
+
+### Rolling a 7
+
+1. Everyone with more than 7 resource cards discards half, rounded down. They choose at the same time.
+2. The player who rolled moves the robber to another land hex, which stops producing.
+3. They steal one random resource card from a player with a building on that hex.
+
+### Development cards
+
+| Card           | Regular | Expanded | Effect                                                  |
+| -------------- | ------- | -------- | ------------------------------------------------------- |
+| Knight         | 14      | 20       | Move the robber and steal, as with a 7. Nobody discards |
+| Victory point  | 5       | 5        | 1 point                                                 |
+| Road building  | 2       | 3        | Place 2 roads for free                                  |
+| Year of plenty | 2       | 3        | Take any 2 resources from the bank                      |
+| Monopoly       | 2       | 3        | Name a resource; everyone gives you all they have of it |
+
+You may play one per turn, before or after rolling, but not on the turn you bought it. Victory point cards are never played: they count by themselves.
+
+### Out of turn
+
+Players act outside their own turn to discard after a 7 and to answer trade offers. There is no extra building round in larger games, so the turn timer is the way to keep waits short.
+
+### Turn timer
+
+Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes _(choices proposed)_.
+
+- When time runs out, the server rolls if needed, makes any forced choices at random, such as moving the robber, and ends the turn. This also applies while placing the first settlements.
+- Discards get their own countdown, and do not use up the current player's time _(proposed)_.
+- The timer stops while the game is paused.
+
+## Hidden information
+
+| Everyone sees                                                               | Only the owner sees                       |
+| --------------------------------------------------------------------------- | ----------------------------------------- |
+| The board, buildings and robber                                             | Which resources they hold                 |
+| How many resource and development cards each player holds                   | Which development cards they hold         |
+| Played knights, longest road and points on the board                        | Their total including victory point cards |
+| How many development cards are left; how many of each resource the bank has |                                           |
+
+- Only the two players involved see which card was stolen.
+- Nobody sees the order of the development deck, or of the dice deck if fairer dice is on.
+- The game log shows what each player gained from rolls and trades, because everyone could see it happen.
+
+## House rules
+
+Every house rule is a switch the host sets before starting. All are off by default _(proposed)_.
+
+| Rule                        | Always on or lobby option | Added in version |
+| --------------------------- | ------------------------- | ---------------- |
+| Points to win               | Lobby option              | 1                |
+| Turn timer                  | Lobby option              | 1                |
+| Gentle start                | Lobby option              | 1                |
+| Fairer dice                 | Lobby option              | 1                |
+| Protect the trailing player | Lobby option              | 1                |
+| Catch-up tokens             | Lobby option              | 1                |
+
+More ideas from the group will be added here.
+
+- **Gentle start:** until everyone has had two turns, a 7 does nothing and knights cannot be played.
+- **Fairer dice:** instead of rolling, turn over a card from a shuffled deck of the 36 two-dice results. Reshuffle all 36 when 6 are left, so the last ones cannot be counted _(6 is proposed)_.
+- **Protect the trailing player:** the robber cannot move to a hex touching a player who shows 2 points or fewer. Secret victory points are ignored, so the rule never gives them away. If no hex is allowed, the robber stays where it is and nobody is robbed.
+- **Catch-up tokens:** a roll other than 7 that gives you nothing earns 1 token. On your turn, after rolling, swap 4 tokens for a resource of your choice from the bank _(4 is proposed, and needs playtesting)_. Everyone can see how many tokens each player has.
+
+## What the engine needs first
+
+- Options the host sets in the room, checked on the server and saved with the match
+- A player limit that depends on the chosen map, up to 8
+- A timer that runs on the server and carries on correctly after a pause or restart
+- A game log, with entries that only some players can see
+
+Offers, discards and hidden cards already fit the engine, because several players can act at once and each is sent only their own view.
+
+## Order of work
+
+1. Board, setup, rolling and building on the regular map
+2. Trading
+3. Robber, development cards and winning: the first complete game
+4. Lobby options: points to win and house rules
+5. Turn timer
+6. Expanded map
+7. Map editor
+
+## Open questions
+
+- Are the lines marked _(proposed)_ right?
+- What should it look like? The resources are the familiar ones, but the artwork and player colours are ours to design.

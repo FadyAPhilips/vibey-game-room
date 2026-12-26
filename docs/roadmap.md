@@ -43,15 +43,19 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 - [ ] Clean up abandoned rooms
 - [ ] Rate limits on login and room creation; database backups
 
-## 6. First full game: Catan-style
+## 6. First full game: Sheep for Brick
 
-- [ ] Choose our own name and look
-- [ ] Write the spec, including house rules and supported player counts
-- [ ] Board and setup
-- [ ] Turns, resources and building
+- [x] Choose our own name: Sheep for Brick
+- [ ] Choose our own look
+- [ ] Agree the [spec](games/sheep-for-brick.md)
+- [ ] Engine: options the host sets in the room, and a game log
+- [ ] Board, setup, rolling and building on the regular map
 - [ ] Trading
-- [ ] Robber, development cards and scoring
-- [ ] House rules
+- [ ] Robber, development cards and winning
+- [ ] House rules and points to win
+- [ ] Turn timer
+- [ ] Expanded map for 5 to 6 players
+- [ ] Map editor, for 2 to 8 players
 
 ## Later
 
