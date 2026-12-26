@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { colorOf } from './art.tsx';
 import type { View } from './index.ts';
+import type { LogEntry } from './log.ts';
+import { countCards } from './robber.ts';
 
 const ICONS = {
   points:
@@ -18,10 +20,13 @@ export function PlayerCards({
   view,
   seat,
   players,
+  freshRoll,
 }: {
   view: View;
   seat: number;
   players: string[];
+  /** A roll that just happened, to show what everyone got. */
+  freshRoll: (LogEntry & { type: 'roll' }) | null;
 }) {
   const order = view.players.map((_, i) => (seat + i) % view.players.length);
   return (
@@ -29,6 +34,8 @@ export function PlayerCards({
       {order.map((player) => {
         const stats = view.players[player];
         if (!stats) return null;
+        const gains = freshRoll?.gains[player];
+        const gain = gains ? countCards(gains) : 0;
         const hasRoad = view.longestRoad === player;
         const hasArmy = view.largestArmy === player;
         return (
@@ -45,7 +52,12 @@ export function PlayerCards({
               </Stat>
             </div>
             <div className="sfb-stats">
-              <Stat icon="cards" label="Resource cards">
+              <Stat
+                key={gain ? freshRoll?.id : 'cards'}
+                icon="cards"
+                label="Resource cards"
+                gain={gain}
+              >
                 {stats.cards}
               </Stat>
               <Stat icon="development" label="Development cards">
@@ -82,16 +94,23 @@ function Stat({
   icon,
   label,
   isHeld = false,
+  gain = 0,
   children,
 }: {
   icon: keyof typeof ICONS;
   label: string;
   /** Holding an award is worth points, so it stands out. */
   isHeld?: boolean;
+  /** How much it just went up. */
+  gain?: number;
   children: ReactNode;
 }) {
   return (
-    <span title={label} className={isHeld ? 'sfb-stat sfb-award' : 'sfb-stat'}>
+    <span
+      title={label}
+      className={isHeld ? 'sfb-stat sfb-award' : 'sfb-stat'}
+      data-gain={gain > 0 ? `+${gain}` : undefined}
+    >
       <svg viewBox="0 0 10 10" aria-hidden="true">
         <path d={ICONS[icon]} />
       </svg>

@@ -147,3 +147,14 @@ test('requests need a signed-in player and our own site', async () => {
   expect((await ana.post('', { gameId: 'nope', isPublic: true })).status).toBe(400);
   expect((await ana.post('', { gameId: 'trio' })).status).toBe(400);
 });
+
+test('the host can close a room for everyone', async () => {
+  const [ana, ben] = (await signUp('ana', 'ben')) as [Player, Player];
+  const code = await openRoom(ana);
+  await ben.post(`/${code}/join`);
+  expect((await ben.post(`/${code}/close`)).status).toBe(403);
+  await ana.post(`/${code}/start`);
+  expect((await ana.post(`/${code}/close`)).status).toBe(200);
+  expect((await ben.get(`/${code}`)).status).toBe(404);
+  expect(((await (await ana.get('')).json()) as RoomLists).mine).toEqual([]);
+});

@@ -7,10 +7,12 @@ import { messageFrom, rooms } from '../api.ts';
 import { Countdown } from '../components/Countdown.tsx';
 import { GameSetup } from '../components/GameSetup.tsx';
 import { Match } from '../components/Match.tsx';
+import { MatchEnd } from '../components/MatchEnd.tsx';
 import { PauseControls } from '../components/PauseControls.tsx';
 import { RoomPlayers } from '../components/RoomPlayers.tsx';
 import { TopBar } from '../components/TopBar.tsx';
 import { findGame } from '../games.ts';
+import { isMuted, playSound, setMuted, YOUR_TURN } from '../sound.ts';
 
 export function Room({ userId }: { userId: string }) {
   const { code = '' } = useParams();
@@ -77,7 +79,13 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
   const [copied, setCopied] = useState(false);
   // Small screens have no room for the log beside the board.
   const [showLog, setShowLog] = useState(() => window.matchMedia('(min-width: 75rem)').matches);
+  const [hasSound, setHasSound] = useState(() => !isMuted());
   const { code } = initial;
+  // The finished match this player is done with. Kept for this tab, so a refresh changes nothing.
+  const doneKey = `done:${code}`;
+  const [doneId, setDoneId] = useState(() => sessionStorage.getItem(doneKey));
+  /** The finished match whose result they closed to look at the board. */
+  const [closedId, setClosedId] = useState<string>();
 
   useEffect(() => {
     const socket: Socket<ServerToClient, ClientToServer> = io({
@@ -112,16 +120,35 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
     }
   }
 
+  const { match: latest } = room;
+  const gameName = findGame(room.gameId)?.name ?? '';
+  const isMyTurn = !isOut && latest !== undefined && latest.active.includes(latest.seat);
+  useEffect(() => {
+    if (isMyTurn) playSound(YOUR_TURN);
+    // Visible on the tab while they are doing something else.
+    document.title = isMyTurn ? `Your turn! ${gameName}` : gameName;
+    return () => {
+      document.title = 'Vibey Game Room';
+    };
+  }, [isMyTurn, gameName]);
+
   if (isOut) {
     return (
       <Notice title="Room closed">
         <h2>You're no longer in this room</h2>
+        <p>The host may have closed it.</p>
       </Notice>
     );
   }
 
   const isHost = room.hostId === userId;
-  const { match } = room;
+  /** Left out once this player is back in the setup room. */
+  const match = latest?.ended && latest.id === doneId ? undefined : latest;
+  function backToSetup() {
+    if (!latest) return;
+    sessionStorage.setItem(doneKey, latest.id);
+    setDoneId(latest.id);
+  }
   const game = findGame(room.gameId);
   const missing = (game?.minPlayers ?? 0) - room.players.length;
   const controls = <RoomPlayers room={room} userId={userId} busy={busy} run={run} />;
@@ -155,7 +182,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
         </p>
       ) : isHost ? (
         <button type="button" disabled={busy} onClick={() => run(() => rooms.start(code))}>
-          {match ? 'Play again' : 'Start match'}
+          Start match
         </button>
       ) : (
         <p>Waiting for the host to start.</p>
@@ -173,6 +200,16 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
             Log
           </button>
         )}
+        <button
+          type="button"
+          aria-pressed={hasSound}
+          onClick={() => {
+            setMuted(hasSound);
+            setHasSound(!hasSound);
+          }}
+        >
+          Sound
+        </button>
         <button type="button" onClick={invite}>
           <span aria-live="polite">{copied ? 'Link copied' : 'Invite'}</span>
         </button>
@@ -212,8 +249,23 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
           {match.paused && (
             <PauseControls room={room} isHost={isHost} disabled={busy || !connected} run={run} />
           )}
-          {start}
+          {match.ended &&
+            (closedId === match.id ? (
+              <section className="strip">
+                <button type="button" onClick={backToSetup}>
+                  Play again
+                </button>
+              </section>
+            ) : (
+              <MatchEnd
+                key={`end ${match.id}`}
+                match={match}
+                onAgain={backToSetup}
+                onClose={() => setClosedId(match.id)}
+              />
+            ))}
           <Match
+            key={match.id}
             gameId={room.gameId}
             match={match}
             disabled={busy || !connected}

@@ -784,31 +784,49 @@ test('when time runs out, starting pieces are placed at random', () => {
   expect(state.roads.filter((owner) => owner !== null)).toHaveLength(6);
 });
 
-test('when time runs out, the turn ends, but others get their own time to discard', () => {
-  const state = { ...sandbox({ turnSeconds: 60 }), phase: { name: 'rolling' as const } };
+test('rolling, discarding and the robber have their own time, and the turn waits', () => {
   const timeUp = (from: State, random = seeded(3)) => game.timeUp?.(from, random) as State;
-  const [turn] = game.countdowns?.(state) ?? [];
-  expect(timeUp(state, dice(2, 1))).toMatchObject({ turn: 1, phase: { name: 'rolling' } });
-  expect(timeUp({ ...state, phase: { name: 'building' } })).toMatchObject({ turn: 1 });
+  const timed = (from: State) => game.countdowns?.(from).map(({ id, seconds }) => [id, seconds]);
+  const state: State = { ...sandbox({ turnSeconds: 60 }), phase: { name: 'rolling' } };
+  state.hands = [some({ ore: 1 }), some({ wood: 9 })];
+  const turn = ['turn-0', 60];
+  expect(timed(state)).toEqual([['roll', 10]]);
 
-  // A 7 stops for the discards, while the turn waits.
-  state.hands[1] = some({ wood: 9 });
-  state.hands[0] = some({ ore: 1 });
+  // A late roll is made for you, and then your turn starts.
+  const late = timeUp(state, dice(2, 1));
+  expect(late).toMatchObject({ turn: 0, phase: { name: 'building' } });
+  expect(timed(late)).toEqual([turn]);
+  const next = timeUp(late);
+  expect(next).toMatchObject({ turn: 1, phase: { name: 'rolling' } });
+  expect(next.log?.filter(({ type }) => type === 'timeout')).toHaveLength(2);
+
   const seven = timeUp(state, dice(3, 4));
   expect(seven).toMatchObject({ turn: 0, phase: { name: 'discarding', owed: [0, 4] } });
-  expect(game.countdowns?.(seven)).toEqual([turn, { id: 'discard', seconds: 30 }]);
+  expect(timed(seven)).toEqual([turn, ['discarding', 30]]);
   const discarded = timeUp(seven);
-  expect(discarded).toMatchObject({ turn: 0, phase: { name: 'robbing' } });
   expect(cards(discarded.hands[1] as Hand)).toBe(5);
-  expect(game.countdowns?.(discarded)).toEqual([turn]);
-  const ended = timeUp(discarded);
-  expect(ended).toMatchObject({ turn: 1, phase: { name: 'rolling' } });
-  expect(ended.robber).not.toBe(state.robber);
-  expect(game.countdowns?.(ended)[0]?.id).not.toBe(turn?.id);
+  expect(timed(discarded)).toEqual([turn, ['robbing', 30]]);
+  const robbed = timeUp(discarded);
+  expect(robbed).toMatchObject({ turn: 0, phase: { name: 'building' } });
+  expect(robbed.robber).not.toBe(state.robber);
+  expect(timed(robbed)).toEqual([turn]);
 
-  // Free roads that were not placed yet are placed too.
-  const roads: State = { ...placeAll(), phase: { name: 'roads', left: 2, next: 'building' } };
-  expect(timeUp(roads)).toMatchObject({ turn: 1 });
+  // Playing a card first makes the roll wait instead.
+  (state.cards as Cards).held[0] = [{ card: 'knight', isNew: false }];
+  const knight = play(state, { type: 'play', card: 'knight' });
+  expect(timed(knight)).toEqual([
+    ['roll', 10],
+    ['robbing', 30],
+  ]);
+
+  // Free roads that were not placed yet are placed, and the turn goes on.
+  const roads: State = {
+    ...placeAll(),
+    turnSeconds: 60,
+    phase: { name: 'roads', left: 2, next: 'building' },
+  };
+  expect(timed(roads)).toEqual([turn, ['roads', 30]]);
+  expect(timeUp(roads)).toMatchObject({ turn: 0, phase: { name: 'building' } });
   expect(timeUp(roads).roads.filter((owner) => owner === 0)).toHaveLength(4);
 });
 
@@ -817,7 +835,7 @@ test('a game nobody plays keeps going by itself', () => {
   for (const chosen of [{}, on]) {
     const random = seeded(4);
     let state = start(4, 4, { ...chosen, turnSeconds: 30 });
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 600; i++) {
       const before = JSON.stringify(game.countdowns?.(state));
       state = game.timeUp?.(state, random) as State;
       expect(JSON.stringify(game.countdowns?.(state))).not.toBe(before);
@@ -830,6 +848,13 @@ test('a game nobody plays keeps going by itself', () => {
   }
   // Without the timer, nothing is timed.
   expect(game.countdowns?.(start())).toEqual([]);
+});
+
+test('final scores include hidden points', () => {
+  const state = sandbox();
+  state.buildings[0] = { seat: 1, isCity: true };
+  (state.cards as Cards).held[1] = [{ card: 'point', isNew: true }];
+  expect(game.scores?.(state)).toEqual([0, 3]);
 });
 
 test('a match saved before player trading existed carries on', () => {

@@ -1,6 +1,7 @@
 import { type CSSProperties, useMemo } from 'react';
 import { colorOf, ResourceArt, TERRAIN_COLORS } from './art.tsx';
 import type { Piece, View } from './index.ts';
+import type { LogEntry } from './log.ts';
 import { type Corner, centreOf, layOut } from './map.ts';
 
 // The map uses a whole-number grid. These turn it into regular hexes with sides of length 1.
@@ -14,14 +15,17 @@ const MARGIN = 0.95;
 /** The map with everything on it. Places in `spots` become buttons. */
 export function Island({
   view,
+  freshRoll,
   spots,
   onPick,
 }: {
   view: View;
+  /** A roll that just happened, to show the cards on their way. */
+  freshRoll: (LogEntry & { type: 'roll' }) | null;
   spots: { piece: Piece | 'robber'; places: number[] } | null;
   onPick: (place: number) => void;
 }) {
-  const { hexes, ports, robber, buildings, roads } = view;
+  const { hexes, ports, robber, buildings, roads, roll, phase } = view;
   const { corners, edges } = useMemo(() => layOut(hexes), [hexes]);
   const points = corners.map(toScreen);
   const at = (corner: number) => points[corner] as { x: number; y: number };
@@ -39,17 +43,34 @@ export function Island({
     ];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   };
+  const middleOfHex = (hex: number) => toScreen(centreOf(hexes[hex] ?? { q: 0, r: 0 }));
+  /** Beside the number, so both can be read. */
+  const besideToken = (hex: number) => {
+    const { x, y } = middleOfHex(hex);
+    return { x: x + (hexes[hex]?.token ? 0.5 : 0), y: y + 0.1 };
+  };
+  // The hexes that pay stay marked until the next player is about to roll.
+  const rolled = roll && phase.name !== 'rolling' ? roll.dice[0] + roll.dice[1] : null;
+  const paying = hexes.flatMap((hex, i) => (rolled !== null && hex.token === rolled ? [i] : []));
+  const cards = paying
+    .filter((hex) => freshRoll && hex !== robber)
+    .flatMap((hex) =>
+      corners.flatMap((corner, i) => {
+        const terrain = hexes[hex]?.terrain;
+        const seat = buildings[i]?.seat;
+        if (!corner.hexes.includes(hex) || !terrain || terrain === 'desert') return [];
+        // The bank can be out of cards.
+        if (seat === undefined || !freshRoll?.gains[seat]?.[terrain]) return [];
+        return [{ key: `${freshRoll.id} ${hex} ${i}`, terrain, from: middleOfHex(hex), to: at(i) }];
+      }),
+    );
   const describeHex = (hex: number) => {
     const { terrain, token } = hexes[hex] ?? {};
     return token ? `${terrain} ${token}` : terrain;
   };
   const describeCorner = (corner: Corner | undefined) =>
     corner?.hexes.map(describeHex).join(', ') ?? '';
-  /** Beside the number, so both can be read. */
-  const besideToken = (hex: number) => {
-    const { x, y } = toScreen(centreOf(hexes[hex] ?? { q: 0, r: 0 }));
-    return { x: x + (hexes[hex]?.token ? 0.5 : 0), y: y + 0.1 };
-  };
+  const robberAt = besideToken(robber);
   const positionOf = (piece: Piece | 'robber', place: number) => {
     if (piece === 'robber') return besideToken(place);
     return piece === 'road' ? middleOf(place) : at(place);
@@ -87,7 +108,7 @@ export function Island({
           );
         })}
 
-        {hexes.map(({ q, r, terrain, token }, hex) => {
+        {hexes.map(({ q, r, terrain, token }) => {
           const { x, y } = toScreen(centreOf({ q, r }));
           const isRed = token === 6 || token === 8;
           return (
@@ -108,16 +129,26 @@ export function Island({
                   </text>
                 </g>
               )}
-              {hex === robber && (
-                <path
-                  className="sfb-robber"
-                  transform={token ? 'translate(.5 .1)' : 'translate(0 .1)'}
-                  d="M-.2.35C-.2.1-.13 0-.08-.06a.17.17 0 1 1 .16 0C.13 0 .2.1.2.35z"
-                />
-              )}
             </g>
           );
         })}
+
+        {paying.map((hex) => {
+          const { x, y } = middleOfHex(hex);
+          return (
+            <path
+              key={`${freshRoll?.id} ${hex}`}
+              d={HEX}
+              transform={`translate(${x} ${y})`}
+              className={hex === robber ? 'sfb-paying sfb-blocked' : 'sfb-paying'}
+            />
+          );
+        })}
+        <path
+          className="sfb-robber"
+          style={{ transform: `translate(${robberAt.x}px, ${robberAt.y}px)` }}
+          d="M-.2.35C-.2.1-.13 0-.08-.06a.17.17 0 1 1 .16 0C.13 0 .2.1.2.35z"
+        />
 
         {roads.map((seat, edge) => {
           if (seat === null) return null;
@@ -145,20 +176,35 @@ export function Island({
           if (!building) return null;
           const { x, y } = at(corner);
           return (
-            <path
-              // biome-ignore lint/suspicious/noArrayIndexKey: a corner's number is its identity
-              key={corner}
-              className="sfb-building"
-              transform={`translate(${x} ${y})`}
-              fill={colorOf(building.seat)}
-              d={
-                building.isCity
-                  ? 'M-.3.22V-.06H-.04V-.2L.13-.37.3-.2V.22z'
-                  : 'M-.18.18V-.05L0-.23.18-.05V.18z'
-              }
-            />
+            // A city is a new piece, so it gets its own entrance.
+            // biome-ignore lint/suspicious/noArrayIndexKey: a corner's number is its identity
+            <g key={`${corner} ${building.isCity}`} transform={`translate(${x} ${y})`}>
+              <path
+                className="sfb-building"
+                fill={colorOf(building.seat)}
+                d={
+                  building.isCity
+                    ? 'M-.3.22V-.06H-.04V-.2L.13-.37.3-.2V.22z'
+                    : 'M-.18.18V-.05L0-.23.18-.05V.18z'
+                }
+              />
+            </g>
           );
         })}
+
+        {cards.map(({ key, terrain, from, to }) => (
+          <g key={key} transform={`translate(${from.x} ${from.y})`}>
+            <g
+              className="sfb-flying"
+              style={{ '--x': `${to.x - from.x}px`, '--y': `${to.y - from.y}px` } as CSSProperties}
+            >
+              <circle r=".3" />
+              <g transform="translate(-.2 -.2) scale(.04)">
+                <ResourceArt resource={terrain} />
+              </g>
+            </g>
+          </g>
+        ))}
       </svg>
 
       {spots?.places.map((place) => {

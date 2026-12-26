@@ -96,6 +96,24 @@ export function RoomPlayers({
       >
         Leave room
       </button>
+      {isHost && (
+        <button
+          type="button"
+          className="quiet"
+          disabled={busy}
+          onClick={() => {
+            const ending = room.playing ? ' This ends the match.' : '';
+            if (!window.confirm(`Close the room for everyone?${ending} It can't be reopened.`))
+              return;
+            run(async () => {
+              await rooms.close(code);
+              navigate(`/games/${room.gameId}`);
+            });
+          }}
+        >
+          Close room
+        </button>
+      )}
     </>
   );
 }

@@ -30,6 +30,7 @@ export const rooms = {
   get: (code: string) => request<RoomView>(`/${encodeURIComponent(code)}`),
   join: (code: string) => request<RoomView>(`/${encodeURIComponent(code)}/join`, {}),
   leave: (code: string) => request(`/${code}/leave`, {}),
+  close: (code: string) => request(`/${code}/close`, {}),
   setPublic: (code: string, isPublic: boolean) => request(`/${code}/visibility`, { isPublic }),
   setOption: (code: string, id: string, value: boolean | number) =>
     request(`/${code}/options`, { id, value }),

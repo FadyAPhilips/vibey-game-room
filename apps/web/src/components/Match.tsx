@@ -1,5 +1,6 @@
 import { boards } from '@vibey/catalog/ui';
 import type { MatchView } from '@vibey/protocol';
+import { playSound } from '../sound.ts';
 
 export function Match({
   gameId,
@@ -25,11 +26,12 @@ export function Match({
       showLog={showLog}
       canAct={!disabled && match.active.includes(match.seat)}
       play={play}
+      playSound={playSound}
     />
   );
 }
 
-function statusOf({ players, seat, active, winners, leftBy, paused, ended }: MatchView) {
+export function statusOf({ players, seat, active, winners, leftBy, paused, ended }: MatchView) {
   const nameAll = (seats: number[]) => seats.map((s) => players[s]?.name).join(', ');
   if (leftBy) return `Match ended: ${leftBy} left`;
   if (paused) return 'Game paused';

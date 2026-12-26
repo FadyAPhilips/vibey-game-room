@@ -274,6 +274,58 @@ main .strip {
   background: #b3261e;
   color: #fff;
 }
+.match-end {
+  overflow: hidden;
+  width: min(28rem, 100vw - 2rem);
+  padding: 1.5rem;
+  border: 3px solid var(--accent);
+  border-radius: 1rem;
+  background: var(--felt);
+  color: inherit;
+  animation: arrive 0.4s ease-out;
+}
+.match-end::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.match-end h2 {
+  margin: 0;
+  font-size: 2rem;
+  text-align: center;
+}
+.match-end .actions {
+  justify-content: center;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+.confetti span {
+  position: absolute;
+  top: -1rem;
+  width: 0.5rem;
+  height: 0.9rem;
+  animation: fall 2.6s linear 2 both;
+}
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+@keyframes fall {
+  to {
+    transform: translateY(32rem) rotate(900deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .match-end {
+    animation: none;
+  }
+  .confetti {
+    display: none;
+  }
+}
 .switch {
   flex: none;
   position: relative;

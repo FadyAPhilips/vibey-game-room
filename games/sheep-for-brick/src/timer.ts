@@ -3,24 +3,36 @@ import type { Hand, Move, Piece, State } from './index.ts';
 import { RESOURCES } from './map.ts';
 import { targetsFor } from './robber.ts';
 
-/** Discarding is one quick choice, so it does not need as long as a turn. */
-const DISCARD_SECONDS = 30;
+/** Quick steps have their own time, however long a turn may last. */
+const ROLL_SECONDS = 10;
+const CHOICE_SECONDS = 30;
 
-/** Different for every turn, and for both times a player places. */
-export const turnIdOf = ({ phase, turn, turnsTaken = 0 }: State) =>
-  phase.name === 'placing' ? `place-${phase.round}-${turn}` : `turn-${turnsTaken}`;
-
+/**
+ * The turn starts after rolling, and waits while someone discards, moves the robber or places free
+ * roads. Rolling waits in the same way when a card is played first.
+ */
 export function countdownsFor(state: State): Countdown[] {
-  if (!state.turnSeconds) return [];
-  const turn = { id: turnIdOf(state), seconds: state.turnSeconds };
-  return state.phase.name === 'discarding'
-    ? [turn, { id: 'discard', seconds: DISCARD_SECONDS }]
-    : [turn];
+  const { phase, turn, turnsTaken = 0, turnSeconds } = state;
+  if (!turnSeconds) return [];
+  const roll = { id: 'roll', seconds: ROLL_SECONDS };
+  const own = { id: `turn-${turnsTaken}`, seconds: turnSeconds };
+  switch (phase.name) {
+    case 'placing':
+      return [{ id: `place-${phase.round}-${turn}`, seconds: turnSeconds }];
+    case 'rolling':
+      return [roll];
+    case 'building':
+      return [own];
+    case 'discarding':
+      return [own, { id: phase.name, seconds: CHOICE_SECONDS }];
+    default:
+      return [phase.next === 'rolling' ? roll : own, { id: phase.name, seconds: CHOICE_SECONDS }];
+  }
 }
 
 const pick = <T>(items: readonly T[], random: Random) => items[random.int(items.length)] as T;
 
-/** The next step towards the end of the turn, chosen at random where the rules demand a choice. */
+/** What the player whose turn it is has to do next, chosen at random where the rules demand a choice. */
 export function forcedMove(state: State, spots: Record<Piece, number[]>, random: Random): Move {
   const { phase } = state;
   switch (phase.name) {

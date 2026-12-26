@@ -5,7 +5,7 @@
 ## Decision
 
 - The game says what is being timed and for how long. It also decides what happens when time runs out, so the rules stay in one place.
-- One countdown can wait for another. In Sheep for Brick, a player's turn waits while others discard.
+- One countdown can wait for another. In Sheep for Brick, a player's turn waits while others discard or the robber moves.
 - The server keeps the time. What is left is saved with the match after every move, pause and resume.
 - Players are sent the time left, not the time it ends, so a wrong clock on someone's computer does not matter. Their browser counts down between updates.
 - After a restart, the countdown goes back to what it was after the last move or resume. Nobody loses time because the server was away.

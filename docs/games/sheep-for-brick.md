@@ -128,8 +128,10 @@ Players act outside their own turn to discard after a 7 and to answer trade offe
 
 Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes _(choices proposed)_.
 
-- When time runs out, the server rolls if needed, makes any forced choices at random, such as moving the robber, and ends the turn. This also applies while placing the first settlements.
-- Discards get their own countdown of 30 seconds, and do not use up the current player's time _(proposed)_.
+- The turn's time starts after rolling. When it runs out, the turn ends.
+- Rolling has its own 10 seconds, after which the server rolls and the turn starts.
+- Discarding, moving the robber and placing free roads have their own 30 seconds, and do not use up the turn's time. After that the server chooses at random, and the turn goes on.
+- Placing a first settlement and its road takes the same time as a turn. After that they are placed at random.
 - The timer stops while the game is paused. If the server restarts, the countdown goes back to what it was after the last move.
 
 ## Hidden information

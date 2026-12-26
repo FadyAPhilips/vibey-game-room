@@ -94,6 +94,159 @@
 .sfb-spot:focus-visible {
   background: var(--accent);
 }
+/* The hexes that match the roll. */
+.sfb-paying {
+  fill: rgb(255 255 255 / 12%);
+  stroke: #fff;
+  stroke-width: 0.1;
+  animation: sfb-glow 0.6s ease-in-out 3 alternate;
+}
+.sfb-blocked {
+  fill: rgb(0 0 0 / 30%);
+  stroke: #2b2b2b;
+}
+@keyframes sfb-glow {
+  from {
+    fill: rgb(255 255 255 / 65%);
+    stroke-width: 0.18;
+  }
+}
+.sfb-robber {
+  transition: transform 0.7s ease-in-out;
+}
+.sfb-building,
+.sfb-road {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sfb-pop 0.45s ease-out;
+}
+@keyframes sfb-pop {
+  from {
+    scale: 0;
+  }
+  60% {
+    scale: 1.5;
+  }
+}
+.sfb-flying {
+  opacity: 0;
+  animation: sfb-fly 1.3s ease-in-out;
+}
+.sfb-flying circle {
+  fill: #fffaf0;
+  stroke: #26221c;
+  stroke-width: 0.03;
+}
+@keyframes sfb-fly {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  25%,
+  40% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) scale(0.9);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) scale(0.4);
+  }
+}
+.sfb-rolling {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  pointer-events: none;
+}
+.sfb-big-die {
+  width: 5.5rem;
+  fill: #26221c;
+  filter: drop-shadow(0 0.4rem 0.4rem rgb(0 0 0 / 45%));
+  animation: sfb-tumble 0.65s ease-out;
+}
+.sfb-big-die:last-child {
+  animation-name: sfb-tumble-back;
+}
+.sfb-big-die rect {
+  fill: #fff;
+  stroke: #26221c;
+  stroke-width: 0.3;
+}
+@keyframes sfb-tumble {
+  from {
+    transform: translate(-9rem, 5rem) rotate(-540deg) scale(0.6);
+  }
+}
+@keyframes sfb-tumble-back {
+  from {
+    transform: translate(9rem, 6rem) rotate(620deg) scale(0.6);
+  }
+}
+/* What a roll just gave, floating up from the count. */
+.sfb [data-gain] {
+  position: relative;
+}
+.sfb-hand li[data-gain] {
+  animation: sfb-bump 0.5s ease-out;
+}
+.sfb [data-gain]::after {
+  content: attr(data-gain);
+  position: absolute;
+  bottom: 60%;
+  left: 50%;
+  padding: 0 0.4rem;
+  border-radius: 1rem;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  animation: sfb-rise 2s ease-out;
+}
+@keyframes sfb-rise {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0.6rem);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -0.8rem);
+  }
+}
+@keyframes sfb-bump {
+  40% {
+    transform: translateY(-0.4rem);
+  }
+}
+.sfb-mine {
+  animation: sfb-notice 0.5s ease-in-out 4 alternate;
+}
+@keyframes sfb-notice {
+  to {
+    box-shadow: 0 0 0 4px var(--accent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sfb *,
+  .sfb *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: must win from every animation above */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: must win from every animation above */
+    transition: none !important;
+  }
+}
 /* Clicks go through to the board behind it. */
 .sfb-status {
   position: absolute;
@@ -405,6 +558,10 @@
   }
   .sfb-island {
     width: 100%;
+  }
+  /* The roll button is below the board, so the dice stay on the screen instead. */
+  .sfb-rolling {
+    position: fixed;
   }
   .sfb-status,
   .sfb-panel {

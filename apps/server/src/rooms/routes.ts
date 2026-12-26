@@ -69,6 +69,13 @@ export function roomRoutes(
     return c.json({ ok: true });
   });
 
+  app.post('/:code/close', async (c) => {
+    const code = c.req.param('code');
+    await store.close(code, c.get('userId'));
+    publish(code);
+    return c.json({ ok: true });
+  });
+
   app.post('/:code/visibility', async (c) => {
     const code = c.req.param('code');
     const body = await readBody(c);

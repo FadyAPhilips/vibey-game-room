@@ -23,7 +23,7 @@ import {
   type Target,
   targetsFor,
 } from './robber.ts';
-import { countdownsFor, forcedMove, randomCards, turnIdOf } from './timer.ts';
+import { countdownsFor, forcedMove, randomCards } from './timer.ts';
 import {
   addTokens,
   applyTradeMove,
@@ -513,6 +513,7 @@ export const sheepForBrick: Game<State, Move, View> = {
   },
 
   winners,
+  scores: (state) => state.hands.map((_, seat) => pointsOf(state, seat)),
 
   countdowns: (state) => (winners(state) ? [] : countdownsFor(state)),
 
@@ -527,10 +528,12 @@ export const sheepForBrick: Game<State, Move, View> = {
       return state;
     }
     const { turn } = state;
-    const id = turnIdOf(state);
+    const runningId = () => countdownsFor(state).at(-1)?.id;
+    const id = runningId();
+    if (!id) return state;
     addToLog(state, { type: 'timeout', seat: turn });
-    // Rolling a 7 can stop this, to give everyone time to discard. It then carries on afterwards.
-    while (!winners(state) && state.phase.name !== 'discarding' && turnIdOf(state) === id) {
+    // Only does what this countdown was for. After a late roll, the turn itself starts as usual.
+    while (!winners(state) && runningId() === id) {
       const move = forcedMove(state, spotsFor(state, turn), random);
       state = sheepForBrick.applyMove(state, turn, move, random);
     }

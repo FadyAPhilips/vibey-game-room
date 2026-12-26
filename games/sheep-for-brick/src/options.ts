@@ -45,7 +45,7 @@ export const OPTIONS: GameOption[] = [
     type: 'choice',
     name: 'Turn timer',
     description:
-      'When time runs out, the turn ends by itself, and anything that must be chosen is random.',
+      'Starts after you roll. Rolling has its own 10 seconds; the robber, discards and free roads have 30.',
     default: 0,
     choices: [
       { value: 0, label: 'Off' },

@@ -97,11 +97,13 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       .from(user)
       .where(inArray(user.id, row.seats));
     const nameOf = (id: string) => users.find((found) => found.id === id)?.name ?? 'Someone';
+    const winners = game.winners(row.state);
     const shared = {
       id: row.id,
       players: row.seats.map((id) => ({ id, name: nameOf(id) })),
       active: row.endedAt || row.pausedAt ? [] : game.active(row.state),
-      winners: game.winners(row.state),
+      winners,
+      scores: (winners && game.scores?.(row.state)) ?? null,
       paused: !row.endedAt && row.pausedAt !== null,
       timeLeft: row.endedAt ? null : timeLeft(row.clock, Date.now()),
       ended: row.endedAt !== null,
@@ -268,6 +270,13 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         else if (locked.hostId === userId) {
           await tx.update(room).set({ hostId: next.userId }).where(eq(room.code, code));
         }
+      }),
+
+    /** Deletes the room for everyone, with its matches. */
+    close: (code: string, userId: string) =>
+      change(code, async (tx, locked) => {
+        requireHost(locked, userId);
+        await tx.delete(room).where(eq(room.code, code));
       }),
 
     setPublic: (code: string, userId: string, isPublic: boolean) =>

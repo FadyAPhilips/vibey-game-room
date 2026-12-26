@@ -37,6 +37,8 @@ export interface MatchView {
   view: unknown;
   /** Winning seats, or an empty list for a draw. Null if the game was not played to the end. */
   winners: number[] | null;
+  /** Final scores by seat, for games with points that were played to the end. */
+  scores: number[] | null;
   paused: boolean;
   /** Milliseconds left on the turn timer when this was sent, or null without one. */
   timeLeft: number | null;

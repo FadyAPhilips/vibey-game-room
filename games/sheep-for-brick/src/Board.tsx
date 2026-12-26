@@ -4,6 +4,8 @@ import { Icon } from './art.tsx';
 import './board.css';
 import { CardDetails, HeldCards } from './CardPanel.tsx';
 import { CARD_COST, type Card } from './cards.ts';
+import { DiceRoll } from './DiceRoll.tsx';
+import { lastRoll, useRoll, useSounds } from './feedback.ts';
 import { Island } from './Island.tsx';
 import { COSTS, type Hand, type Move, type Piece, type View } from './index.ts';
 import { describeEntry, LogPanel } from './LogPanel.tsx';
@@ -16,7 +18,13 @@ import { OpenOffer, TradePanel } from './TradePanel.tsx';
 type Props = BoardProps<View, Move>;
 const BUILDABLE: Piece[] = ['road', 'settlement', 'city'];
 
-export function Board({ view, seat, players, status, canAct, showLog, play }: Props) {
+export function Board(props: Props) {
+  const { seat, players, showLog, play, playSound } = props;
+  const { view, status, rolling } = useRoll(props.view, props.status);
+  const canAct = props.canAct && !rolling;
+  useSounds(view.log, seat, rolling !== null, playSound);
+  /** Only what happens from now on is worth an animation. */
+  const [firstId] = useState(view.log.at(-1)?.id ?? 0);
   const [chosen, setChosen] = useState<Piece | null>(null);
   const [isTrading, setIsTrading] = useState(false);
   const [openCard, setOpenCard] = useState<Card | null>(null);
@@ -76,6 +84,8 @@ export function Board({ view, seat, players, status, canAct, showLog, play }: Pr
 
   const nameOf = (player: number) => (player === seat ? 'You' : (players[player] ?? 'Someone'));
   const latest = log.at(-1);
+  const roll = lastRoll(log);
+  const freshRoll = roll && roll.id > firstId ? roll : null;
   const robberSpots = isRobbing && !target ? targets.map(({ hex }) => hex) : null;
 
   /** The most urgent thing to deal with. */
@@ -148,15 +158,22 @@ export function Board({ view, seat, players, status, canAct, showLog, play }: Pr
       {showLog && <LogPanel log={log} nameOf={nameOf} />}
       <div className="sfb-sea">
         {robberSpots ? (
-          <Island view={view} spots={{ piece: 'robber', places: robberSpots }} onPick={pickHex} />
+          <Island
+            view={view}
+            freshRoll={freshRoll}
+            spots={{ piece: 'robber', places: robberSpots }}
+            onPick={pickHex}
+          />
         ) : (
           <Island
             view={view}
+            freshRoll={freshRoll}
             spots={canPlace ? { piece, places: spots[piece] } : null}
             onPick={pick}
           />
         )}
-        <div className="sfb-status">
+        {rolling && <DiceRoll key={rolling.id} dice={rolling.dice} />}
+        <div className={isMyTurn ? 'sfb-status sfb-mine' : 'sfb-status'}>
           <h2 role="status">{status}</h2>
           {view.roll && <Dice dice={view.roll.dice} />}
           {hint && <p>{hint}</p>}
@@ -164,19 +181,26 @@ export function Board({ view, seat, players, status, canAct, showLog, play }: Pr
         </div>
         {panel()}
       </div>
-      <PlayerCards view={view} seat={seat} players={players} />
+      <PlayerCards view={view} seat={seat} players={players} freshRoll={freshRoll} />
 
       <div className="sfb-bar">
         <section aria-label="Your cards">
           <h3>Your cards</h3>
           <ul className="sfb-hand">
-            {RESOURCES.map((resource) => (
-              <li key={resource} className={view.hand[resource] === 0 ? 'sfb-none' : undefined}>
-                <Icon resource={resource} />
-                <strong>{view.hand[resource]}</strong>
-                <span>{resource}</span>
-              </li>
-            ))}
+            {RESOURCES.map((resource) => {
+              const gain = freshRoll?.gains[seat]?.[resource];
+              return (
+                <li
+                  key={gain ? `${resource} ${freshRoll?.id}` : resource}
+                  className={view.hand[resource] === 0 ? 'sfb-none' : undefined}
+                  data-gain={gain ? `+${gain}` : undefined}
+                >
+                  <Icon resource={resource} />
+                  <strong>{view.hand[resource]}</strong>
+                  <span>{resource}</span>
+                </li>
+              );
+            })}
             {view.rules?.catchUp && (
               <li className={view.tokens?.[seat] ? undefined : 'sfb-none'}>
                 <Icon resource="token" />

@@ -136,6 +136,8 @@ test('two players trade, first by accepting and then by suggesting a change', as
 test('a 7 makes players discard and moves the robber', async ({ browser }) => {
   const { first, second } = await startMatch(browser, 'sheep-for-brick');
   for (const page of [first, second, second, first]) await place(page);
+  // Skips the rolling dice, as this can take many turns.
+  for (const page of [first, second]) await page.emulateMedia({ reducedMotion: 'reduce' });
   // Nobody builds, so hands grow until a 7 makes someone discard.
   let discards = 0;
   for (let turn = 0; discards === 0 && turn < 150; turn++) {

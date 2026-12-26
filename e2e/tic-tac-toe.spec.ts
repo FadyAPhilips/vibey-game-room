@@ -15,7 +15,7 @@ async function play(x: Page, o: Page, mark: 'X' | 'O', cell: number) {
 }
 
 test('two players meet through an invite link and play to a win', async ({ browser }) => {
-  const { ana, first: x, second: o } = await startMatch(browser, 'tic-tac-toe');
+  const { ana, ben, first: x, second: o } = await startMatch(browser, 'tic-tac-toe');
   await status(x, 'Your turn');
   await expect(square(o, 0, 'empty')).toBeDisabled();
 
@@ -28,7 +28,18 @@ test('two players meet through an invite link and play to a win', async ({ brows
   await status(x, 'You won!');
   await status(o, /^(Ana|Ben) won$/);
 
+  for (const page of [x, o]) await expect(page.getByRole('dialog')).toContainText('🏆');
+
+  // One goes straight back to the setup room, and the other looks at the board first.
   await press(ana, 'Play again');
+  await expect(ana.getByRole('button', { name: 'Start match' })).toBeVisible();
+  await press(ben, 'Look at the board');
+  await expect(square(ben, 0, 'X')).toBeVisible();
+  await press(ben, 'Play again');
+  await expect(ben.getByText('Waiting for the host to start.')).toBeVisible();
+  await ben.reload();
+  await expect(ben.getByText('Waiting for the host to start.')).toBeVisible();
+  await press(ana, 'Start match');
   for (const page of [x, o]) await expect(square(page, 0, 'empty')).toBeVisible();
 });
 
@@ -55,4 +66,10 @@ test('a game is paused, left, found again, resumed and ended', async ({ browser 
   ben.on('dialog', (dialog) => dialog.accept());
   await press(ben, 'End game');
   for (const page of [ana, ben]) await status(page, 'Match ended early');
+
+  await press(ana, 'Play again');
+  ana.on('dialog', (dialog) => dialog.accept());
+  await press(ana, 'Close room');
+  await expect(ana).toHaveURL(/\/games\/tic-tac-toe$/);
+  await expect(ben.getByRole('heading', { name: "You're no longer in this room" })).toBeVisible();
 });

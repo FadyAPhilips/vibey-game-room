@@ -54,6 +54,8 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
   viewFor(state: State, seat: number): View;
   /** Null until the game is over. Several winners share the win; none means a draw. */
   winners(state: State): number[] | null;
+  /** For games with points: everyone's final score, by seat. */
+  scores?(state: State): number[];
   /**
    * For games with a turn timer. What is being timed now: the last one runs, and any before it wait.
    * A countdown carries on for as long as its id is listed. Empty when nothing is timed.
@@ -103,4 +105,18 @@ export interface BoardProps<View = unknown, Move = unknown> {
   /** Whether to show the game log, for games that have one. */
   showLog: boolean;
   play: (move: Move) => void;
+  /** Does nothing while the player has sound off. */
+  playSound: (sound: Sound) => void;
 }
+
+/** Notes played together or after each other. */
+export type Sound = {
+  wave: 'sine' | 'triangle' | 'square' | 'noise';
+  /** Pitch in hertz, gliding to another if `to` is given. */
+  from: number;
+  to?: number;
+  /** Both in seconds. */
+  at?: number;
+  length: number;
+  volume?: number;
+}[];
