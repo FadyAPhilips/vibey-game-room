@@ -9,10 +9,20 @@ import {
 import { expect, test } from 'vitest';
 import { roadLengthOf, updateLongestRoad } from '../src/awards.ts';
 import { type Card, type Cards, canPlayCard } from '../src/cards.ts';
-import { CANVAS, CUSTOM_MAPS, type CustomMap, mapFrom, placeOf } from '../src/custom.ts';
+import { CANVAS, CUSTOM_MAPS, type CustomMap, mapFrom, NUMBERS, placeOf } from '../src/custom.ts';
 import { sheepForBrick as game, type Hand, type Move, type State } from '../src/index.ts';
 import { addToLog } from '../src/log.ts';
-import { createMap, type Hex, type Layout, layOut, RESOURCES } from '../src/map.ts';
+import {
+  coastOf,
+  createMap,
+  type Hex,
+  isSamePlace,
+  type LandHex,
+  type Layout,
+  layOut,
+  portsThatFit,
+  RESOURCES,
+} from '../src/map.ts';
 import { MAPS, type MapPlan } from '../src/maps.ts';
 
 /** Repeatable randomness, so a failure can be reproduced. */
@@ -162,16 +172,28 @@ test('maps can have lakes and islands', () => {
   }
 });
 
-/** A custom map with this chance out of 10 of land in every place, as the room would hold it. */
-function drawn(random: Random, land: number, min: number, max: number) {
+/**
+ * A custom map with this chance out of 10 of land in every place, as the room would hold it. Each
+ * resource, number and port has the second chance of being fixed.
+ */
+function drawn(random: Random, land: number, min: number, max: number, fixed = 0) {
+  const isFixed = () => random.int(10) < fixed;
+  const pick = <T>(items: readonly T[]) => items[random.int(items.length)] as T;
   const hexes = Array.from({ length: CANVAS.columns * CANVAS.rows }, (_, i) =>
     placeOf(i % CANVAS.columns, Math.floor(i / CANVAS.columns)),
-  ).flatMap((place) =>
-    random.int(10) < land
-      ? [{ ...place, terrain: random.int(12) === 0 ? ('desert' as const) : ('any' as const) }]
-      : [],
-  );
-  const data = CUSTOM_MAPS.parse({ players: { min, max }, hexes }) as CustomMap;
+  ).flatMap((place): LandHex[] => {
+    if (random.int(10) >= land) return [];
+    if (random.int(12) === 0) return [{ ...place, terrain: 'desert' }];
+    const terrain = isFixed() ? pick(RESOURCES) : 'any';
+    return [isFixed() ? { ...place, terrain, token: pick(NUMBERS) } : { ...place, terrain }];
+  });
+  const wanted = coastOf(hexes, layOut(hexes))
+    .filter(isFixed)
+    .map(({ q, r, side }) => ({ q, r, side, resource: pick([null, ...RESOURCES]) }));
+  const ports = portsThatFit(wanted, hexes).map(({ q, r, side, resource }) => {
+    return { q, r, side, resource };
+  });
+  const data = CUSTOM_MAPS.parse({ players: { min, max }, hexes, ports }) as CustomMap;
   return { id: 'a', name: 'Mine', savedAt: 'now', data };
 }
 
@@ -203,6 +225,72 @@ test('any map that passes the checks can be set up and started', () => {
   expect(playable).toBeGreaterThan(80);
 }, 20_000);
 
+test('whatever the maker fixed stays in place, and the rest is shuffled', () => {
+  let playable = 0;
+  for (let seed = 1; seed <= 150; seed++) {
+    const random = seeded(seed);
+    const map = drawn(random, 3 + random.int(8), 2, 3, 1 + random.int(5));
+    const { hexes: land, ports: fixed = [] } = map.data;
+    if (CUSTOM_MAPS.problems(map.data).length > 0) continue;
+    playable++;
+    const { hexes, ports } = start(2, seed, { map });
+    for (const [i, { terrain, token }] of land.entries()) {
+      if (terrain !== 'any') expect(hexes[i]?.terrain).toBe(terrain);
+      if (token !== undefined) expect(hexes[i]?.token).toBe(token);
+      expect(hexes[i]?.token === null).toBe(terrain === 'desert');
+    }
+    for (const resource of RESOURCES) {
+      expect(hexes.some(({ terrain }) => terrain === resource)).toBe(true);
+    }
+
+    const layout = layOut(hexes);
+    const coast = coastOf(hexes, layout);
+    for (const port of fixed) {
+      const edge = coast.find((place) => isSamePlace(place, port))?.edge;
+      expect(ports).toContainEqual({ edge, resource: port.resource });
+    }
+    const ends = ports.flatMap(({ edge }) => layout.edges[edge]?.ends ?? []);
+    expect(new Set(ends).size).toBe(2 * ports.length);
+    const only = { ...map, data: { ...map.data, morePorts: false } };
+    expect(start(2, seed, { map: only }).ports).toHaveLength(fixed.length);
+  }
+  expect(playable).toBeGreaterThan(100);
+}, 20_000);
+
+test('fixed pieces count towards what a map usually has', () => {
+  const { blank } = CUSTOM_MAPS;
+  const planWith = (data: Partial<CustomMap>) =>
+    mapFrom({ map: { id: 'a', name: 'Mine', savedAt: 'now', data: { ...blank, ...data } } });
+  const usual = planWith({});
+  const change = (change: Partial<LandHex>, count: number) =>
+    blank.hexes.map((hex, i) => (i < count ? { ...hex, ...change } : hex));
+
+  // With 6 of the 19 hexes ore already, the other 13 are shared by the other resources.
+  const { terrains } = planWith({ hexes: change({ terrain: 'ore' }, 6) });
+  expect(terrains).toEqual({ wood: 4, sheep: 3, wheat: 3, brick: 3, ore: 0, desert: 0 });
+
+  // A fixed 6 leaves one fewer to shuffle, and never has a shuffled 6 or 8 beside it.
+  const middle = 9;
+  const hexes = blank.hexes.map((hex, i) => (i === middle ? { ...hex, token: 6 } : hex));
+  const plan = planWith({ hexes });
+  const sixes = (tokens: number[]) => tokens.filter((token) => token === 6).length;
+  expect([sixes(usual.tokens), sixes(plan.tokens)]).toEqual([2, 1]);
+  expect(plan.tokens).toHaveLength(18);
+  for (let seed = 0; seed < 100; seed++) {
+    const map = createMap(plan, seeded(seed));
+    const isRed = (hex: number) => [6, 8].includes(map.hexes[hex]?.token ?? 0);
+    const pairs = layOut(map.hexes).edges.filter((edge) => edge.hexes.length === 2);
+    expect(pairs.some((edge) => edge.hexes.every(isRed))).toBe(false);
+  }
+
+  const [place] = coastOf(blank.hexes, layOut(blank.hexes));
+  const { q, r, side } = place as NonNullable<typeof place>;
+  const withPort = planWith({ ports: [{ q, r, side, resource: 'wood' }] });
+  expect(withPort.ports).toHaveLength(usual.ports.length - 1);
+  expect(withPort.ports).not.toContain('wood');
+  expect(createMap(withPort, seeded(1)).ports).toHaveLength(usual.ports.length);
+});
+
 test('a custom map gets the same pieces and cards as a built-in map of its size', () => {
   const mapOf = (index: number) => {
     const { land, players } = MAPS[index] as MapPlan;
@@ -224,6 +312,12 @@ test('custom maps are checked before they are saved or played', () => {
   expect(parse(JSON.parse(JSON.stringify(blank)))).toEqual(blank);
   expect(problems(blank)).toEqual([]);
   const [first, ...others] = blank.hexes;
+  const inland = { q: blank.hexes[9]?.q, r: blank.hexes[9]?.r };
+  // The first hex is in the top left corner, so there is sea to its left.
+  const port = { q: first?.q, r: first?.r, side: 3, resource: 'ore' };
+  expect(parse({ ...blank, ports: [port] })?.ports).toEqual([port]);
+  // The first saved maps have no ports.
+  expect(parse({ players: blank.players, hexes: blank.hexes })).toEqual(blank);
   const { players } = blank;
   for (const bad of [
     null,
@@ -235,6 +329,13 @@ test('custom maps are checked before they are saved or played', () => {
     { players, hexes: [{ q: 0, r: 9, terrain: 'any' }] },
     { players, hexes: [{ q: 0.5, r: 0, terrain: 'any' }] },
     { players, hexes: [{ ...first, terrain: 'lava' }] },
+    { players, hexes: [{ ...first, token: 7 }] },
+    { players, hexes: [{ ...first, terrain: 'desert', token: 5 }] },
+    { ...blank, ports: [{ ...inland, side: 0, resource: null }] },
+    { ...blank, ports: [{ ...port, resource: 'gold' }] },
+    { ...blank, ports: [{ ...port, side: 6 }] },
+    { ...blank, ports: [port, port] },
+    { players, hexes: [], ports: [port] },
   ]) {
     expect(parse(bad)).toBeUndefined();
   }
@@ -243,6 +344,12 @@ test('custom maps are checked before they are saved or played', () => {
   expect(
     problems({ players, hexes: others.map((hex) => ({ ...hex, terrain: 'desert' })) }),
   ).toEqual(['Add at least 5 land hexes, so that every resource appears.']);
+  const wooden = (count: number) => ({
+    ...blank,
+    hexes: blank.hexes.map((hex, i) => (i < count ? { ...hex, terrain: 'wood' as const } : hex)),
+  });
+  expect(problems(wooden(15))).toEqual([]);
+  expect(problems(wooden(16))[0]).toContain('brick, sheep, wheat, ore');
 });
 
 test('settlements keep apart across a gap in the coast', () => {
@@ -1198,7 +1305,7 @@ test('whole games keep to the rules all the way to a win', () => {
     // Every number of players takes part, on the map that fits.
     const playerCount = 2 + (seed % 7);
     const builtIn = playerCount > 4 ? 1 : ([0, 2, 3][seed % 3] as number);
-    const map = playerCount > 6 ? drawn(random, 7, 7, 8) : builtIn;
+    const map = playerCount > 6 ? drawn(random, 7, 7, 8, 2) : builtIn;
     const { cardsPerResource, deck: counts } = mapFrom({ map });
     const deckSize = Object.values(counts).reduce((sum, count) => sum + count, 0);
     let state = start(playerCount, seed, { ...chosen, map });

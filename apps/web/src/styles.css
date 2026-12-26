@@ -142,6 +142,15 @@ input:not([type="checkbox"]) {
   margin-right: auto;
   overflow-wrap: anywhere;
 }
+/* Long names get their own line, instead of being squeezed by the buttons. */
+@media (max-width: 40rem) {
+  .rows li {
+    flex-wrap: wrap;
+  }
+  .rows li > :first-child {
+    flex: 1 1 8rem;
+  }
+}
 .actions,
 .heading {
   display: flex;

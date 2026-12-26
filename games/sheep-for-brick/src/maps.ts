@@ -1,16 +1,18 @@
 import type { Card } from './cards.ts';
-import type { Hex, LandHex, Resource } from './map.ts';
+import type { FixedPort, Hex, LandHex, Resource } from './map.ts';
 
-/** What a map is made of. Where everything goes is shuffled for every game. */
+/** What a map is made of. Everything that isn't fixed is shuffled for every game. */
 export interface MapPlan {
   name: string;
   players: { min: number; max: number };
   land: LandHex[];
   /** For the hexes of any terrain. */
   terrains: Record<Hex['terrain'], number>;
-  /** One for every hex that is not desert. */
+  /** One for every hex that isn't desert and has no fixed number. */
   tokens: number[];
+  /** The ports to shuffle. */
   ports: (Resource | null)[];
+  fixedPorts?: FixedPort[];
   cardsPerResource: number;
   deck: Record<Card, number>;
 }

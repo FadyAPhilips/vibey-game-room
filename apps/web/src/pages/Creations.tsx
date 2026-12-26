@@ -16,23 +16,42 @@ export function Creations() {
   );
 }
 
+/** The server allows 40 characters. */
+const LONGEST_NAME = 40;
+
+/** "Lake copy", then "Lake copy 2" and so on. */
+function nameForCopy(name: string, list: Creation[]) {
+  for (let i = 1; ; i++) {
+    const ending = i === 1 ? ' copy' : ` copy ${i}`;
+    const copy = name.slice(0, LONGEST_NAME - ending.length).trimEnd() + ending;
+    if (!list.some((other) => other.name === copy)) return copy;
+  }
+}
+
 function List({ game, kind }: { game: GameInfo; kind: CreationKind }) {
   const { list, error, refresh } = useCreations(game.id, true);
   const [busy, setBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
+  const [changeError, setChangeError] = useState('');
 
-  async function remove({ id, name }: Creation) {
-    if (!window.confirm(`Delete "${name}"? This can't be undone.`)) return;
+  async function change(request: () => Promise<unknown>) {
     setBusy(true);
-    setDeleteError('');
+    setChangeError('');
     try {
-      await creations.remove(id);
+      await request();
       await refresh();
     } catch (cause) {
-      setDeleteError(messageFrom(cause));
+      setChangeError(messageFrom(cause));
     } finally {
       setBusy(false);
     }
+  }
+
+  const copy = ({ name, data }: Creation) =>
+    change(() => creations.create(game.id, nameForCopy(name, list ?? []), data));
+
+  function remove({ id, name }: Creation) {
+    if (!window.confirm(`Delete "${name}"? This can't be undone.`)) return;
+    change(() => creations.remove(id));
   }
 
   return (
@@ -44,7 +63,7 @@ function List({ game, kind }: { game: GameInfo; kind: CreationKind }) {
           New {kind.name}
         </Link>
       </div>
-      {(deleteError || error) && <p role="alert">{deleteError || error}</p>}
+      {(changeError || error) && <p role="alert">{changeError || error}</p>}
       {list?.length === 0 && (
         <p className="empty">
           You haven't made any yet. Once you have, you can choose yours when you host a room.
@@ -58,6 +77,15 @@ function List({ game, kind }: { game: GameInfo; kind: CreationKind }) {
               <small>
                 {kind.problems(creation.data).length > 0 ? 'Not finished' : 'Ready to play'}
               </small>
+              <button
+                type="button"
+                className="quiet"
+                aria-label={`Copy ${creation.name}`}
+                disabled={busy}
+                onClick={() => copy(creation)}
+              >
+                Copy
+              </button>
               <button
                 type="button"
                 className="quiet"

@@ -452,21 +452,43 @@ test('a player draws a map, saves it and hosts a game on it', async ({ browser }
     await editor.mouse.move(to.x + to.width / 2, y, { steps: 30 });
     await editor.mouse.up();
     for (const column of [2, 3, 4, 5, 6, 7]) await hex(4, column).press('Enter');
-    await expect(editor.getByRole('button', { name: /^Row .*: land$/ })).toHaveCount(13);
+    await expect(editor.getByRole('button', { name: /^Row .*: any resource$/ })).toHaveCount(13);
     await press(editor, 'desert');
     await hex(4, 4).click();
     await expect(editor.getByText('13 hexes, for 2 to 4 players.')).toBeVisible();
+
+    // Fixes an ore hex with an 8, and a port that is the only one.
+    await press(editor, 'ore');
+    await hex(3, 2).click();
+    await press(editor, 'Numbers');
+    await press(editor, '8');
+    await hex(3, 2).click();
+    await press(editor, 'Ports');
+    await press(editor, 'sheep 2:1');
+    await editor.getByRole('button', { name: 'Row 3, hex 2, left: no port' }).click();
+    await editor.getByLabel('Add shuffled ports on the rest of the coast').uncheck();
+    await expect(editor.getByText('left open is shuffled')).toBeVisible();
     await press(editor, 'Save');
     await expect(editor.getByRole('status')).toHaveText('Saved');
     await editor.reload();
     await expect(editor.getByLabel('Name')).toHaveValue('Two rows');
-    await expect(editor.getByRole('button', { name: /^Row .*: land$/ })).toHaveCount(12);
+    await expect(editor.getByRole('button', { name: /^Row .*: any resource$/ })).toHaveCount(11);
+    await expect(editor.getByRole('button', { name: 'Row 3, hex 2: ore 8' })).toBeVisible();
+    await expect(editor.getByRole('img', { name: 'Row 3, hex 2, left: sheep port' })).toBeVisible();
+
+    // A copy is a map of its own.
+    await editor.getByRole('link', { name: '← My maps' }).click();
+    await press(editor, 'Copy Two rows');
+    await press(editor, 'Copy Two rows');
+    await expect(editor.getByRole('link', { name: 'Edit Two rows copy 2' })).toBeVisible();
+    await editor.getByRole('link', { name: 'Edit Two rows copy', exact: true }).click();
+    await expect(editor.getByRole('button', { name: 'Row 3, hex 2: ore 8' })).toBeVisible();
     await editor.close();
 
     // The list refreshes when the host comes back to the room.
     await host.evaluate(() => window.dispatchEvent(new Event('focus')));
     const map = host.getByRole('combobox', { name: 'Map' });
-    await expect(map.getByRole('option', { name: 'Two rows' })).toBeAttached();
+    await expect(map.getByRole('option', { name: 'Two rows', exact: true })).toBeAttached();
     await map.selectOption({ label: 'Two rows' });
     await expect(host.getByRole('heading', { name: 'Two rows' })).toBeVisible();
   });
@@ -475,6 +497,7 @@ test('a player draws a map, saves it and hosts a game on it', async ({ browser }
   const counts = await Promise.all(
     pages.map(async (page) => {
       await expect(points(page, '0/10')).toHaveCount(2);
+      await expect(page.locator('.sfb-port-rate')).toHaveText(['2:1']);
       return spots(page, 'settlement').count();
     }),
   );

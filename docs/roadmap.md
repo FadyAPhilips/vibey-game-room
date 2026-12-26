@@ -79,8 +79,8 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [x] Check that a map is playable before it can be used
 - [x] Save, rename and delete your maps
 - [x] Use your map in a room
-- [ ] Fix chosen resources, numbers and ports in place
-- [ ] Copy a map
+- [x] Fix chosen resources, numbers and ports in place
+- [x] Copy a map
 
 ### E. Graphics and animations
 

@@ -13,7 +13,9 @@ interface Position {
 /** A hex of a map before it is shuffled. */
 export interface LandHex extends Position {
   /** Any means it gets one of the map's shuffled terrains. */
-  terrain: 'any' | 'desert';
+  terrain: 'any' | Hex['terrain'];
+  /** Left out when it gets one of the map's shuffled numbers. */
+  token?: number;
 }
 
 export interface Hex extends Position {
@@ -25,6 +27,13 @@ export interface Hex extends Position {
 export interface Port {
   edge: number;
   /** The resource it trades 2:1. Null trades anything 3:1. */
+  resource: Resource | null;
+}
+
+/** A port that is in the same place in every game. */
+export interface FixedPort extends Position {
+  /** Which side of the hex it is on, as a position in SIDES. */
+  side: number;
   resource: Resource | null;
 }
 
@@ -125,14 +134,15 @@ function workOutLayout(hexes: Position[]): Layout {
   return { corners, edges };
 }
 
-const NEIGHBOURS = [
-  [1, 0],
-  [0, 1],
-  [-1, 1],
-  [-1, 0],
-  [0, -1],
-  [1, -1],
-] as const;
+/** The steps to the hexes around one. Saved maps use the order, so don't change it. */
+export const SIDES = [
+  { name: 'right', q: 1, r: 0 },
+  { name: 'lower right', q: 0, r: 1 },
+  { name: 'lower left', q: -1, r: 1 },
+  { name: 'left', q: -1, r: 0 },
+  { name: 'upper left', q: 0, r: -1 },
+  { name: 'upper right', q: 1, r: -1 },
+];
 const keyOf = ({ q, r }: Position) => `${q},${r}`;
 
 /** Every water position beside land that connects to the open sea, so without the lakes. */
@@ -154,7 +164,7 @@ function seaAround(hexes: Position[]): Set<string> {
   const todo: Position[] = [{ q: top.q, r: top.r - 1 }];
   const sea = new Set(todo.map(keyOf));
   for (let hex = todo.pop(); hex; hex = todo.pop()) {
-    for (const [q, r] of NEIGHBOURS) {
+    for (const { q, r } of SIDES) {
       const next = { q: hex.q + q, r: hex.r + r };
       const key = keyOf(next);
       if (sea.has(key) || land.has(key) || !isNear(next)) continue;
@@ -165,11 +175,18 @@ function seaAround(hexes: Position[]): Set<string> {
   return sea;
 }
 
+/** An edge along the open sea: a side of a land hex, and the water it faces. */
+export interface CoastPlace extends Position {
+  side: number;
+  edge: number;
+  water: string;
+}
+
 /** The edges along the open sea, in order around one island after another. */
-export function coastOf(hexes: Position[], { corners, edges }: Layout) {
+export function coastOf(hexes: Position[], { corners, edges }: Layout): CoastPlace[] {
+  if (hexes.length === 0) return [];
   const sea = seaAround(hexes);
-  /** The water a coastal edge faces. */
-  const waterAt = (edge: number) => {
+  const placeAt = (edge: number): CoastPlace | undefined => {
     const [hex, ...others] = edges[edge]?.hexes ?? [];
     if (hex === undefined || others.length > 0) return;
     const { q, r } = hexes[hex] as Position;
@@ -178,21 +195,24 @@ export function coastOf(hexes: Position[], { corners, edges }: Layout) {
     // The edge is halfway between both centres, and its middle is halfway between its ends.
     const x = a.x + b.x - land.x;
     const row = (a.y + b.y - land.y) / 3;
-    const key = keyOf({ q: (x - row) / 2, r: row });
-    return sea.has(key) ? key : undefined;
+    const facing = { q: (x - row) / 2, r: row };
+    const water = keyOf(facing);
+    if (!sea.has(water)) return;
+    const side = SIDES.findIndex((step) => q + step.q === facing.q && r + step.r === facing.r);
+    return { q, r, side, edge, water };
   };
 
-  const coast: { edge: number; water: string }[] = [];
+  const coast: CoastPlace[] = [];
   const seen = new Set<number>();
   for (const first of edges.keys()) {
     let edge: number | undefined = first;
     let corner = edges[first]?.ends[1] as number;
     while (edge !== undefined && !seen.has(edge)) {
-      const water = waterAt(edge);
-      if (!water) break;
+      const place = placeAt(edge);
+      if (!place) break;
       seen.add(edge);
-      coast.push({ edge, water });
-      edge = corners[corner]?.edges.find((other) => !seen.has(other) && waterAt(other));
+      coast.push(place);
+      edge = corners[corner]?.edges.find((other) => !seen.has(other) && placeAt(other));
       const ends = edges[edge ?? -1]?.ends;
       if (ends) corner = ends[0] === corner ? ends[1] : ends[0];
     }
@@ -200,37 +220,65 @@ export function coastOf(hexes: Position[], { corners, edges }: Layout) {
   return coast;
 }
 
-/** Spreads ports evenly, each with its own corners and its own piece of water. */
+/** Every port needs its own corners and its own piece of water. */
+export function hasRoomForPort(place: CoastPlace, taken: CoastPlace[], { edges }: Layout) {
+  const ends: number[] = edges[place.edge]?.ends ?? [];
+  return taken.every(
+    ({ edge, water }) =>
+      water !== place.water && !edges[edge]?.ends.some((end) => ends.includes(end)),
+  );
+}
+
+export const isSamePlace = (a: Position & { side: number }, b: Position & { side: number }) =>
+  a.q === b.q && a.r === b.r && a.side === b.side;
+
+/** Leaves out the ports that can't be there, such as after their stretch of coast is gone. */
+export function portsThatFit(ports: FixedPort[], hexes: Position[]): (FixedPort & CoastPlace)[] {
+  if (ports.length === 0) return [];
+  const layout = layOut(hexes);
+  const coast = coastOf(hexes, layout);
+  const fitting: (FixedPort & CoastPlace)[] = [];
+  for (const port of ports) {
+    const place = coast.find((other) => isSamePlace(other, port));
+    if (place && hasRoomForPort(place, fitting, layout)) fitting.push({ ...port, ...place });
+  }
+  return fitting;
+}
+
+/** Spreads ports evenly over the coast that the fixed ones leave free. */
 function placePorts(
   resources: (Resource | null)[],
+  fixed: FixedPort[],
   hexes: Position[],
   layout: Layout,
   random: Random,
 ): Port[] {
-  const coast = coastOf(hexes, layout);
-  const endsOf = (edge: number): number[] => layout.edges[edge]?.ends ?? [];
+  const placed = portsThatFit(fixed, hexes);
+  const ports = placed.map(({ edge, resource }): Port => ({ edge, resource }));
+  const coast = coastOf(hexes, layout).filter((place) => hasRoomForPort(place, placed, layout));
+  if (coast.length === 0) return ports;
   const start = random.int(coast.length);
-  const taken: typeof coast = [];
-  return resources.flatMap((resource, i) => {
+  const taken: CoastPlace[] = [];
+  const others = resources.flatMap((resource, i): Port[] => {
     const from = start + Math.floor((i * coast.length) / resources.length);
     for (let step = 0; step < coast.length; step++) {
-      const place = coast[(from + step) % coast.length] as (typeof coast)[number];
-      const isFree = taken.every(
-        ({ edge, water }) =>
-          water !== place.water && endsOf(edge).every((end) => !endsOf(place.edge).includes(end)),
-      );
-      if (!isFree) continue;
+      const place = coast[(from + step) % coast.length] as CoastPlace;
+      if (!hasRoomForPort(place, taken, layout)) continue;
       taken.push(place);
       return [{ edge: place.edge, resource }];
     }
     // A very small map can run out of coast.
     return [];
   });
+  return [...ports, ...others];
 }
 
 const RED_TOKENS = [6, 8];
 
-/** Shuffles a map, with a 6 or 8 never beside another if it can be helped. */
+/**
+ * Shuffles everything that isn't fixed. No 6 or 8 ends up beside another if it can be helped, apart
+ * from fixed ones.
+ */
 export function createMap(plan: MapPlan, random: Random): { hexes: Hex[]; ports: Port[] } {
   const layout = layOut(plan.land);
   const pool = random.shuffle(
@@ -243,17 +291,26 @@ export function createMap(plan: MapPlan, random: Random): { hexes: Hex[]; ports:
   );
 
   const isRed = (token: number) => RED_TOKENS.includes(token);
+  const tokens = new Map(
+    plan.land.flatMap(({ token }, hex) => (token === undefined ? [] : [[hex, token] as const])),
+  );
+  const fixedReds = [...tokens].flatMap(([hex, token]) => (isRed(token) ? [hex] : []));
   const producing = random.shuffle(
-    terrains.flatMap((terrain, hex) => (terrain === 'desert' ? [] : [hex])),
+    terrains.flatMap((terrain, hex) => (terrain === 'desert' || tokens.has(hex) ? [] : [hex])),
   );
   const reds = random.shuffle(plan.tokens.filter(isRed));
   const others = random.shuffle(plan.tokens.filter((token) => !isRed(token)));
-  const redHexes = pickApart(producing, reds.length, layout, random);
-  const tokens = new Map<number, number>();
+  const redHexes = pickApart(producing, reds.length, fixedReds, layout, random);
   for (const hex of redHexes) tokens.set(hex, reds.pop() as number);
   for (const hex of producing) if (!tokens.has(hex)) tokens.set(hex, others.pop() as number);
 
-  const ports = placePorts(random.shuffle(plan.ports), plan.land, layout, random);
+  const ports = placePorts(
+    random.shuffle(plan.ports),
+    plan.fixedPorts ?? [],
+    plan.land,
+    layout,
+    random,
+  );
 
   return {
     hexes: plan.land.map(({ q, r }, hex) => ({
@@ -266,19 +323,29 @@ export function createMap(plan: MapPlan, random: Random): { hexes: Hex[]; ports:
   };
 }
 
-/** Chooses this many hexes with none side by side. If that seems impossible, some will be. */
-function pickApart(hexes: number[], count: number, layout: Layout, random: Random): number[] {
-  const beside = new Map(hexes.map((hex) => [hex, new Set<number>()]));
+/**
+ * Chooses this many hexes with none side by side, or beside the ones to avoid. If that seems
+ * impossible, some will be.
+ */
+function pickApart(
+  hexes: number[],
+  count: number,
+  avoid: number[],
+  layout: Layout,
+  random: Random,
+): number[] {
+  const beside = new Map([...hexes, ...avoid].map((hex) => [hex, new Set<number>()]));
   for (const { hexes: both } of layout.edges) {
     const [a, b] = both as [number, number?];
     if (b === undefined) continue;
     beside.get(a)?.add(b);
     beside.get(b)?.add(a);
   }
+  const free = hexes.filter((hex) => !avoid.some((other) => beside.get(hex)?.has(other)));
   let best: number[] = [];
   for (let attempt = 0; attempt < 100 && best.length < count; attempt++) {
     const picked: number[] = [];
-    for (const hex of random.shuffle(hexes)) {
+    for (const hex of random.shuffle(free)) {
       if (!picked.some((other) => beside.get(hex)?.has(other))) picked.push(hex);
     }
     if (picked.length > best.length) best = picked;

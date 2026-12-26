@@ -31,6 +31,18 @@ function exampleOf(plan: MapPlan) {
 const describePlayers = ({ players: { min, max } }: MapPlan) =>
   min === max ? min : `${min} to ${max}`;
 
+function describeShuffle({ land, ports, fixedPorts = [] }: MapPlan) {
+  const isFixed = ({ terrain, token }: MapPlan['land'][number]) =>
+    terrain === 'desert' || (terrain !== 'any' && token !== undefined);
+  if (ports.length === 0 && land.every(isFixed)) return 'It looks like this in every game.';
+  const hasFixed =
+    fixedPorts.length > 0 ||
+    land.some(({ terrain, token }) => token !== undefined || !['any', 'desert'].includes(terrain));
+  return hasFixed
+    ? "This is an example: whatever the map's maker left open is shuffled for every game."
+    : "This is an example: it's shuffled for every game.";
+}
+
 /** The chosen map, on the setup screen. */
 export function MapPreview({ options }: { options: Options }) {
   const plan = useMemo(() => mapFrom(options), [options]);
@@ -43,8 +55,7 @@ export function MapPreview({ options }: { options: Options }) {
         <Island key={plan.name} view={example} freshRoll={null} spots={null} onPick={() => {}} />
       </div>
       <p>
-        {example.hexes.length} hexes, for {describePlayers(plan)} players. This is an example: it's
-        shuffled for every game.
+        {example.hexes.length} hexes, for {describePlayers(plan)} players. {describeShuffle(plan)}
       </p>
     </>
   );

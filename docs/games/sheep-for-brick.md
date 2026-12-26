@@ -3,7 +3,7 @@
 Our own version of the classic island trading and building game, with the familiar resources and development cards. We use our own name, artwork and wording, never the original's.
 
 **Players:** 2 to 8, depending on the map
-**Status:** the core game is playable with 2 to 4 players on the regular map, and 5 or 6 on the expanded map. The host can choose the points to win and the house rules. The turn timer works too. Players can also draw their own maps, for up to 8 players. Still to come: fixing resources, numbers and ports on those maps
+**Status:** the core game is playable with 2 to 4 players on the regular map, and 5 or 6 on the expanded map. The host can choose the points to win and the house rules. The turn timer works too. Players can also draw their own maps, for up to 8 players
 
 Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
@@ -62,12 +62,14 @@ On all the built-in maps, hexes, tokens and ports are shuffled for every game. A
 Players make their own maps in an editor in the browser. Everything in this section is _(proposed)_.
 
 - The maker draws land, desert and water on a canvas of 11 by 9 hexes, and sets the smallest and largest number of players, from 2 to 8.
-- Everything but the land, desert and water is shuffled for each game. Later, each resource hex, number token and port can also be fixed.
+- The maker can also fix the resource or number of any hex, and put ports anywhere on the coast. Everything they leave open is shuffled for each game.
+- Fixed pieces count towards what a map of that size usually has, so the shuffled ones even it out.
+- A shuffled 6 or 8 stays away from the fixed ones where possible. The maker may put fixed ones side by side.
+- Every port needs its own corners and its own piece of water. The maker can choose to have only the fixed ports.
 - A map can be saved unfinished, but only played once it passes these checks:
-  - Every resource hex has a number token, or a random one to receive, and no desert does.
-  - Every port is on a coast.
   - There is room for every player's two starting settlements, wherever the others are placed.
-  - All five resources appear, or the maker confirms that one is missing on purpose.
+  - All five resources appear.
+- The maker can copy a map, to try a variation.
 - Maps are private to their maker until used. A host can pick any finished map they made, and everyone in the room can see it before starting.
 - The room keeps its own copy of the map, so editing or deleting it changes nothing there. To use a newer version, the host picks the map again.
 - The number of each resource hex, token and port follows the size of the map, in the same proportions as the built-in maps.
@@ -202,7 +204,7 @@ Offers, discards and hidden cards already fit the engine, because several player
 5. Turn timer (done)
 6. Expanded map (done)
 7. Map editor: draw, save and play (done)
-8. Map editor: fix resources, numbers and ports in place
+8. Map editor: fix resources, numbers and ports in place (done)
 
 ## Open questions
 
