@@ -1,0 +1,204 @@
+.sfb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (max-width: 56rem) {
+  .sfb {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.sfb-island {
+  position: relative;
+  border-radius: 1rem;
+  background: #3b8fb8;
+}
+.sfb-island svg {
+  display: block;
+  width: 100%;
+}
+.sfb-island text {
+  text-anchor: middle;
+  font-weight: 700;
+}
+.sfb-hex {
+  stroke: #f4e7c1;
+  stroke-width: 0.06;
+}
+.sfb-token circle {
+  fill: #fffaf0;
+}
+.sfb-token text {
+  font-size: 0.3px;
+  fill: #26221c;
+}
+.sfb-token .sfb-dots {
+  font-size: 0.16px;
+}
+.sfb-red text {
+  fill: #b3151f;
+}
+.sfb-pier {
+  stroke: #7a5a34;
+  stroke-width: 0.07;
+}
+.sfb-port {
+  fill: #fffaf0;
+  stroke: #7a5a34;
+  stroke-width: 0.04;
+}
+.sfb-port-rate {
+  font-size: 0.2px;
+  fill: #26221c;
+}
+.sfb-robber {
+  fill: #2b2b2b;
+  stroke: #fff;
+  stroke-width: 0.04;
+}
+.sfb-road line {
+  stroke-linecap: round;
+}
+.sfb-building {
+  stroke: #1c1c1c;
+  stroke-width: 0.05;
+  stroke-linejoin: round;
+}
+.sfb-spot {
+  position: absolute;
+  width: 5%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid #26221c;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 75%);
+  transform: translate(-50%, -50%);
+}
+.sfb-spot:hover,
+.sfb-spot:focus-visible {
+  background: var(--accent);
+}
+.sfb-side {
+  display: grid;
+  gap: 1rem;
+}
+.sfb-side p,
+.sfb-side h3 {
+  margin: 0;
+}
+.sfb-hint {
+  font-weight: 600;
+}
+.sfb-icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.sfb-hand {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sfb-hand li {
+  display: grid;
+  justify-items: center;
+  padding: 0.4rem 0;
+  border-radius: 0.4rem;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.8rem;
+}
+.sfb-hand strong {
+  font-size: 1.2rem;
+}
+.sfb-hand .sfb-none {
+  opacity: 0.6;
+}
+.sfb-build {
+  display: grid;
+  gap: 0.4rem;
+}
+.sfb-build button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.8rem;
+  background: var(--card);
+}
+.sfb-build button > span:first-child {
+  text-transform: capitalize;
+}
+.sfb-build button[aria-pressed="true"] {
+  background: var(--accent);
+}
+.sfb-cost {
+  display: flex;
+}
+.sfb-words {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.sfb-trade {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+.sfb-trade label {
+  display: grid;
+  flex: 1;
+  gap: 0.2rem;
+}
+.sfb-trade select {
+  width: 100%;
+  padding: 0.6rem 0.4rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+.sfb-roll {
+  display: grid;
+  gap: 0.4rem;
+}
+.sfb-die {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.3rem;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+}
+.sfb-players {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sfb-players th,
+.sfb-players td {
+  padding: 0.45rem 0.4rem;
+  text-align: left;
+}
+.sfb-players tbody th {
+  overflow-wrap: anywhere;
+}
+.sfb-turn {
+  background: var(--felt-light);
+}
+.sfb-swatch {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-right: 0.5rem;
+  border: 2px solid #1c1c1c;
+  border-radius: 0.2rem;
+  vertical-align: -0.1rem;
+}

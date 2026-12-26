@@ -1,0 +1,14 @@
+{
+  "name": "@vibey/sheep-for-brick",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui": "./src/Board.tsx"
+  },
+  "dependencies": {
+    "@vibey/engine": "*",
+    "react": "^19.3.1"
+  }
+}

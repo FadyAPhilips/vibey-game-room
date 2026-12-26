@@ -72,6 +72,8 @@ export interface BoardProps<View = unknown, Move = unknown> {
   view: View;
   /** The seat of the player looking at the board. */
   seat: number;
+  /** Everyone's names, by seat. */
+  players: string[];
   /** Whether this player may act now. */
   canAct: boolean;
   play: (move: Move) => void;

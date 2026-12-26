@@ -1,40 +1,12 @@
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { press, startMatch } from './players.ts';
 
-/** Opens a page as a new player, in a browser session of their own. */
-async function signUp(browser: Browser, name: string, path: string) {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto(path);
-  await page.getByRole('button', { name: 'Create a new account' }).click();
-  await page.getByLabel('Display name').fill(name);
-  await page.getByLabel('Email').fill(`${name}-${crypto.randomUUID()}@example.com`);
-  await page.getByLabel('Password').fill('correct-horse-battery');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  return page;
-}
-
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const square = (page: Page, cell: number, mark: string) =>
   page.getByRole('button', {
     name: `Row ${Math.floor(cell / 3) + 1}, column ${(cell % 3) + 1}: ${mark}`,
   });
 const status = (page: Page, text: string | RegExp) =>
   expect(page.getByRole('status').filter({ hasText: text })).toBeVisible();
-
-/** Ana hosts, Ben follows her invite link, and she starts a match. */
-async function startMatch(browser: Browser) {
-  const ana = await signUp(browser, 'Ana', '/games/tic-tac-toe');
-  await press(ana, 'Create a room');
-  const link = await ana.getByLabel('Invite link').inputValue();
-  const ben = await signUp(browser, 'Ben', link);
-  await press(ben, 'Join room');
-  await press(ana, 'Start match');
-
-  // Who goes first is random.
-  await expect(ana.getByText(/^You are [XO]\.$/)).toBeVisible();
-  const anaIsFirst = await ana.getByText('You are X.').isVisible();
-  const [x, o] = anaIsFirst ? [ana, ben] : [ben, ana];
-  return { ana, ben, x, o, link };
-}
 
 /** Plays a square, and waits until both players see it. */
 async function play(x: Page, o: Page, mark: 'X' | 'O', cell: number) {
@@ -43,7 +15,7 @@ async function play(x: Page, o: Page, mark: 'X' | 'O', cell: number) {
 }
 
 test('two players meet through an invite link and play to a win', async ({ browser }) => {
-  const { ana, x, o } = await startMatch(browser);
+  const { ana, first: x, second: o } = await startMatch(browser, 'tic-tac-toe');
   await status(x, 'Your turn');
   await expect(square(o, 0, 'empty')).toBeDisabled();
 
@@ -61,7 +33,7 @@ test('two players meet through an invite link and play to a win', async ({ brows
 });
 
 test('a game is paused, left, found again, resumed and ended', async ({ browser }) => {
-  const { ana, ben, x, o, link } = await startMatch(browser);
+  const { ana, ben, first: x, second: o, link } = await startMatch(browser, 'tic-tac-toe');
   await play(x, o, 'X', 4);
 
   await expect(ben.getByRole('button', { name: 'Pause game' })).toBeHidden();

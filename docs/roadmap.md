@@ -45,17 +45,48 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 
 ## 6. First full game: Sheep for Brick
 
+The rules are in the [spec](games/sheep-for-brick.md).
+
 - [x] Choose our own name: Sheep for Brick
-- [ ] Choose our own look
-- [ ] Agree the [spec](games/sheep-for-brick.md)
-- [ ] Engine: options the host sets in the room, and a game log
-- [ ] Board, setup, rolling and building on the regular map
-- [ ] Trading
-- [ ] Robber, development cards and winning
-- [ ] House rules and points to win
+- [ ] Agree the lines marked as proposed in the spec
+- [x] Board, setup, rolling, building and bank trades on the regular map
+
+### A. Finish the core rules
+
+- [ ] Trading between players, including 2-player games
+- [ ] Robber, and discarding on a 7
+- [ ] Development cards
+- [ ] Longest road and largest army
+
+### B. Game setup screen
+
+- [ ] The host sets options in the room, and everyone sees them before the start
+- [ ] Points to win
+- [ ] House rules as switches: gentle start, fairer dice, protect the trailing player, catch-up tokens
 - [ ] Turn timer
+
+### C. Custom maps
+
+- [ ] Choose a map on the setup screen, with a preview
+- [ ] The map sets how many players can join, up to 8, with four more player colours
 - [ ] Expanded map for 5 to 6 players
-- [ ] Map editor, for 2 to 8 players
+- [ ] Support any map shape, including water
+- [ ] Decide whether maps can have separate islands, and how players would cross
+
+### D. Map editor
+
+- [ ] Place land, water, numbers and ports, each fixed or random
+- [ ] Check that a map is playable before it can be used
+- [ ] Save, rename, copy and delete your maps
+- [ ] Use your map in a room
+
+### E. Graphics and animations
+
+- [ ] Choose a style
+- [ ] Richer hexes, sea, pieces and cards
+- [ ] Animations for dice, cards being dealt, building and the robber
+- [ ] Bigger board with less scrolling, and a better phone layout
+- [ ] Sounds, with a mute button
 
 ## Later
 

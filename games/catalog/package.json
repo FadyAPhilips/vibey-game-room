@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@vibey/engine": "*",
+    "@vibey/sheep-for-brick": "*",
     "@vibey/tic-tac-toe": "*",
     "react": "^19.3.1"
   }

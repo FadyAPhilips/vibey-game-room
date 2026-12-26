@@ -20,6 +20,7 @@ export function Match({
       <Board
         view={match.view}
         seat={match.seat}
+        players={match.players.map((player) => player.name)}
         canAct={!disabled && match.active.includes(match.seat)}
         play={play}
       />
