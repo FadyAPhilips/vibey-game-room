@@ -2,7 +2,7 @@ import type { BoardProps } from '@vibey/engine';
 import { type ReactNode, useState } from 'react';
 import { Icon } from './art.tsx';
 import './board.css';
-import { CardDetails, HeldCards } from './CardPanel.tsx';
+import { CardDetails, HeldCards, TakeForm } from './CardPanel.tsx';
 import { CARD_COST, type Card } from './cards.ts';
 import { DiceRoll } from './DiceRoll.tsx';
 import { lastRoll, useRoll, useSounds } from './feedback.ts';
@@ -10,8 +10,9 @@ import { Island } from './Island.tsx';
 import { COSTS, type Hand, type Move, type Piece, type View } from './index.ts';
 import { describeEntry, LogPanel } from './LogPanel.tsx';
 import { fillsTopLeft, RESOURCES } from './map.ts';
+import { choiceFor } from './merchant.ts';
 import { PlayerCards } from './PlayerCards.tsx';
-import { DiscardForm, VictimChoice } from './RobberPanel.tsx';
+import { DiscardForm, PieceChoice, VictimChoice } from './RobberPanel.tsx';
 import type { Target } from './robber.ts';
 import { OpenOffer, TradePanel } from './TradePanel.tsx';
 
@@ -30,8 +31,10 @@ export function Board(props: Props) {
   const [openCard, setOpenCard] = useState<Card | null>(null);
   /** The hex chosen for the robber, while deciding whom to rob there. */
   const [target, setTarget] = useState<Target | null>(null);
+  /** What a knight moves, when there is a choice. */
+  const [knightMoves, setKnightMoves] = useState<'robber' | 'merchant' | null>(null);
   const [turn, setTurn] = useState(view.turn);
-  const { phase, spots, offer, targets, log } = view;
+  const { phase, spots, offer, targets, merchantSpots, log } = view;
   const owed = phase.name === 'discarding' ? (phase.owed[seat] ?? 0) : 0;
   // Others can act too, to answer an offer or discard. `canAct` is also false for a moment while a
   // move is being sent, so what is shown depends on whose turn it is instead.
@@ -68,12 +71,18 @@ export function Board(props: Props) {
   if (turn !== view.turn) {
     setTurn(view.turn);
     setTarget(null);
+    setKnightMoves(null);
     open({});
   }
 
+  const choices = choiceFor(view, seat);
   const isRobbing = canAct && isMyTurn && phase.name === 'robbing';
+  const hasMerchant = merchantSpots.length > 0;
+  /** The piece to move. Null until a knight's player has chosen, if there is a choice. */
+  const moving = !hasMerchant ? 'robber' : targets.length === 0 ? 'merchant' : knightMoves;
   function rob(hex: number, victim: number | null) {
     setTarget(null);
+    setKnightMoves(null);
     play({ type: 'robber', hex, victim });
   }
   function pickHex(hex: number) {
@@ -86,7 +95,8 @@ export function Board(props: Props) {
   const latest = log.at(-1);
   const roll = lastRoll(log);
   const freshRoll = roll && roll.id > firstId ? roll : null;
-  const robberSpots = isRobbing && !target ? targets.map(({ hex }) => hex) : null;
+  const robberSpots =
+    isRobbing && !target && moving === 'robber' ? targets.map(({ hex }) => hex) : null;
 
   /** The most urgent thing to deal with. */
   function panel(): ReactNode {
@@ -100,6 +110,22 @@ export function Board(props: Props) {
         />
       );
     }
+    if (choices > 0) {
+      return (
+        <section aria-label="The Merchant" className="sfb-panel">
+          <h3>The Merchant pays you</h3>
+          <p>Choose {choices === 1 ? 'any resource' : `any ${choices} resources`}.</p>
+          <TakeForm
+            bank={view.bank}
+            count={choices}
+            disabled={!canAct}
+            onSubmit={(cards) => play({ type: 'choose', cards })}
+          />
+        </section>
+      );
+    }
+    // It closes before choosing a hex, because it covers some of them.
+    if (isRobbing && !moving) return <PieceChoice onChoose={setKnightMoves} />;
     if (isRobbing && target) {
       return (
         <VictimChoice
@@ -152,7 +178,7 @@ export function Board(props: Props) {
     return null;
   }
 
-  const hint = isMyTurn && canAct && !offer && !target ? hintFor(view, piece) : null;
+  const hint = isMyTurn && canAct && !offer && !target ? hintFor(view, piece, moving) : null;
   return (
     <div className="sfb">
       {showLog && <LogPanel log={log} nameOf={nameOf} />}
@@ -163,6 +189,16 @@ export function Board(props: Props) {
             freshRoll={freshRoll}
             spots={{ piece: 'robber', places: robberSpots }}
             onPick={pickHex}
+          />
+        ) : isRobbing && moving === 'merchant' ? (
+          <Island
+            view={view}
+            freshRoll={freshRoll}
+            spots={{ piece: 'merchant', places: merchantSpots }}
+            onPick={(hex) => {
+              setKnightMoves(null);
+              play({ type: 'merchant', hex });
+            }}
           />
         ) : (
           <Island
@@ -254,6 +290,18 @@ export function Board(props: Props) {
                 Roll the dice
               </button>
             )}
+            {isRobbing && hasMerchant && moving && targets.length > 0 && (
+              <button
+                type="button"
+                className="sfb-main"
+                onClick={() => {
+                  setTarget(null);
+                  setKnightMoves(moving === 'robber' ? 'merchant' : 'robber');
+                }}
+              >
+                Move the {moving === 'robber' ? 'Merchant' : 'robber'} instead
+              </button>
+            )}
             {isMyTurn && phase.name === 'building' && (
               <button
                 type="button"
@@ -271,15 +319,22 @@ export function Board(props: Props) {
   );
 }
 
-function hintFor({ phase, rules }: View, piece: Piece | null) {
+function hintFor(
+  { phase, rules }: View,
+  piece: Piece | null,
+  moving: 'robber' | 'merchant' | null,
+) {
   switch (phase.name) {
     case 'rolling':
       return 'Roll to start your turn.';
     case 'robbing':
+      if (!moving) return 'Choose what your knight moves.';
+      if (moving === 'merchant') return 'Move the Merchant to another hex.';
       return rules?.protectTrailing
         ? 'Move the robber and steal a card. Hexes of players with 2 points or fewer are protected.'
         : 'Move the robber to another hex, and steal a card there.';
     case 'discarding':
+    case 'choosing':
       return null;
     case 'roads':
       return phase.left === 2 ? 'Place 2 free roads.' : 'Place 1 more free road.';

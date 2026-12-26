@@ -1,5 +1,5 @@
 import { type CreationKind, type Game, IllegalMove } from '@vibey/engine';
-import { roadLengthOf, shownPointsOf, updateLongestRoad } from './awards.ts';
+import { pointsOf, roadLengthOf, shownPointsOf, updateLongestRoad } from './awards.ts';
 import {
   applyCardMove,
   type CardMove,
@@ -12,8 +12,25 @@ import {
 } from './cards.ts';
 import { CUSTOM_MAPS, mapFrom, PLAYERS, playersFor } from './custom.ts';
 import { type Dice, rollDice } from './dice.ts';
+import { exploredHexes, type SeenHex, seenHexes } from './fog.ts';
+import { crown, judgeKing } from './hill.ts';
 import { addToLog, type LogEntry, logFor } from './log.ts';
-import { createMap, type Hex, layOut, type Port, RESOURCES, type Resource } from './map.ts';
+import {
+  createMap,
+  type Hex,
+  layOut,
+  type Port,
+  RESOURCES,
+  type Resource,
+  shuffleTokens,
+} from './map.ts';
+import {
+  choiceFor,
+  chooseCards,
+  merchantSpotsFor,
+  moveMerchant,
+  startChoosing,
+} from './merchant.ts';
 import { type HouseRules, houseRulesFrom, OPTIONS } from './options.ts';
 import {
   countCards,
@@ -24,6 +41,7 @@ import {
   type Target,
   targetsFor,
 } from './robber.ts';
+import { moveRogue } from './rogue.ts';
 import { countdownsFor, forcedMove, randomCards } from './timer.ts';
 import {
   addTokens,
@@ -52,12 +70,14 @@ export interface Building {
  * built on, once the road is due. Rolling and building are the two parts of a normal turn, with
  * discarding and robbing between them after a 7. `owed` is how many cards each seat must discard.
  * A knight also leads to robbing, and road building to placing free roads. As both can be played
- * before rolling, `next` is the part of the turn to go back to.
+ * before rolling, `next` is the part of the turn to go back to. Choosing follows a roll that pays on
+ * the Merchant's hex, where `owed` is how many cards each seat may choose.
  */
 export type Phase =
   | { name: 'placing'; round: 1 | 2; settlement: number | null }
   | { name: 'rolling' }
   | { name: 'discarding'; owed: number[] }
+  | { name: 'choosing'; owed: number[] }
   | { name: 'robbing'; next?: 'rolling' | 'building' }
   | { name: 'roads'; left: number; next: 'rolling' | 'building' }
   | { name: 'building' };
@@ -66,8 +86,11 @@ export type Phase =
 interface Table {
   hexes: Hex[];
   ports: Port[];
-  /** The hex the robber is on. Null while it is off the board, on a map without a desert. */
+  /** The hex the robber is on. Null while it is off the board, without a desert or in full fog. */
   robber: number | null;
+  /** The hexes of the pieces some house rules add. Missing or null while they are off the board. */
+  rogue?: number | null;
+  merchant?: number | null;
   /** By corner. */
   buildings: (Building | null)[];
   /** The seat owning the road on each edge. */
@@ -77,8 +100,11 @@ interface Table {
   turn: number;
   /** Points needed to win. */
   target: number;
-  /** The latest roll, and what it gave each seat. */
-  roll: { dice: [number, number]; gains: Hand[] } | null;
+  /**
+   * The latest roll, what it gave each seat, and the hexes with that number at the time, with those
+   * that were blocked. Older saved matches don't have the hexes.
+   */
+  roll: { dice: [number, number]; gains: Hand[]; hexes?: number[]; blocked?: number[] } | null;
   /** The offer players are answering. Older saved matches may have none of the following. */
   offer?: Offer | null;
   /** Whether a development card was played this turn. */
@@ -92,6 +118,8 @@ interface Table {
   rules?: HouseRules;
   /** Catch-up tokens, by seat. */
   tokens?: number[];
+  /** With king of the hill, the seat that reached the target and must now stay ahead. */
+  king?: number | null;
 }
 
 export interface State extends Table {
@@ -103,6 +131,8 @@ export interface State extends Table {
   diceDeck?: Dice[];
   /** How many turns have ended. */
   turnsTaken?: number;
+  /** Who won, with king of the hill. Otherwise it follows from the points. */
+  winner?: number;
   /** How long a turn may last. Zero or missing without a turn timer. */
   turnSeconds?: number;
 }
@@ -115,6 +145,9 @@ export type Move =
   | { type: 'roll' | 'end' }
   | { type: 'discard'; cards: Hand }
   | { type: 'robber'; hex: number; victim: number | null }
+  | { type: 'merchant'; hex: number }
+  /** What to take from the Merchant's hex. */
+  | { type: 'choose'; cards: Hand }
   | CardMove
   | TradeMove;
 
@@ -128,7 +161,8 @@ export interface PlayerView {
   left: Record<Piece, number>;
 }
 
-export interface View extends Table {
+export interface View extends Omit<Table, 'hexes'> {
+  hexes: SeenHex[];
   hand: Hand;
   /** This player's own development cards. */
   held: HeldCard[];
@@ -144,6 +178,8 @@ export interface View extends Table {
   isGentle: boolean;
   /** Where this player could move the robber right now. */
   targets: Target[];
+  /** Where this player could move the Merchant instead. */
+  merchantSpots: number[];
   /** Everywhere this player could build right now, by corner or edge. */
   spots: Record<Piece, number[]>;
 }
@@ -177,12 +213,8 @@ function piecesLeft({ buildings, roads }: Table, seat: number): Record<Piece, nu
   };
 }
 
-function pointsOf(state: State, seat: number) {
-  const secret = state.cards?.held[seat]?.filter(({ card }) => card === 'point').length ?? 0;
-  return shownPointsOf(state, seat) + secret;
-}
-
 function winners(state: State) {
+  if (state.rules?.kingOfTheHill) return state.winner === undefined ? null : [state.winner];
   return pointsOf(state, state.turn) >= state.target ? [state.turn] : null;
 }
 
@@ -269,17 +301,23 @@ function take(state: State, seat: number, resource: Resource, count: number) {
   (state.hands[seat] as Hand)[resource] += count;
 }
 
-/** Gives everyone what a roll produces, and returns what each seat received. */
-function produce(state: State, rolled: number): Hand[] {
+/**
+ * Gives everyone what a roll produces, and returns what each seat received. `choices` is how many
+ * cards each seat may still choose from the Merchant's hex.
+ */
+function produce(state: State, rolled: number): { gains: Hand[]; choices: number[] } {
   const { corners } = layOut(state.hexes);
   const gains = state.hands.map(() => handOf(0));
+  const choices = state.hands.map(() => 0);
   for (const [corner, { hexes }] of corners.entries()) {
     const building = state.buildings[corner];
     if (!building) continue;
     for (const hex of hexes) {
       const { terrain, token } = state.hexes[hex] as Hex;
-      if (token !== rolled || hex === state.robber || terrain === 'desert') continue;
-      (gains[building.seat] as Hand)[terrain] += building.isCity ? 2 : 1;
+      if (token !== rolled || isBlocked(state, hex) || terrain === 'desert') continue;
+      const count = building.isCity ? 2 : 1;
+      if (hex === state.merchant) choices[building.seat] = (choices[building.seat] ?? 0) + count;
+      else (gains[building.seat] as Hand)[terrain] += count;
     }
   }
   for (const resource of RESOURCES) {
@@ -290,8 +328,10 @@ function produce(state: State, rolled: number): Hand[] {
       for (const gain of owed) gain[resource] = owed.length > 1 ? 0 : state.bank[resource];
     for (const [seat, gain] of gains.entries()) take(state, seat, resource, gain[resource]);
   }
-  return gains;
+  return { gains, choices };
 }
+
+const isBlocked = ({ robber, rogue }: State, hex: number) => hex === robber || hex === rogue;
 
 /** Everyone places once in turn order, then again in reverse. */
 function finishPlacing(state: State, round: 1 | 2) {
@@ -332,6 +372,17 @@ function build(state: State, seat: number, piece: Piece, spot: number) {
   }
 }
 
+function logExplored(before: State, state: State, seat: number) {
+  const known = exploredHexes(before);
+  const found = [...exploredHexes(state)].filter((hex) => !known.has(hex));
+  if (found.length === 0) return;
+  const hexes = found.map((hex) => {
+    const { terrain, token } = state.hexes[hex] as Hex;
+    return { terrain, token };
+  });
+  addToLog(state, { type: 'explore', seat, hexes });
+}
+
 export const sheepForBrick: Game<State, Move, View> = {
   id: 'sheep-for-brick',
   name: 'Sheep for Brick',
@@ -339,7 +390,7 @@ export const sheepForBrick: Game<State, Move, View> = {
   minPlayers: PLAYERS.min,
   maxPlayers: PLAYERS.max,
   playersFor,
-  version: 5,
+  version: 6,
   options: OPTIONS,
   creations: CUSTOM_MAPS as CreationKind,
 
@@ -348,10 +399,13 @@ export const sheepForBrick: Game<State, Move, View> = {
     const { hexes, ports } = createMap(plan, random);
     const deserts = hexes.flatMap(({ terrain }, hex) => (terrain === 'desert' ? [hex] : []));
     const { corners, edges } = layOut(hexes);
+    const rules = houseRulesFrom(options);
+    // The robber would give away where a desert is.
+    const canStart = deserts.length > 0 && rules.fog !== 'full';
     const state: State = {
       hexes,
       ports,
-      robber: deserts.length > 0 ? (deserts[random.int(deserts.length)] as number) : null,
+      robber: canStart ? (deserts[random.int(deserts.length)] as number) : null,
       buildings: corners.map(() => null),
       roads: edges.map(() => null),
       bank: handOf(plan.cardsPerResource),
@@ -366,7 +420,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       knights: Array.from({ length: playerCount }, () => 0),
       longestRoad: null,
       largestArmy: null,
-      rules: houseRulesFrom(options),
+      rules,
       tokens: Array.from({ length: playerCount }, () => 0),
       turnsTaken: 0,
       turnSeconds: Number(options.turnSeconds),
@@ -377,6 +431,9 @@ export const sheepForBrick: Game<State, Move, View> = {
 
   active(state) {
     if (winners(state)) return [];
+    if (state.phase.name === 'choosing') {
+      return state.hands.flatMap((_, seat) => (choiceFor(state, seat) > 0 ? [seat] : []));
+    }
     if (state.phase.name === 'discarding') {
       return state.phase.owed.flatMap((count, seat) => (count > 0 ? [seat] : []));
     }
@@ -397,9 +454,10 @@ export const sheepForBrick: Game<State, Move, View> = {
     if (type === 'robber' && typeof hex === 'number') {
       if (victim === null || typeof victim === 'number') return { type, hex, victim };
     }
-    if (type === 'discard') {
-      const discarded = parseHand(cards);
-      return discarded && { type, cards: discarded };
+    if (type === 'merchant' && typeof hex === 'number') return { type, hex };
+    if (type === 'discard' || type === 'choose') {
+      const chosen = parseHand(cards);
+      return chosen && { type, cards: chosen };
     }
     return parseTradeMove(input) ?? parseCardMove(input);
   },
@@ -419,6 +477,10 @@ export const sheepForBrick: Game<State, Move, View> = {
       discard(state, seat, move.cards);
       return state;
     }
+    if (move.type === 'choose') {
+      chooseCards(state, seat, move.cards);
+      return state;
+    }
     // Otherwise only the player whose turn it is may act. Anything but trading withdraws their offer.
     if (seat !== state.turn) throw new IllegalMove("It isn't your turn.");
     state.offer = null;
@@ -427,16 +489,27 @@ export const sheepForBrick: Game<State, Move, View> = {
         if (state.phase.name !== 'rolling') throw new IllegalMove("You can't roll now.");
         const dice = rollDice(state, random);
         const isSeven = dice[0] + dice[1] === 7;
-        const gains = produce(state, dice[0] + dice[1]);
-        state.roll = { dice, gains };
-        addToLog(state, { type: 'roll', seat, dice, gains });
+        const rolled = dice[0] + dice[1];
+        const { gains, choices } = produce(state, rolled);
+        const matching = state.hexes.flatMap(({ token }, hex) => (token === rolled ? [hex] : []));
+        const blocked = matching.filter((hex) => isBlocked(state, hex));
+        state.roll = { dice, gains, hexes: matching, blocked };
+        const hasChoices = choices.some((count) => count > 0);
+        addToLog(state, { type: 'roll', seat, dice, gains, ...(hasChoices && { choices }) });
         if (state.rules?.catchUp && !isSeven) {
           for (const [i, gain] of gains.entries()) {
-            if (countCards(gain) === 0) addTokens(state, i, 1);
+            if (countCards(gain) === 0 && !choices[i]) addTokens(state, i, 1);
           }
         }
+        if (state.rules?.chaos) {
+          state.hexes = shuffleTokens(state.hexes, random);
+          addToLog(state, { type: 'chaos', seat });
+        }
+        // Before anyone counts their cards for discarding.
+        const pace = state.rules?.rogue;
+        if (pace === 'roll' || (pace === 'seven' && isSeven)) moveRogue(state, random);
         if (isSeven) startRobbing(state);
-        else state.phase = { name: 'building' };
+        else startChoosing(state, choices);
         break;
       }
       case 'end':
@@ -446,6 +519,14 @@ export const sheepForBrick: Game<State, Move, View> = {
         state.turnsTaken = (state.turnsTaken ?? 0) + 1;
         state.phase = { name: 'rolling' };
         state.played = false;
+        judgeKing(state);
+        if (
+          state.rules?.rogue === 'round' &&
+          state.turnsTaken % state.hands.length === 0 &&
+          !winners(state)
+        ) {
+          moveRogue(state, random);
+        }
         break;
       case 'buy':
       case 'play':
@@ -457,6 +538,9 @@ export const sheepForBrick: Game<State, Move, View> = {
       case 'robber':
         moveRobber(state, move.hex, move.victim, random);
         break;
+      case 'merchant':
+        moveMerchant(state, move.hex);
+        break;
       case 'trade':
         tradeWithBank(state, seat, move.give, move.get);
         break;
@@ -466,7 +550,9 @@ export const sheepForBrick: Game<State, Move, View> = {
       default:
         build(state, seat, move.type, move.corner);
     }
+    if (state.rules?.fog) logExplored(before, state, seat);
     updateLongestRoad(state);
+    if (state.rules?.kingOfTheHill && !winners(state)) crown(state);
     for (const winner of winners(state) ?? []) addToLog(state, { type: 'win', seat: winner });
     return state;
   },
@@ -474,24 +560,34 @@ export const sheepForBrick: Game<State, Move, View> = {
   viewFor(state, seat) {
     const { hands, cards } = state;
     const winner = winners(state)?.[0];
+    const seen = seenHexes(state, winner !== undefined);
+    const { roll } = state;
     return {
       // Named one by one, so a secret added to the state is never sent by accident.
-      hexes: state.hexes,
+      hexes: seen,
       ports: state.ports,
       robber: state.robber,
+      rogue: state.rogue ?? null,
+      merchant: state.merchant ?? null,
       buildings: state.buildings,
       roads: state.roads,
       bank: state.bank,
       phase: state.phase,
       turn: state.turn,
       target: state.target,
-      roll: state.roll,
+      // A hidden hex with this number stays a secret.
+      roll: roll && {
+        ...roll,
+        hexes: roll.hexes?.filter((hex) => !seen[hex]?.isHidden),
+        blocked: roll.blocked?.filter((hex) => !seen[hex]?.isHidden),
+      },
       offer: state.offer ?? null,
       played: Boolean(state.played),
       longestRoad: state.longestRoad ?? null,
       largestArmy: state.largestArmy ?? null,
       rules: state.rules,
       tokens: state.tokens,
+      king: state.king ?? null,
       isGentle: isGentle(state),
       held: cards?.held[seat] ?? [],
       deckLeft: cards?.deck.length ?? DECK_SIZE,
@@ -501,7 +597,7 @@ export const sheepForBrick: Game<State, Move, View> = {
         cards: countCards(hand),
         developmentCards: cards?.held[player]?.length ?? 0,
         points:
-          player === seat || player === winner
+          player === seat || player === winner || player === state.king
             ? pointsOf(state, player)
             : shownPointsOf(state, player),
         knights: state.knights?.[player] ?? 0,
@@ -511,6 +607,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       rates: ratesFor(state, seat),
       log: logFor(state, seat),
       targets: state.phase.name === 'robbing' && seat === state.turn ? targetsFor(state) : [],
+      merchantSpots: seat === state.turn ? merchantSpotsFor(state) : [],
       spots: spotsFor(state, seat),
     };
   },
@@ -527,6 +624,15 @@ export const sheepForBrick: Game<State, Move, View> = {
         if (count === 0) continue;
         addToLog(state, { type: 'timeout', seat });
         discard(state, seat, randomCards(state.hands[seat] as Hand, count, random));
+      }
+      return state;
+    }
+    if (state.phase.name === 'choosing') {
+      for (const seat of state.hands.keys()) {
+        const count = choiceFor(state, seat);
+        if (count === 0) continue;
+        addToLog(state, { type: 'timeout', seat });
+        chooseCards(state, seat, randomCards(state.bank, count, random));
       }
       return state;
     }

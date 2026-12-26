@@ -16,12 +16,26 @@ const SAFE_CARDS = 7;
 
 export const countCards = (hand: Hand) => RESOURCES.reduce((sum, r) => sum + hand[r], 0);
 
+/** Every card in a hand, one by one. */
+export const cardsOf = (hand: Hand) => RESOURCES.flatMap((r) => Array<Resource>(hand[r]).fill(r));
+
 /** The house rule that keeps the robber away until everyone has had two turns. */
 export const isGentle = ({ rules, turnsTaken = 0, hands }: State) =>
   rules?.gentleStart === true && turnsTaken < 2 * hands.length;
 
 /** Players showing this few points are safe when the trailing player is protected. */
 const PROTECTED_POINTS = 2;
+export const isProtected = (state: State, seat: number) =>
+  state.rules?.protectTrailing === true && shownPointsOf(state, seat) <= PROTECTED_POINTS;
+
+/** The players with a building beside a hex. */
+export function ownersBeside({ hexes, buildings }: State, hex: number): number[] {
+  const seats = layOut(hexes).corners.flatMap((corner, i) => {
+    const owner = corner.hexes.includes(hex) ? buildings[i]?.seat : undefined;
+    return owner === undefined ? [] : [owner];
+  });
+  return [...new Set(seats)].sort();
+}
 
 /** After a 7: first everyone with too many cards discards, then the robber moves. */
 export function startRobbing(state: State) {
@@ -38,9 +52,13 @@ export function startRobbing(state: State) {
   else startMovingRobber(state);
 }
 
-/** Lets the current player move the robber, unless there is nowhere it may go. */
+/**
+ * Lets the current player move the robber, unless there is nowhere it may go. After a knight, the
+ * Merchant can be moved instead.
+ */
 export function startMovingRobber(state: State, next?: 'rolling' | 'building') {
-  if (targetsFor(state).length > 0) state.phase = { name: 'robbing', next };
+  const hasChoice = next !== undefined && state.rules?.merchant === true;
+  if (hasChoice || targetsFor(state).length > 0) state.phase = { name: 'robbing', next };
   else {
     state.phase = { name: next ?? 'building' };
     addToLog(state, { type: 'stuck', seat: state.turn });
@@ -67,19 +85,14 @@ export function discard(state: State, seat: number, cards: Hand) {
 
 /** Every hex the robber may move to, which is never the one it is on. Only players with cards can be robbed. */
 export function targetsFor(state: State): Target[] {
-  const { corners } = layOut(state.hexes);
   return state.hexes.flatMap((_, hex) => {
     if (hex === state.robber) return [];
-    const seats = corners.flatMap((corner, i) => {
-      const owner = corner.hexes.includes(hex) ? state.buildings[i]?.seat : undefined;
-      return owner === undefined ? [] : [owner];
-    });
-    const isProtected = (seat: number) => shownPointsOf(state, seat) <= PROTECTED_POINTS;
-    if (state.rules?.protectTrailing && seats.some(isProtected)) return [];
-    const victims = [...new Set(seats)].filter(
+    const seats = ownersBeside(state, hex);
+    if (seats.some((seat) => isProtected(state, seat))) return [];
+    const victims = seats.filter(
       (seat) => seat !== state.turn && countCards(state.hands[seat] as Hand) > 0,
     );
-    return [{ hex, victims: victims.sort() }];
+    return [{ hex, victims }];
   });
 }
 
@@ -105,7 +118,7 @@ export function moveRobber(state: State, hex: number, victim: number | null, ran
   }
 
   const theirs = state.hands[victim] as Hand;
-  const cards = RESOURCES.flatMap((r) => Array<Resource>(theirs[r]).fill(r));
+  const cards = cardsOf(theirs);
   const resource = cards[random.int(cards.length)] as Resource;
   theirs[resource]--;
   (state.hands[state.turn] as Hand)[resource]++;

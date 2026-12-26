@@ -41,6 +41,28 @@ export function DiscardForm({
   );
 }
 
+/** After a knight, when there is a Merchant to move instead. */
+export function PieceChoice({ onChoose }: { onChoose: (piece: 'robber' | 'merchant') => void }) {
+  return (
+    <section aria-label="Your knight" className="sfb-panel">
+      <h3>What does your knight move?</h3>
+      <p>The robber blocks a hex, and you steal a card there.</p>
+      <p>
+        The Merchant lets everyone beside its hex choose which resources they get when its number is
+        rolled.
+      </p>
+      <div className="sfb-buttons">
+        <button type="button" onClick={() => onChoose('robber')}>
+          The robber
+        </button>
+        <button type="button" onClick={() => onChoose('merchant')}>
+          The Merchant
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function VictimChoice({
   victims,
   players,

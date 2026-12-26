@@ -290,19 +290,10 @@ export function createMap(plan: MapPlan, random: Random): { hexes: Hex[]; ports:
     terrain === 'any' ? (pool.pop() as Hex['terrain']) : terrain,
   );
 
-  const isRed = (token: number) => RED_TOKENS.includes(token);
-  const tokens = new Map(
+  const fixed = new Map(
     plan.land.flatMap(({ token }, hex) => (token === undefined ? [] : [[hex, token] as const])),
   );
-  const fixedReds = [...tokens].flatMap(([hex, token]) => (isRed(token) ? [hex] : []));
-  const producing = random.shuffle(
-    terrains.flatMap((terrain, hex) => (terrain === 'desert' || tokens.has(hex) ? [] : [hex])),
-  );
-  const reds = random.shuffle(plan.tokens.filter(isRed));
-  const others = random.shuffle(plan.tokens.filter((token) => !isRed(token)));
-  const redHexes = pickApart(producing, reds.length, fixedReds, layout, random);
-  for (const hex of redHexes) tokens.set(hex, reds.pop() as number);
-  for (const hex of producing) if (!tokens.has(hex)) tokens.set(hex, others.pop() as number);
+  const tokens = placeTokens(terrains, plan.tokens, fixed, layout, random);
 
   const ports = placePorts(
     random.shuffle(plan.ports),
@@ -321,6 +312,36 @@ export function createMap(plan: MapPlan, random: Random): { hexes: Hex[]; ports:
     })),
     ports,
   };
+}
+
+/** The same map with its numbers in other places. */
+export function shuffleTokens(hexes: Hex[], random: Random): Hex[] {
+  const terrains = hexes.map(({ terrain }) => terrain);
+  const all = hexes.flatMap(({ token }) => token ?? []);
+  const tokens = placeTokens(terrains, all, new Map(), layOut(hexes), random);
+  return hexes.map((hex, i) => ({ ...hex, token: tokens.get(i) ?? null }));
+}
+
+/** Gives every hex that produces something a number, by hex. */
+function placeTokens(
+  terrains: Hex['terrain'][],
+  toPlace: number[],
+  fixed: Map<number, number>,
+  layout: Layout,
+  random: Random,
+): Map<number, number> {
+  const tokens = new Map(fixed);
+  const isRed = (token: number) => RED_TOKENS.includes(token);
+  const fixedReds = [...tokens].flatMap(([hex, token]) => (isRed(token) ? [hex] : []));
+  const producing = random.shuffle(
+    terrains.flatMap((terrain, hex) => (terrain === 'desert' || tokens.has(hex) ? [] : [hex])),
+  );
+  const reds = random.shuffle(toPlace.filter(isRed));
+  const others = random.shuffle(toPlace.filter((token) => !isRed(token)));
+  const redHexes = pickApart(producing, reds.length, fixedReds, layout, random);
+  for (const hex of redHexes) tokens.set(hex, reds.pop() as number);
+  for (const hex of producing) if (!tokens.has(hex)) tokens.set(hex, others.pop() as number);
+  return tokens;
 }
 
 /**

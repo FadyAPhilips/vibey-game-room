@@ -1,15 +1,16 @@
 import type { Countdown, Random } from '@vibey/engine';
 import type { Hand, Move, Piece, State } from './index.ts';
 import { RESOURCES } from './map.ts';
-import { targetsFor } from './robber.ts';
+import { merchantSpotsFor } from './merchant.ts';
+import { cardsOf, targetsFor } from './robber.ts';
 
 /** Quick steps have their own time, however long a turn may last. */
 const ROLL_SECONDS = 10;
 const CHOICE_SECONDS = 30;
 
 /**
- * The turn starts after rolling, and waits while someone discards, moves the robber or places free
- * roads. Rolling waits in the same way when a card is played first.
+ * The turn starts after rolling, and waits while someone discards, chooses cards, moves the robber or
+ * places free roads. Rolling waits in the same way when a card is played first.
  */
 export function countdownsFor(state: State): Countdown[] {
   const { phase, turn, turnsTaken = 0, turnSeconds } = state;
@@ -24,6 +25,7 @@ export function countdownsFor(state: State): Countdown[] {
     case 'building':
       return [own];
     case 'discarding':
+    case 'choosing':
       return [own, { id: phase.name, seconds: CHOICE_SECONDS }];
     default:
       return [phase.next === 'rolling' ? roll : own, { id: phase.name, seconds: CHOICE_SECONDS }];
@@ -39,7 +41,11 @@ export function forcedMove(state: State, spots: Record<Piece, number[]>, random:
     case 'rolling':
       return { type: 'roll' };
     case 'robbing': {
-      const { hex, victims } = pick(targetsFor(state), random);
+      const targets = targetsFor(state);
+      if (targets.length === 0) {
+        return { type: 'merchant', hex: pick(merchantSpotsFor(state), random) };
+      }
+      const { hex, victims } = pick(targets, random);
       return { type: 'robber', hex, victim: victims.length > 0 ? pick(victims, random) : null };
     }
     case 'placing':
@@ -55,7 +61,7 @@ export function forcedMove(state: State, spots: Record<Piece, number[]>, random:
 }
 
 export function randomCards(hand: Hand, count: number, random: Random): Hand {
-  const cards = random.shuffle(RESOURCES.flatMap((r) => Array(hand[r]).fill(r))).slice(0, count);
+  const cards = random.shuffle(cardsOf(hand)).slice(0, count);
   const countOf = (resource: string) => cards.filter((card) => card === resource).length;
   return Object.fromEntries(RESOURCES.map((r) => [r, countOf(r)])) as Hand;
 }

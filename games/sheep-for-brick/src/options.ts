@@ -1,5 +1,6 @@
 import type { GameOption, Options } from '@vibey/engine';
 import { MAPS } from './maps.ts';
+import type { RoguePace } from './rogue.ts';
 
 export const OPTIONS: GameOption[] = [
   {
@@ -54,6 +55,55 @@ export const OPTIONS: GameOption[] = [
     default: false,
   },
   {
+    id: 'fog',
+    type: 'choice',
+    name: 'Fog of war',
+    description: 'Hides hexes from everyone until someone builds a road or settlement beside them.',
+    default: 0,
+    choices: [
+      { value: 0, label: 'Off' },
+      { value: 1, label: 'Light: hide numbers' },
+      { value: 2, label: 'Full: hide everything' },
+    ],
+  },
+  {
+    id: 'chaos',
+    type: 'switch',
+    name: 'Chaos mode',
+    description: 'All the numbers are shuffled again after every roll.',
+    default: false,
+  },
+  {
+    id: 'rogue',
+    type: 'choice',
+    name: 'The Rogue',
+    description:
+      'A second robber that hops to a random hex and blocks it. Each time, a random player loses a card to the bank.',
+    default: 0,
+    choices: [
+      { value: 0, label: 'Off' },
+      { value: 1, label: 'Moves on every 7' },
+      { value: 2, label: 'Moves once a round' },
+      { value: 3, label: 'Moves on every roll' },
+    ],
+  },
+  {
+    id: 'merchant',
+    type: 'switch',
+    name: 'The Merchant',
+    description:
+      'A knight can move the Merchant instead of the robber. Everyone beside its hex chooses which resources they get from it.',
+    default: false,
+  },
+  {
+    id: 'kingOfTheHill',
+    type: 'switch',
+    name: 'King of the hill',
+    description:
+      'Reaching the target is not enough: you also need a clear lead when your next turn starts.',
+    default: false,
+  },
+  {
     id: 'turnSeconds',
     type: 'choice',
     name: 'Turn timer',
@@ -75,11 +125,25 @@ export interface HouseRules {
   fairDice: boolean;
   protectTrailing: boolean;
   catchUp: boolean;
+  /** Matches from before these rules don't have them. */
+  fog?: 'light' | 'full' | null;
+  chaos?: boolean;
+  rogue?: RoguePace | null;
+  merchant?: boolean;
+  kingOfTheHill?: boolean;
 }
+
+/** By the value of the option. */
+const ROGUE_PACES: (RoguePace | null)[] = [null, 'seven', 'round', 'roll'];
 
 export const houseRulesFrom = (options: Options): HouseRules => ({
   gentleStart: options.gentleStart === true,
   fairDice: options.fairDice === true,
   protectTrailing: options.protectTrailing === true,
   catchUp: options.catchUp === true,
+  fog: options.fog === 2 ? 'full' : options.fog === 1 ? 'light' : null,
+  chaos: options.chaos === true,
+  rogue: ROGUE_PACES[Number(options.rogue)] ?? null,
+  merchant: options.merchant === true,
+  kingOfTheHill: options.kingOfTheHill === true,
 });

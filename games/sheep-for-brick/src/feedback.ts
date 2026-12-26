@@ -60,11 +60,25 @@ function soundOf(entry: LogEntry, seat: number): Sound | null {
     }
     case 'build':
       return knock;
+    case 'explore':
+      return notes(523, 659, 880);
+    case 'chaos':
+      return rattle;
     case 'bank':
     case 'trade':
       return notes(784, 659, 784);
     case 'robber':
       return entry.victim === seat ? [...whoosh, ...ominous] : whoosh;
+    case 'rogue':
+      return entry.victim === seat ? [...whoosh, ...ominous] : whoosh;
+    case 'merchant':
+      return whoosh;
+    case 'choose':
+      return entry.seat === seat ? notes(587, 784) : null;
+    case 'king':
+      return notes(523, 659, 784, 1047);
+    case 'dethroned':
+      return ominous;
     case 'buy':
       return whoosh;
     case 'play':

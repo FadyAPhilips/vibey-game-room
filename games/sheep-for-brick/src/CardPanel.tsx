@@ -76,7 +76,11 @@ export function CardDetails({
   return (
     <section aria-label={CARDS[card].name} className="sfb-panel">
       <h3>{CARDS[card].name}</h3>
-      <p>{CARDS[card].effect}</p>
+      <p>
+        {card === 'knight' && view.rules?.merchant
+          ? 'Move the robber and steal a card, or move the Merchant.'
+          : CARDS[card].effect}
+      </p>
       {card !== 'point' && !canPlay && (
         <p>
           {isWaiting
@@ -85,7 +89,11 @@ export function CardDetails({
         </p>
       )}
       {canPlay && card === 'plenty' && (
-        <PlentyForm bank={view.bank} onSubmit={(take) => playCard({ type: 'play', card, take })} />
+        <TakeForm
+          bank={view.bank}
+          count={plentyFrom(view.bank)}
+          onSubmit={(take) => playCard({ type: 'play', card, take })}
+        />
       )}
       {canPlay && card === 'monopoly' && (
         <div className="sfb-side">
@@ -122,9 +130,19 @@ function whyNot({ turn, played }: View, seat: number, isReady: boolean) {
   return played ? 'You already played a card this turn.' : "You can't play it right now.";
 }
 
-function PlentyForm({ bank, onSubmit }: { bank: Hand; onSubmit: (take: Hand) => void }) {
+/** For choosing this many cards from the bank. */
+export function TakeForm({
+  bank,
+  count,
+  disabled = false,
+  onSubmit,
+}: {
+  bank: Hand;
+  count: number;
+  disabled?: boolean;
+  onSubmit: (take: Hand) => void;
+}) {
   const [take, setTake] = useState(NOTHING);
-  const count = plentyFrom(bank);
   const isFull = countCards(take) >= count;
   return (
     <>
@@ -136,7 +154,7 @@ function PlentyForm({ bank, onSubmit }: { bank: Hand; onSubmit: (take: Hand) => 
         onChange={setTake}
       />
       <div className="sfb-buttons">
-        <button type="button" disabled={!isFull} onClick={() => onSubmit(take)}>
+        <button type="button" disabled={disabled || !isFull} onClick={() => onSubmit(take)}>
           Take these
         </button>
         <button type="button" className="quiet" onClick={() => setTake(NOTHING)}>

@@ -5,6 +5,7 @@ import type { LogEntry } from './log.ts';
 import { countCards } from './robber.ts';
 
 const ICONS = {
+  crown: 'M1.5 7.800h7M1.500 6.500 1 2.500l2.500 2L5 1.800l1.500 2.700L9 2.500l-.5 4z',
   points:
     'M3 1.5h4v3a2 2 0 0 1-4 0zM3 2.2H1.5c0 1.6.6 2.3 1.7 2.4M7 2.2h1.5c0 1.6-.6 2.3-1.7 2.4M5 6.5v1.5M3.3 8.5h3.4',
   cards: 'M1.5 3h4v5.5h-4zM4 3V1.5h4.5V7H5.5',
@@ -47,6 +48,15 @@ export function PlayerCards({
                 {players[player]}
                 {player === seat && ' (you)'}
               </strong>
+              {view.king === player && (
+                <Stat
+                  icon="crown"
+                  label="King of the hill: wins with a clear lead at their next turn"
+                  isHeld
+                >
+                  {null}
+                </Stat>
+              )}
               <Stat icon="points" label="Victory points">
                 {stats.points}/{view.target}
               </Stat>

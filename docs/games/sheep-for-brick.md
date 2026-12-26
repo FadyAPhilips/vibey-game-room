@@ -86,7 +86,7 @@ Players make their own maps in an editor in the browser. Everything in this sect
 1. Seats are shuffled, and each player gets a colour, 15 roads, 5 settlements and 4 cities.
 2. In turn order, each player places a settlement and a road touching it. Then everyone does it again in reverse order.
 3. Each player receives one resource for every land hex around their second settlement.
-4. The robber starts on the desert. With two deserts, it starts on one chosen at random. On a custom map without a desert, it starts off the board _(proposed)_.
+4. The robber starts on the desert. With two deserts, it starts on one chosen at random. On a custom map without a desert, or in full fog, it starts off the board _(proposed)_.
 
 Settlements must always be at least two edges apart, including during setup.
 
@@ -136,7 +136,7 @@ You may play one per turn, before or after rolling, but not on the turn you boug
 
 ### Out of turn
 
-Players act outside their own turn to discard after a 7 and to answer trade offers. There is no extra building round in larger games, so the turn timer is the way to keep waits short.
+Players act outside their own turn to discard after a 7, to choose cards from the Merchant and to answer trade offers. There is no extra building round in larger games, so the turn timer is the way to keep waits short.
 
 ### Turn timer
 
@@ -144,7 +144,7 @@ Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes
 
 - The turn's time starts after rolling. When it runs out, the turn ends.
 - Rolling has its own 10 seconds, after which the server rolls and the turn starts.
-- Discarding, moving the robber and placing free roads have their own 30 seconds, and do not use up the turn's time. After that the server chooses at random, and the turn goes on.
+- Discarding, choosing cards from the Merchant, moving a piece and placing free roads have their own 30 seconds, and do not use up the turn's time. After that the server chooses at random, and the turn goes on.
 - Placing a first settlement and its road takes the same time as a turn. After that they are placed at random.
 - The timer stops while the game is paused. If the server restarts, the countdown goes back to what it was after the last move.
 
@@ -173,11 +173,11 @@ Every house rule is a switch the host sets before starting. All are off by defau
 | Fairer dice                 | Lobby option              | 1                |
 | Protect the trailing player | Lobby option              | 1                |
 | Catch-up tokens             | Lobby option              | 1                |
-
-Ideas for later:
-
-- **Fog of war:** hexes and their numbers are hidden until someone builds near them. A light version hides only the numbers.
-- **Chaos mode:** the numbers are shuffled again after every roll.
+| Fog of war                  | Lobby option              | 6                |
+| Chaos mode                  | Lobby option              | 6                |
+| The Rogue                   | Lobby option              | 6                |
+| The Merchant                | Lobby option              | 6                |
+| King of the hill            | Lobby option              | 6                |
 
 More ideas from the group will be added here.
 
@@ -185,6 +185,13 @@ More ideas from the group will be added here.
 - **Fairer dice:** instead of rolling, turn over a card from a shuffled deck of the 36 two-dice results. Reshuffle all 36 when 6 are left, so the last ones cannot be counted _(6 is proposed)_.
 - **Protect the trailing player:** the robber cannot move to a hex touching a player who shows 2 points or fewer. Secret victory points are ignored, so the rule never gives them away. If no hex is allowed, the robber stays where it is and nobody is robbed.
 - **Catch-up tokens:** a roll other than 7 that gives you nothing earns 1 token. A token is a blank resource: it can only be traded. The bank takes 4 for any resource, or 3 if you have a 3:1 port; 2:1 ports don't help. Players can also trade tokens with each other, alone or together with cards. Tokens can't be used to build. They aren't cards, so they don't count towards the 7-card limit and can't be stolen or discarded _(proposed)_. Everyone can see how many tokens each player has.
+- **Fog of war:** hexes and their numbers are hidden until a road or building touches one of their corners. Then they are clear for everyone. The light version hides only the numbers. _(The rest is proposed.)_ Ports are always visible. In full fog the robber starts off the board, because it would give away the desert. It may move to a hidden hex, which stays hidden. The whole map is shown when the game ends.
+- **Chaos mode:** after every roll, including a 7, the roll pays out and then all the numbers are shuffled. This includes the numbers fixed on a custom map _(proposed)_. A 6 or 8 still never lands beside another if it can be helped.
+- **The Rogue:** a second robber that nobody controls. It hops to a random hex, which stops producing, and a random player loses a random card to the bank. The host picks when it moves: on every 7, each time everyone has had a turn, or on every roll. _(The rest is proposed.)_ It starts off the board. A roll pays out before the Rogue moves, so everyone can see beforehand what is blocked. On a 7 it takes its card before anyone discards. The victim can be anyone with cards, not only players beside its hex. It never joins the robber. It waits during a gentle start, and leaves protected trailing players alone.
+- **The Merchant:** a knight can move the Merchant to any other hex, instead of moving the robber and stealing. When the Merchant's hex pays, everyone there chooses which resources they get: 1 for a settlement, 2 for a city. _(The rest is proposed.)_ It starts off the board, and a 7 never moves it. The robber and the Rogue still block its hex. The knight counts towards the largest army either way. Players choose at the same time, from what the bank has. If it runs out, whoever chose first got the last cards.
+- **King of the hill:** reaching the target isn't enough. The player must still have it, with more points than anyone else, when their next turn starts. A tie means the game goes on. _(The rest is proposed.)_ Reaching the target makes a player king, and shows their secret points to everyone. If someone else reaches the target on their own turn with more points than the king, they become king and need a full round of their own. Secret points of others count when the round is over, but are not shown.
+
+On a custom map, everyone in the room can look up what its maker fixed, even in fog.
 
 ## What the engine needs first
 

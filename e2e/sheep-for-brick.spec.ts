@@ -504,3 +504,119 @@ test('a player draws a map, saves it and hosts a game on it', async ({ browser }
   // A row of 7 has 30 corners, and the 6 below add 13.
   expect(counts.sort((a, b) => a - b)).toEqual([0, 43]);
 });
+
+test('fog hides the map until someone builds, and chaos moves the numbers', async ({ browser }) => {
+  const { pages } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben'], async (host) => {
+    await host
+      .getByRole('combobox', { name: 'Fog of war' })
+      .selectOption({ label: 'Full: hide everything' });
+    const chaos = host.getByRole('switch', { name: 'Chaos mode' });
+    await chaos.click();
+    await expect(chaos).toBeChecked();
+  });
+  const [ana, ben] = pages as [Page, Page];
+  await press(ana, 'Start match');
+  const unknown = (page: Page) => page.locator('.sfb-unknown');
+  for (const page of pages) await expect(unknown(page)).toHaveCount(19);
+
+  const turn = ana.getByRole('status').filter({ hasText: /^(Your turn|Waiting for Ben)$/ });
+  await expect(turn).toBeVisible();
+  const [first, second] = (await turn.textContent()) === 'Your turn' ? [ana, ben] : [ben, ana];
+  await first
+    .getByRole('button', { name: 'Build settlement at unexplored, unexplored, unexplored' })
+    .first()
+    .click();
+  for (const page of pages) await expect(unknown(page)).toHaveCount(16);
+  await expect(second.getByText(/^(Ana|Ben) discovered .*, .*, .*\.$/).first()).toBeVisible();
+  await spots(first, 'road').first().click();
+  for (const page of [second, second, first]) await place(page);
+  await press(first, 'Roll the dice');
+  for (const page of pages) {
+    await expect(page.getByText('Chaos mode: the numbers moved.').first()).toBeVisible();
+  }
+});
+
+test('a knight moves the Merchant, and the king needs a clear lead for a round', async ({
+  browser,
+}) => {
+  const { pages, link } = await openTable(
+    browser,
+    'sheep-for-brick',
+    ['Ana', 'Ben'],
+    async (host) => {
+      await host
+        .getByRole('combobox', { name: 'The Rogue' })
+        .selectOption({ label: 'Moves on every roll' });
+      for (const name of ['The Merchant', 'King of the hill']) {
+        const option = host.getByRole('switch', { name });
+        await option.click();
+        await expect(option).toBeChecked();
+      }
+    },
+  );
+  const [ana, ben] = pages as [Page, Page];
+  await press(ana, 'Start match');
+  await expect(points(ana, '0/10')).toHaveCount(2);
+  const turn = ana.getByRole('status').filter({ hasText: /^(Your turn|Waiting for Ben)$/ });
+  await expect(turn).toBeVisible();
+  const [first, second] = (await turn.textContent()) === 'Your turn' ? [ana, ben] : [ben, ana];
+  for (const page of [first, second, second, first]) await place(page);
+
+  // Every number is the same, so any roll but a 7 pays. The robber is out of the way.
+  await editMatch<State>(link, (state) => {
+    for (const hex of state.hexes) if (hex.token) hex.token = 8;
+    state.phase = { name: 'building' };
+    if (state.cards) state.cards.held[0] = [{ card: 'knight', isNew: false }];
+  });
+  for (const page of pages) await page.reload();
+  await playCard(first, 'Knight');
+  const choice = first.getByRole('region', { name: 'Your knight' });
+  await expect(robberSpots(first)).toHaveCount(0);
+  await choice.getByRole('button', { name: 'The robber' }).click();
+  await expect(choice).toBeHidden();
+  await expect(robberSpots(first)).toHaveCount(18);
+  await press(first, 'Move the Merchant instead');
+  const merchantSpots = first.getByRole('button', { name: /^Move the merchant to / });
+  await expect(merchantSpots).toHaveCount(19);
+  await merchantSpots.first().click();
+  await expect(second.getByText(/^(Ana|Ben) moved the Merchant\.$/).first()).toBeVisible();
+  await expect(second.locator('.sfb-merchant')).toBeAttached();
+
+  // Both players are owed cards from the Merchant.
+  await editMatch<State>(link, (state) => {
+    state.phase = { name: 'choosing', owed: [1, 2] };
+  });
+  for (const page of pages) await page.reload();
+  for (const [page, count] of [
+    [second, 2],
+    [first, 1],
+  ] as const) {
+    const panel = page.getByRole('region', { name: 'The Merchant' });
+    await expect(panel).toBeVisible();
+    const add = panel.getByRole('button', { name: /add 1/, disabled: false });
+    for (let i = 0; i < count; i++) await add.first().click();
+    await panel.getByRole('button', { name: 'Take these' }).click();
+    await expect(panel).toBeHidden();
+  }
+
+  // Buying a card is a move, after which the hidden point reaches the target.
+  await editMatch<State>(link, (state) => {
+    state.target = 3;
+    if (state.cards) state.cards.held[0] = [{ card: 'point', isNew: false }];
+    state.hands[0] = { wood: 0, brick: 0, sheep: 1, wheat: 1, ore: 1 };
+  });
+  for (const page of pages) await page.reload();
+  await first.getByRole('button', { name: /^Development card costs/ }).click();
+  await expect(second.getByText(/^(Ana|Ben) reached \d points!/).first()).toBeVisible();
+  await expect(second.getByTitle(/^King of the hill/)).toBeVisible();
+  await press(first, 'End turn');
+  await press(second, 'Roll the dice');
+  await expect(first.getByText(/^The Rogue moved/).first()).toBeVisible();
+  await expect(first.locator('.sfb-rogue')).toBeAttached();
+  await editMatch<State>(link, (state) => {
+    state.phase = { name: 'building' };
+  });
+  await second.reload();
+  await press(second, 'End turn');
+  await expect(first.getByText(/won the game!/).first()).toBeVisible();
+});

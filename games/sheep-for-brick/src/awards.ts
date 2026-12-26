@@ -45,6 +45,12 @@ export function updateLargestArmy(state: State, seat: number) {
   if (armyOf(seat) > toBeat) state.largestArmy = seat;
 }
 
+/** Everything this player has, including their secret victory point cards. */
+export function pointsOf(state: State, seat: number) {
+  const secret = state.cards?.held[seat]?.filter(({ card }) => card === 'point').length ?? 0;
+  return shownPointsOf(state, seat) + secret;
+}
+
 /** The points everyone can see. */
 export function shownPointsOf(
   { buildings, longestRoad, largestArmy }: Pick<State, 'buildings' | 'longestRoad' | 'largestArmy'>,

@@ -95,9 +95,12 @@ The rules are in the [spec](games/sheep-for-brick.md).
 
 ### F. More ways to play
 
-- [ ] Fog of war: hexes and their numbers are hidden until someone builds near them
-- [ ] Light fog of war: only the numbers are hidden
-- [ ] Chaos mode: the numbers are shuffled again after every roll
+- [x] Fog of war: hexes and their numbers are hidden until someone builds near them
+- [x] Light fog of war: only the numbers are hidden
+- [x] Chaos mode: the numbers are shuffled again after every roll
+- [x] The Rogue: a second robber that moves by itself, on every 7, every round or every roll
+- [x] The Merchant: a piece moved by knights that lets players choose what its hex gives
+- [x] King of the hill: hold a clear lead for a full round to win
 - [ ] Our own take on the classic expansions, such as ships between islands
 
 ## Later

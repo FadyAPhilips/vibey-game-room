@@ -14,11 +14,22 @@ export function describeEntry(entry: LogEntry, nameOf: (seat: number) => string)
         listCards(gain) ? [`${nameOf(seat)} got ${listCards(gain)}.`] : [],
       );
       const sum = entry.dice[0] + entry.dice[1];
+      for (const [seat, count] of entry.choices?.entries() ?? []) {
+        if (count > 0) gained.push(`${nameOf(seat)} can choose ${count} from the Merchant.`);
+      }
       const result = gained.length > 0 || sum === 7 ? gained : ['Nobody got anything.'];
       return [`${name} rolled ${sum}.`, ...result].join(' ');
     }
     case 'build':
       return `${name} built a ${entry.piece}.`;
+    case 'explore': {
+      const found = entry.hexes.map(({ terrain, token }) =>
+        token ? `${terrain} ${token}` : terrain,
+      );
+      return `${name} discovered ${found.join(', ')}.`;
+    }
+    case 'chaos':
+      return 'Chaos mode: the numbers moved.';
     case 'bank':
       return `${name} gave the bank ${listCards(entry.give)} for ${listCards(entry.get)}.`;
     case 'trade':
@@ -30,6 +41,18 @@ export function describeEntry(entry: LogEntry, nameOf: (seat: number) => string)
       const stolen = entry.resource ? `1 ${entry.resource}` : 'a card';
       return `${name} moved the robber and stole ${stolen} from ${other(entry.victim)}.`;
     }
+    case 'rogue':
+      return entry.victim === null
+        ? 'The Rogue moved.'
+        : `The Rogue moved, and took 1 ${entry.resource} from ${other(entry.victim)} for the bank.`;
+    case 'merchant':
+      return `${name} moved the Merchant.`;
+    case 'choose':
+      return `${name} chose ${listCards(entry.cards)} from the Merchant.`;
+    case 'king':
+      return `${name} reached ${entry.points} points! A clear lead one round from now wins the game.`;
+    case 'dethroned':
+      return `${name} had no clear lead after a full round, so the game goes on.`;
     case 'buy':
       return `${name} bought a development card.`;
     case 'play': {

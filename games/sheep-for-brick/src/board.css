@@ -66,6 +66,19 @@
 .sfb-red text {
   fill: #b3151f;
 }
+.sfb-unknown {
+  font-size: 0.8px;
+  fill: rgb(255 255 255 / 45%);
+}
+.sfb-new {
+  animation: sfb-new 0.5s ease-out;
+}
+@keyframes sfb-new {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
 .sfb-pier {
   stroke: #7a5a34;
   stroke-width: 0.07;
@@ -79,10 +92,19 @@
   font-size: 0.2px;
   fill: #26221c;
 }
-.sfb-robber {
+.sfb-robber,
+.sfb-rogue,
+.sfb-merchant {
   fill: #2b2b2b;
   stroke: #fff;
   stroke-width: 0.04;
+  transition: transform 0.7s ease-in-out;
+}
+.sfb-rogue {
+  fill: #a3123a;
+}
+.sfb-merchant {
+  fill: #0b7a75;
 }
 .sfb-road line {
   stroke-linecap: round;
@@ -123,9 +145,6 @@
     fill: rgb(255 255 255 / 65%);
     stroke-width: 0.18;
   }
-}
-.sfb-robber {
-  transition: transform 0.7s ease-in-out;
 }
 .sfb-building,
 .sfb-road {
