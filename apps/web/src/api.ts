@@ -31,6 +31,8 @@ export const rooms = {
   join: (code: string) => request<RoomView>(`/${encodeURIComponent(code)}/join`, {}),
   leave: (code: string) => request(`/${code}/leave`, {}),
   setPublic: (code: string, isPublic: boolean) => request(`/${code}/visibility`, { isPublic }),
+  setOption: (code: string, id: string, value: boolean | number) =>
+    request(`/${code}/options`, { id, value }),
   removePlayer: (code: string, playerId: string) => request(`/${code}/remove`, { playerId }),
   makeHost: (code: string, playerId: string) => request(`/${code}/host`, { playerId }),
   start: (code: string) => request(`/${code}/start`, {}),

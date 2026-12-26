@@ -1,4 +1,4 @@
-import { createRandom, playMove, type Random } from '@vibey/engine';
+import { createRandom, type Options, playMove, type Random, readOptions } from '@vibey/engine';
 import { expect, test } from 'vitest';
 import { roadLengthOf, updateLongestRoad } from '../src/awards.ts';
 import { type Card, type Cards, canPlayCard } from '../src/cards.ts';
@@ -20,7 +20,8 @@ const dice = (...shown: [number, number]) => {
   return createRandom(() => (left.shift() as number) - 1);
 };
 
-const start = (players = 2, seed = 1) => game.setup(players, seeded(seed));
+const start = (players = 2, seed = 1, chosen: Options = {}) =>
+  game.setup(players, seeded(seed), readOptions(game.options, chosen));
 const play = (state: State, move: Move, random = seeded(1)) =>
   playMove(game, state, state.turn, move, random);
 const spots = (state: State) => game.viewFor(state, state.turn).spots;
@@ -39,8 +40,8 @@ function placeAll(players = 2, seed = 1) {
   return state;
 }
 /** An empty board in the building part of seat 0's turn, with plenty of cards for both players. */
-function sandbox(): State {
-  const state = start();
+function sandbox(chosen: Options = {}): State {
+  const state = start(2, 1, chosen);
   const hand = () => ({ wood: 5, brick: 5, sheep: 5, wheat: 5, ore: 5 });
   return { ...state, phase: { name: 'building' }, hands: [hand(), hand()] };
 }
@@ -609,6 +610,112 @@ test('the log says what happened, without giving secrets away', () => {
   expect(state.log?.at(-1)?.id).toBe(253);
 });
 
+test('the host chooses how many points win', () => {
+  expect(start().target).toBe(10);
+  const state = sandbox({ target: 5 });
+  for (const corner of [0, 20, 40]) state.buildings[corner] = { seat: 0, isCity: corner > 0 };
+  expect(game.winners(state)).toEqual([0]);
+});
+
+test('gentle start: a 7 does nothing and knights wait until everyone has had two turns', () => {
+  let state = sandbox({ gentleStart: true });
+  state.hands[1] = some({ wood: 9 });
+  (state.cards as Cards).held = [0, 1].map(() => [{ card: 'knight', isNew: false }]);
+  for (let turn = 0; turn < 4; turn++) {
+    expect(game.viewFor(state, 0).isGentle).toBe(true);
+    expect(() => play(state, { type: 'play', card: 'knight' })).toThrow('had two turns');
+    state = play(state, { type: 'end' });
+    if (turn < 3) {
+      state = play(state, { type: 'roll' }, dice(3, 4));
+      expect(state.phase).toEqual({ name: 'building' });
+      expect(state.log?.at(-1)?.type).toBe('gentle');
+    }
+  }
+  expect(game.viewFor(state, 0).isGentle).toBe(false);
+  expect(play(state, { type: 'play', card: 'knight' }).phase.name).toBe('robbing');
+  expect(play(state, { type: 'roll' }, dice(3, 4)).phase.name).toBe('discarding');
+});
+
+test('fairer dice: 30 rolls never repeat a result, and the deck stays secret', () => {
+  const random = seeded(5);
+  let state = sandbox({ fairDice: true });
+  const rollMany = () =>
+    Array.from({ length: 30 }, () => {
+      state = play({ ...state, phase: { name: 'rolling' } }, { type: 'roll' }, random);
+      return state.roll?.dice.join();
+    });
+  for (let round = 0; round < 3; round++) {
+    expect(new Set(rollMany()).size).toBe(30);
+    expect(state.diceDeck).toHaveLength(6);
+  }
+  expect(game.viewFor(state, 0)).not.toHaveProperty('diceDeck');
+});
+
+test('protecting the trailing player keeps the robber away from them', () => {
+  const state = { ...sandbox({ protectTrailing: true }), phase: { name: 'rolling' as const } };
+  state.hands = [some({}), some({ ore: 1 })];
+  const hex = state.robber === 0 ? 1 : 0;
+  const around = layOut(state.hexes).corners.flatMap((c, i) => (c.hexes.includes(hex) ? [i] : []));
+  state.buildings[around[0] as number] = { seat: 1, isCity: true };
+  let next = play(state, { type: 'roll' }, dice(3, 4));
+  const allowed = () => game.viewFor(next, 0).targets.map((target) => target.hex);
+  expect(allowed()).not.toContain(hex);
+  expect(allowed().length).toBeGreaterThan(0);
+  expect(() => play(next, { type: 'robber', hex, victim: 1 })).toThrow('That hex is protected');
+
+  // A secret point doesn't count, but one everyone can see does.
+  (next.cards as Cards).held[1] = [{ card: 'point', isNew: false }];
+  expect(allowed()).not.toContain(hex);
+  next = { ...next, longestRoad: 1 };
+  expect(allowed()).toContain(hex);
+
+  // With nowhere to go, the robber stays and the turn carries on.
+  // Each hex gets a building of someone with a single point.
+  const many = structuredClone(state) as State;
+  many.buildings = many.buildings.map(() => null);
+  many.hands = Array.from({ length: 19 }, () => some({ ore: 1 }));
+  many.hands[0] = some({});
+  for (const i of many.hexes.keys()) {
+    const free = layOut(many.hexes).corners.findIndex(
+      (c, at) => c.hexes.includes(i) && !many.buildings[at],
+    );
+    many.buildings[free] = { seat: (i % 18) + 1, isCity: false };
+  }
+  const stuck = play(many, { type: 'roll' }, dice(3, 4));
+  expect(stuck).toMatchObject({ phase: { name: 'building' }, robber: many.robber });
+  expect(stuck.log?.at(-1)?.type).toBe('stuck');
+});
+
+test('catch-up tokens come from rolls that give nothing, and 4 buy a resource', () => {
+  let state = sandbox({ catchUp: true });
+  const roll = (...shown: [number, number]) => {
+    state = play({ ...state, phase: { name: 'rolling' } }, { type: 'roll' }, dice(...shown));
+  };
+  const hex = state.hexes.findIndex(({ token }) => token === 6);
+  const corner = layOut(state.hexes).corners.findIndex(({ hexes }) => hexes.includes(hex));
+  state.buildings[corner] = { seat: 1, isCity: false };
+  roll(3, 3);
+  expect(state.tokens).toEqual([1, 0]);
+  state.hands = [some({}), some({})];
+  roll(3, 4);
+  expect(state.tokens).toEqual([1, 0]);
+
+  state = { ...state, phase: { name: 'building' }, tokens: [3, 9] };
+  expect(() => play(state, { type: 'tokens', get: 'ore' })).toThrow('need 4 tokens');
+  state.tokens = [5, 9];
+  const next = play(state, { type: 'tokens', get: 'ore' });
+  expect(next.tokens).toEqual([1, 9]);
+  expect(next.hands[0]).toEqual(some({ ore: 1 }));
+  expect(next.bank.ore).toBe(state.bank.ore - 1);
+  expect(game.viewFor(next, 1).tokens).toEqual([1, 9]);
+  const empty = { ...state, bank: some({}) };
+  expect(() => play(empty, { type: 'tokens', get: 'ore' })).toThrow('no ore left');
+
+  // Without the rule there are none.
+  const off = play({ ...sandbox(), phase: { name: 'rolling' } }, { type: 'roll' }, dice(1, 1));
+  expect(off.tokens).toEqual([0, 0]);
+});
+
 test('a match saved before player trading existed carries on', () => {
   const {
     offer: _,
@@ -618,6 +725,9 @@ test('a match saved before player trading existed carries on', () => {
     knights: _knights,
     longestRoad: _longest,
     largestArmy: _largest,
+    rules: _rules,
+    tokens: _tokens,
+    turnsTaken: _turns,
     ...saved
   } = placeAll();
   expect(game.viewFor(saved, 0)).toMatchObject({ held: [], deckLeft: 25, log: [] });
@@ -690,7 +800,7 @@ function playCards(before: State, random: Random) {
   if (game.winners(state) || !canPlayCard(state, state.turn)) return state;
   const ready = game.viewFor(state, state.turn).held.filter(({ isNew }) => !isNew);
   for (const { card } of ready) {
-    if (card === 'point') continue;
+    if (card === 'point' || (card === 'knight' && game.viewFor(state, 0).isGentle)) continue;
     if (card === 'plenty') {
       const [resource] = random.shuffle(RESOURCES) as [keyof Hand];
       if (state.bank[resource] < 2) continue;
@@ -727,12 +837,19 @@ test('whole games keep to the rules all the way to a win', () => {
   let finished = 0;
   for (let seed = 0; seed < 12; seed++) {
     const random = seeded(seed);
-    let state = start(2 + (seed % 3), seed);
+    // Half of the games use every house rule.
+    const isOn = seed % 2 === 1;
+    const chosen = { gentleStart: isOn, fairDice: isOn, protectTrailing: isOn, catchUp: isOn };
+    let state = start(2 + (seed % 3), seed, chosen);
     for (let turn = 0; turn < 1500 && !game.winners(state); turn++) {
       if (state.phase.name === 'building' && random.int(4) === 0) state = tryTrade(state, random);
       state = playCards(settleSeven(state, random), random);
       if (game.winners(state)) break;
       state = settleSeven(state, random);
+      if (state.phase.name === 'building' && (state.tokens?.[state.turn] ?? 0) >= 4) {
+        const get = RESOURCES.find((resource) => state.bank[resource] > 0);
+        if (get) state = play(state, { type: 'tokens', get });
+      }
       const at = spots(state);
       const choices: Move[] = [
         ...at.city.map((corner): Move => ({ type: 'city', corner })),

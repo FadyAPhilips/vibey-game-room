@@ -12,6 +12,11 @@ export type LogEvent =
   | { type: 'robber'; seat: number; victim: number | null; resource: Resource | null }
   | { type: 'buy'; seat: number }
   | { type: 'play'; seat: number; card: Card; gained: Hand | null }
+  | { type: 'tokens'; seat: number; get: Resource }
+  /** A 7 during a gentle start. */
+  | { type: 'gentle'; seat: number }
+  /** Everywhere the robber could go is protected. */
+  | { type: 'stuck'; seat: number }
   | { type: 'win'; seat: number };
 
 export type LogEntry = LogEvent & { id: number };

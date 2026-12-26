@@ -1,3 +1,4 @@
+import type { Game, Options } from '@vibey/engine';
 import type { MatchView, RoomView } from '@vibey/protocol';
 import { ticTacToe } from '@vibey/tic-tac-toe';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
@@ -6,8 +7,22 @@ import { listen, newPlayer } from './helpers.ts';
 import { highCard } from './high-card.ts';
 import { testConfig } from './test-config.ts';
 
+/** What the last match of this game was set up with. */
+let chosen: Options | undefined;
+const optional: Game = {
+  ...(highCard as Game),
+  id: 'optional',
+  options: [
+    { id: 'speed', type: 'number', name: 'Speed', description: '', default: 3, min: 1, max: 5 },
+    { id: 'wild', type: 'switch', name: 'Wild cards', description: '', default: false },
+  ],
+  setup(playerCount, random, options) {
+    chosen = options;
+    return highCard.setup(playerCount, random, options);
+  },
+};
 const trio = { ...highCard, id: 'trio', maxPlayers: 3 };
-const start = () => createServer(testConfig, { games: [ticTacToe, highCard, trio] });
+const start = () => createServer(testConfig, { games: [ticTacToe, highCard, trio, optional] });
 
 const server = start();
 let base: string;
@@ -261,4 +276,39 @@ test('after a restart, matches nobody returns to are paused', async () => {
   expect((await matchOf(back.host, back.code)).paused).toBe(false);
   screen.close();
   await restarted.close();
+});
+
+test('the host chooses options before a match, and everyone sees them', async () => {
+  const [ana, ben] = (await Promise.all(['ana', 'ben'].map((name) => newPlayer(base, name)))) as [
+    Player,
+    Player,
+  ];
+  const created = await ana.post('', { gameId: 'optional', isPublic: false });
+  const { code, options } = (await created.json()) as RoomView;
+  expect(options).toEqual({ speed: 3, wild: false });
+  await ben.post(`/${code}/join`);
+  const screen = await ben.watch(code);
+  const set = (player: Player, id: unknown, value: unknown) =>
+    player.post(`/${code}/options`, { id, value });
+
+  expect((await set(ben, 'speed', 4)).status).toBe(403);
+  for (const [id, value] of [
+    ['speed', 6],
+    ['speed', 2.5],
+    ['speed', true],
+    ['wild', 1],
+    ['other', true],
+    [null, true],
+  ]) {
+    expect((await set(ana, id, value)).status).toBe(400);
+  }
+  // Two changes at the same moment both count.
+  const both = await Promise.all([set(ana, 'speed', 5), set(ana, 'wild', true)]);
+  expect(both.map((res) => res.status)).toEqual([200, 200]);
+  await vi.waitFor(() => expect(screen.latest?.options).toEqual({ speed: 5, wild: true }));
+
+  await ana.post(`/${code}/start`);
+  expect(chosen).toEqual({ speed: 5, wild: true });
+  expect((await set(ana, 'speed', 1)).status).toBe(409);
+  screen.close();
 });

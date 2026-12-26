@@ -1,5 +1,12 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { createRandom, type Game, IllegalMove, playMove } from '@vibey/engine';
+import {
+  createRandom,
+  type Game,
+  IllegalMove,
+  isValidOption,
+  playMove,
+  readOptions,
+} from '@vibey/engine';
 import type { MatchView, RoomLists, RoomView } from '@vibey/protocol';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../db/index.ts';
@@ -57,6 +64,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
           hostId,
           isPublic,
           maxPlayers: game.maxPlayers,
+          options: readOptions(game.options, row.room.options),
           playing: row.matchId !== null,
           paused: row.pausedAt !== null,
           players: [],
@@ -247,6 +255,21 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         await tx.update(room).set({ isPublic }).where(eq(room.code, code));
       }),
 
+    /** One option at a time, so two quick changes can't undo each other. */
+    setOption: (code: string, userId: string, id: string, value: unknown) =>
+      change(code, async (tx, locked) => {
+        requireHost(locked, userId);
+        const option = findGame(locked.gameId)?.options?.find((found) => found.id === id);
+        if (!option || !isValidOption(option, value)) {
+          throw new RoomError(400, "That isn't a choice in this game.");
+        }
+        if (await currentMatch(tx, code)) {
+          throw new RoomError(409, "The rules can't change during a match.");
+        }
+        const options = { ...locked.options, [id]: value };
+        await tx.update(room).set({ options }).where(eq(room.code, code));
+      }),
+
     removePlayer: (code: string, userId: string, otherId: string) =>
       change(code, async (tx, locked) => {
         requireHost(locked, userId);
@@ -281,7 +304,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
           gameVersion: game.version,
           // Shuffled, so the same person does not always go first.
           seats: random.shuffle(members.map((member) => member.userId)),
-          state: game.setup(members.length, random),
+          state: game.setup(members.length, random, readOptions(game.options, locked.options)),
         });
       }),
 

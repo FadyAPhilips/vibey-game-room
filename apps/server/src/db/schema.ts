@@ -1,3 +1,4 @@
+import type { Options } from '@vibey/engine';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -88,6 +89,8 @@ export const room = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     isPublic: boolean('is_public').notNull().default(false),
+    /** What the host chose, by option id. Options left alone are missing. */
+    options: jsonb('options').$type<Options>().notNull().default({}),
     createdAt: createdAt(),
   },
   (table) => [index('room_host_id_idx').on(table.hostId)],

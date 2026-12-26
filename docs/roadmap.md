@@ -60,9 +60,9 @@ The rules are in the [spec](games/sheep-for-brick.md).
 
 ### B. Game setup screen
 
-- [ ] The host sets options in the room, and everyone sees them before the start
-- [ ] Points to win
-- [ ] House rules as switches: gentle start, fairer dice, protect the trailing player, catch-up tokens
+- [x] The host sets options in the room, and everyone sees them before the start
+- [x] Points to win
+- [x] House rules as switches: gentle start, fairer dice, protect the trailing player, catch-up tokens
 - [ ] Turn timer
 
 ### C. Custom maps

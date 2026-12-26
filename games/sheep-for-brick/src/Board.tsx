@@ -109,6 +109,7 @@ export function Board({ view, seat, players, status, canAct, showLog, play }: Pr
       return (
         <TradePanel
           view={view}
+          seat={seat}
           canAct={canAct}
           offerLabel={players.length === 2 ? `Offer to ${players[1 - seat]}` : 'Offer to everyone'}
           play={play}
@@ -231,12 +232,14 @@ export function Board({ view, seat, players, status, canAct, showLog, play }: Pr
   );
 }
 
-function hintFor({ phase }: View, piece: Piece | null) {
+function hintFor({ phase, rules }: View, piece: Piece | null) {
   switch (phase.name) {
     case 'rolling':
       return 'Roll to start your turn.';
     case 'robbing':
-      return 'Move the robber to another hex, and steal a card there.';
+      return rules?.protectTrailing
+        ? 'Move the robber and steal a card. Hexes of players with 2 points or fewer are protected.'
+        : 'Move the robber to another hex, and steal a card there.';
     case 'discarding':
       return null;
     case 'roads':

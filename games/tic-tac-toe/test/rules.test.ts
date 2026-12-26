@@ -8,7 +8,10 @@ const move = (state: ReturnType<typeof ticTacToe.setup>, seat: number, input: un
 
 /** Plays cells in order, with the two seats taking turns. */
 const after = (...cells: number[]) =>
-  cells.reduce((state, cell, turn) => move(state, turn % 2, { cell }), ticTacToe.setup(2, random));
+  cells.reduce(
+    (state, cell, turn) => move(state, turn % 2, { cell }),
+    ticTacToe.setup(2, random, {}),
+  );
 
 test('players take turns, starting with seat 0', () => {
   expect(ticTacToe.active(after())).toEqual([0]);

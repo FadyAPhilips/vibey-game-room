@@ -44,3 +44,14 @@ export function updateLargestArmy(state: State, seat: number) {
   const toBeat = holder === null ? MIN_ARMY - 1 : armyOf(holder);
   if (armyOf(seat) > toBeat) state.largestArmy = seat;
 }
+
+/** The points everyone can see. */
+export function shownPointsOf(
+  { buildings, longestRoad, largestArmy }: Pick<State, 'buildings' | 'longestRoad' | 'largestArmy'>,
+  seat: number,
+) {
+  return buildings.reduce(
+    (sum, building) => (building?.seat === seat ? sum + (building.isCity ? 2 : 1) : sum),
+    (longestRoad === seat ? 2 : 0) + (largestArmy === seat ? 2 : 0),
+  );
+}

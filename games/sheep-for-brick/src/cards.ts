@@ -3,7 +3,7 @@ import { updateLargestArmy } from './awards.ts';
 import type { Hand, State } from './index.ts';
 import { addToLog } from './log.ts';
 import { RESOURCES, type Resource } from './map.ts';
-import { countCards } from './robber.ts';
+import { countCards, isGentle, startMovingRobber } from './robber.ts';
 import { canPay, parseHand } from './trade.ts';
 
 /** Development cards. Resource cards are just called cards elsewhere. */
@@ -96,10 +96,12 @@ export function applyCardMove(state: State, seat: number, move: CardMove, random
 
   switch (move.card) {
     case 'knight':
+      if (isGentle(state)) {
+        throw new IllegalMove("Knights can't be played until everyone has had two turns.");
+      }
       state.knights ??= state.hands.map(() => 0);
       state.knights[seat] = (state.knights[seat] ?? 0) + 1;
       updateLargestArmy(state, seat);
-      state.phase = { name: 'robbing', next };
       break;
     case 'roads':
       state.phase = { name: 'roads', left: 2, next };
@@ -132,4 +134,5 @@ export function applyCardMove(state: State, seat: number, move: CardMove, random
     }
   }
   addToLog(state, { type: 'play', seat, card: move.card, gained });
+  if (move.card === 'knight') startMovingRobber(state, next);
 }

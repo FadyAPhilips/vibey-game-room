@@ -3,7 +3,7 @@
 Our own version of the classic island trading and building game, with the familiar resources and development cards. We use our own name, artwork and wording, never the original's.
 
 **Players:** 2 to 8, depending on the map
-**Status:** the core game is playable with 2 to 4 players on the regular map. Still to come: lobby options and house rules, the turn timer, the expanded map and custom maps
+**Status:** the core game is playable with 2 to 4 players on the regular map. The host can choose the points to win and the house rules. Still to come: the turn timer, the expanded map and custom maps
 
 Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
@@ -167,7 +167,7 @@ More ideas from the group will be added here.
 
 ## What the engine needs first
 
-- Options the host sets in the room, checked on the server and saved with the match
+- Options the host sets in the room, checked on the server and saved with the match (done)
 - A player limit that depends on the chosen map, up to 8
 - A timer that runs on the server and carries on correctly after a pause or restart
 - A game log, with entries that only some players can see (done, as part of this game)
@@ -179,7 +179,7 @@ Offers, discards and hidden cards already fit the engine, because several player
 1. Board, setup, rolling, building and bank trades on the regular map (done)
 2. Trading between players (done)
 3. Robber, development cards, longest road and largest army: the first complete game (done)
-4. Lobby options: points to win and house rules
+4. Lobby options: points to win and house rules (done)
 5. Turn timer
 6. Expanded map
 7. Map editor

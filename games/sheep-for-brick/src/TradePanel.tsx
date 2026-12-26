@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from './art.tsx';
 import type { Hand, Move, View } from './index.ts';
 import { RESOURCES, type Resource } from './map.ts';
+import { TOKENS_PER_SWAP } from './options.ts';
 import { canPay, isFairTrade, type Reply, type Terms } from './trade.ts';
 
 export const NOTHING: Hand = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
@@ -106,6 +107,7 @@ function TradeForm({
 /** Trading with the other players or the bank, for the player whose turn it is. */
 export function TradePanel({
   view,
+  seat,
   canAct,
   offerLabel,
   play,
@@ -113,6 +115,7 @@ export function TradePanel({
   onClose,
 }: {
   view: View;
+  seat: number;
   canAct: boolean;
   offerLabel: string;
   play: (move: Move) => void;
@@ -130,6 +133,41 @@ export function TradePanel({
         onClose={onClose}
       />
       <BankTrade view={view} canAct={canAct} play={play} />
+      {view.rules?.catchUp && (
+        <TokenSwap view={view} tokens={view.tokens?.[seat] ?? 0} canAct={canAct} play={play} />
+      )}
+    </section>
+  );
+}
+
+function TokenSwap({
+  view: { bank },
+  tokens,
+  canAct,
+  play,
+}: {
+  view: View;
+  tokens: number;
+  canAct: boolean;
+  play: (move: Move) => void;
+}) {
+  return (
+    <section aria-label="Catch-up tokens" className="sfb-tokens">
+      <h3>Catch-up tokens: {tokens}</h3>
+      <p>Swap {TOKENS_PER_SWAP} for any resource.</p>
+      <div className="sfb-side">
+        {RESOURCES.map((resource) => (
+          <button
+            key={resource}
+            type="button"
+            aria-label={`Swap tokens for 1 ${resource}`}
+            disabled={!canAct || tokens < TOKENS_PER_SWAP || bank[resource] === 0}
+            onClick={() => play({ type: 'tokens', get: resource })}
+          >
+            <Icon resource={resource} />
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

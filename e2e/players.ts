@@ -17,8 +17,8 @@ async function signUp(browser: Browser, name: string, path: string) {
 export const press = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).click();
 
-/** The first player hosts, the others follow the invite link, and the host starts a match. */
-export async function startTable(browser: Browser, gameId: string, names: string[]) {
+/** The first player hosts, and the others follow the invite link. */
+export async function openTable(browser: Browser, gameId: string, names: string[]) {
   const pages: Page[] = [];
   let link = '';
   for (const name of names) {
@@ -29,8 +29,14 @@ export async function startTable(browser: Browser, gameId: string, names: string
     await page.waitForURL('**/rooms/*');
     link = page.url();
   }
-  await press(pages[0] as Page, 'Start match');
   return { pages, link };
+}
+
+/** Opens a table, and the host starts a match with the usual rules. */
+export async function startTable(browser: Browser, gameId: string, names: string[]) {
+  const table = await openTable(browser, gameId, names);
+  await press(table.pages[0] as Page, 'Start match');
+  return table;
 }
 
 /** Ana and Ben start a match. */

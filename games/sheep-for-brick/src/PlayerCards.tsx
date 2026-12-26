@@ -9,6 +9,7 @@ const ICONS = {
   development:
     'M2.2 1.2h5.6v7.6H2.2zM5 3l.6 1.4 1.4.1-1.1 1 .4 1.5L5 6.2l-1.3.8.4-1.5-1.1-1 1.4-.1z',
   knights: 'M8.5 1.5 4 6M2.5 5l2.5 2.5M3.2 6.8 1.5 8.5M8.5 1.5 8 3.5 4.7 6.7',
+  tokens: 'M5 1.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6M5 3v4M3 5h4',
   road: 'M3.5 1.5 1.5 8.5M6.5 1.5l2 7M5 2v1.2M5 4.5v1.2M5 7v1.5',
 };
 
@@ -64,6 +65,11 @@ export function PlayerCards({
               >
                 {stats.roadLength}
               </Stat>
+              {view.rules?.catchUp && (
+                <Stat icon="tokens" label="Catch-up tokens">
+                  {view.tokens?.[player] ?? 0}
+                </Stat>
+              )}
             </div>
           </li>
         );

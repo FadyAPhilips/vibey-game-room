@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import { messageFrom, rooms } from '../api.ts';
+import { GameSetup } from '../components/GameSetup.tsx';
 import { Match } from '../components/Match.tsx';
 import { PauseControls } from '../components/PauseControls.tsx';
 import { RoomPlayers } from '../components/RoomPlayers.tsx';
@@ -123,6 +124,15 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
   const game = findGame(room.gameId);
   const missing = (game?.minPlayers ?? 0) - room.players.length;
   const controls = <RoomPlayers room={room} userId={userId} busy={busy} run={run} />;
+  const setup = game?.options && (
+    <GameSetup
+      options={game.options}
+      values={room.options}
+      canEdit={isHost && !room.playing}
+      disabled={busy}
+      onChange={(id, value) => run(() => rooms.setOption(code, id, value))}
+    />
+  );
   const count = `${room.players.length}/${room.maxPlayers}`;
 
   function invite() {
@@ -164,6 +174,11 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
         <button type="button" onClick={invite}>
           <span aria-live="polite">{copied ? 'Link copied' : 'Invite'}</span>
         </button>
+        {match && setup && (
+          <button type="button" popoverTarget="room-rules">
+            Rules
+          </button>
+        )}
         {match && (
           <button type="button" popoverTarget="room-players">
             Players {count}
@@ -183,9 +198,15 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
 
       {match ? (
         <>
-          <div id="room-players" popover="auto">
+          <div id="room-players" className="dropdown" popover="auto">
             {controls}
           </div>
+          {setup && (
+            <div id="room-rules" className="dropdown" popover="auto">
+              {setup}
+              {room.playing && <p>The rules can't change during a match.</p>}
+            </div>
+          )}
           {match.paused && (
             <PauseControls room={room} isHost={isHost} disabled={busy || !connected} run={run} />
           )}
@@ -199,10 +220,19 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
           />
         </>
       ) : (
-        <main>
+        <main className={setup ? 'lobby' : undefined}>
           {start}
-          <h2>Players {count}</h2>
-          {controls}
+          <section aria-label="Players">
+            <h2>Players {count}</h2>
+            {controls}
+          </section>
+          {setup && (
+            <section aria-label="Game setup">
+              <h2>Game setup</h2>
+              {setup}
+              {!isHost && <p>The host chooses these.</p>}
+            </section>
+          )}
         </main>
       )}
     </div>

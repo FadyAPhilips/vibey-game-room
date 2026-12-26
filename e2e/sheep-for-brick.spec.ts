@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { State } from '../games/sheep-for-brick/src/index.ts';
-import { editMatch, press, startMatch, startTable } from './players.ts';
+import { editMatch, openTable, press, startMatch, startTable } from './players.ts';
 
 const spots = (page: Page, piece: string) =>
   page.getByRole('button', { name: new RegExp(`^Build ${piece} `) });
@@ -309,4 +309,41 @@ test('the log can be hidden, and the invite button copies the link', async ({ br
   // Nothing is wider than a phone's screen.
   await first.setViewportSize({ width: 390, height: 844 });
   expect(await first.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('the host sets up the game, and the rules apply to the match', async ({ browser }) => {
+  const { pages, link } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben']);
+  const [ana, ben] = pages as [Page, Page];
+  const setup = ben.getByRole('region', { name: 'Game setup' }).getByRole('listitem');
+  await expect(setup.filter({ hasText: 'Points to win' })).toContainText('10');
+  await expect(ben.getByRole('switch')).toHaveCount(0);
+
+  await press(ana, 'Points to win: more');
+  await expect(setup.filter({ hasText: 'Points to win' })).toContainText('11');
+  await ana.getByRole('switch', { name: 'Catch-up tokens' }).click();
+  await expect(setup.filter({ hasText: 'Catch-up tokens' })).toContainText('On');
+  await expect(setup.filter({ hasText: 'Fairer dice' })).toContainText('Off');
+  await ana.reload();
+  await expect(ana.getByRole('switch', { name: 'Catch-up tokens' })).toBeChecked();
+
+  await press(ana, 'Start match');
+  for (const page of pages) await expect(points(page, '0/11')).toHaveCount(2);
+  // The rules can be read during the match, but not changed.
+  await press(ana, 'Rules');
+  await expect(ana.getByText("The rules can't change during a match.")).toBeVisible();
+  await expect(ana.getByRole('switch')).toHaveCount(0);
+  await ana.keyboard.press('Escape');
+
+  await editMatch<State>(link, (state) => {
+    state.phase = { name: 'building' };
+    state.tokens = [5, 5];
+  });
+  await Promise.all(pages.map((page) => page.reload()));
+  const turn = ana.getByRole('status').filter({ hasText: /^(Your turn|Waiting for Ben)$/ });
+  const [first, second] = (await turn.textContent()) === 'Your turn' ? [ana, ben] : [ben, ana];
+  await press(first, 'Trade');
+  await press(first, 'Swap tokens for 1 ore');
+  await expect(second.getByText('swapped tokens for 1 ore.')).toBeVisible();
+  await expect(first.getByRole('heading', { name: 'Catch-up tokens: 1' })).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Swap tokens for 1 ore' })).toBeDisabled();
 });

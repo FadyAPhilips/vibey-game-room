@@ -181,6 +181,12 @@
   padding-top: 0.75rem;
   border-top: 1px solid rgb(255 255 255 / 25%);
 }
+.sfb-tokens {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgb(255 255 255 / 25%);
+}
 .sfb-bank h3 {
   grid-column: 1 / -1;
 }

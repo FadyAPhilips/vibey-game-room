@@ -1,4 +1,5 @@
 import { IllegalMove, type Random } from '@vibey/engine';
+import { shownPointsOf } from './awards.ts';
 import type { Hand, State } from './index.ts';
 import { addToLog } from './log.ts';
 import { layOut, RESOURCES, type Resource } from './map.ts';
@@ -15,15 +16,35 @@ const SAFE_CARDS = 7;
 
 export const countCards = (hand: Hand) => RESOURCES.reduce((sum, r) => sum + hand[r], 0);
 
+/** The house rule that keeps the robber away until everyone has had two turns. */
+export const isGentle = ({ rules, turnsTaken = 0, hands }: State) =>
+  rules?.gentleStart === true && turnsTaken < 2 * hands.length;
+
+/** Players showing this few points are safe when the trailing player is protected. */
+const PROTECTED_POINTS = 2;
+
 /** After a 7: first everyone with too many cards discards, then the robber moves. */
 export function startRobbing(state: State) {
+  if (isGentle(state)) {
+    state.phase = { name: 'building' };
+    addToLog(state, { type: 'gentle', seat: state.turn });
+    return;
+  }
   const owed = state.hands.map((hand) => {
     const count = countCards(hand);
     return count > SAFE_CARDS ? Math.floor(count / 2) : 0;
   });
-  state.phase = owed.some((count) => count > 0)
-    ? { name: 'discarding', owed }
-    : { name: 'robbing' };
+  if (owed.some((count) => count > 0)) state.phase = { name: 'discarding', owed };
+  else startMovingRobber(state);
+}
+
+/** Lets the current player move the robber, unless there is nowhere it may go. */
+export function startMovingRobber(state: State, next?: 'rolling' | 'building') {
+  if (targetsFor(state).length > 0) state.phase = { name: 'robbing', next };
+  else {
+    state.phase = { name: next ?? 'building' };
+    addToLog(state, { type: 'stuck', seat: state.turn });
+  }
 }
 
 export function discard(state: State, seat: number, cards: Hand) {
@@ -41,10 +62,10 @@ export function discard(state: State, seat: number, cards: Hand) {
   }
   phase.owed[seat] = 0;
   addToLog(state, { type: 'discard', seat, count: owed });
-  if (phase.owed.every((count) => count === 0)) state.phase = { name: 'robbing' };
+  if (phase.owed.every((count) => count === 0)) startMovingRobber(state);
 }
 
-/** Every hex but the one the robber is on. Only players with cards can be robbed. */
+/** Every hex the robber may move to, which is never the one it is on. Only players with cards can be robbed. */
 export function targetsFor(state: State): Target[] {
   const { corners } = layOut(state.hexes);
   return state.hexes.flatMap((_, hex) => {
@@ -53,6 +74,8 @@ export function targetsFor(state: State): Target[] {
       const owner = corner.hexes.includes(hex) ? state.buildings[i]?.seat : undefined;
       return owner === undefined ? [] : [owner];
     });
+    const isProtected = (seat: number) => shownPointsOf(state, seat) <= PROTECTED_POINTS;
+    if (state.rules?.protectTrailing && seats.some(isProtected)) return [];
     const victims = [...new Set(seats)].filter(
       (seat) => seat !== state.turn && countCards(state.hands[seat] as Hand) > 0,
     );
@@ -64,7 +87,13 @@ export function targetsFor(state: State): Target[] {
 export function moveRobber(state: State, hex: number, victim: number | null, random: Random) {
   if (state.phase.name !== 'robbing') throw new IllegalMove("You can't move the robber now.");
   const target = targetsFor(state).find((option) => option.hex === hex);
-  if (!target) throw new IllegalMove('Move the robber to a different hex.');
+  if (!target) {
+    throw new IllegalMove(
+      state.hexes[hex] && hex !== state.robber
+        ? `That hex is protected: a player there shows ${PROTECTED_POINTS} points or fewer.`
+        : 'Move the robber to a different hex.',
+    );
+  }
   if (victim === null ? target.victims.length > 0 : !target.victims.includes(victim)) {
     throw new IllegalMove('Choose a player with cards beside that hex.');
   }

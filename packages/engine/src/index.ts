@@ -1,3 +1,7 @@
+import type { GameOption, Options } from './options.ts';
+
+export * from './options.ts';
+
 /** What the launcher and lobby need to know about a game, before any match starts. */
 export interface GameInfo {
   /** Used in URLs and saved matches, so never change it once released. */
@@ -6,6 +10,8 @@ export interface GameInfo {
   description: string;
   minPlayers: number;
   maxPlayers: number;
+  /** What the host can choose before a match, in the order to show it. */
+  options?: GameOption[];
 }
 
 /** Every random choice in a game goes through this, so it happens on the server and tests can fix it. */
@@ -36,7 +42,8 @@ export function createRandom(int: (max: number) => number): Random {
 export interface Game<State = unknown, Move = unknown, View = unknown> extends GameInfo {
   /** Increase this when a rules update changes the saved state or how a match plays. */
   version: number;
-  setup(playerCount: number, random: Random): State;
+  /** `options` has a valid value for every option. Keep what the rules need in the state. */
+  setup(playerCount: number, random: Random, options: Options): State;
   /** Seats that may act now. More than one when players choose at the same time. */
   active(state: State): number[];
   /** Turns whatever the browser sent into a move, or undefined if it is not one. */

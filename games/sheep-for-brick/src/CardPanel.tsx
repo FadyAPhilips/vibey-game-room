@@ -67,7 +67,8 @@ export function CardDetails({
   onClose: () => void;
 }) {
   const isReady = view.held.some((held) => held.card === card && !held.isNew);
-  const canPlay = canAct && isReady && canPlayCard(view, seat);
+  const isWaiting = card === 'knight' && view.isGentle;
+  const canPlay = canAct && isReady && !isWaiting && canPlayCard(view, seat);
   function playCard(move: Move) {
     onClose();
     play(move);
@@ -76,7 +77,13 @@ export function CardDetails({
     <section aria-label={CARDS[card].name} className="sfb-panel">
       <h3>{CARDS[card].name}</h3>
       <p>{CARDS[card].effect}</p>
-      {card !== 'point' && !canPlay && <p>{whyNot(view, seat, isReady)}</p>}
+      {card !== 'point' && !canPlay && (
+        <p>
+          {isWaiting
+            ? "Knights can't be played until everyone has had two turns."
+            : whyNot(view, seat, isReady)}
+        </p>
+      )}
       {canPlay && card === 'plenty' && (
         <PlentyForm bank={view.bank} onSubmit={(take) => playCard({ type: 'play', card, take })} />
       )}

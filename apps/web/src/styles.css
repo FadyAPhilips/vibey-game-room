@@ -193,7 +193,7 @@ h1.brand {
   border-radius: 0;
 }
 /* Drops down from the button in the top bar. */
-#room-players {
+.dropdown {
   inset: 3.8rem 0.8rem auto auto;
   width: min(32rem, 100vw - 1.6rem);
   max-height: calc(100dvh - 5rem);
@@ -204,7 +204,7 @@ h1.brand {
   background: var(--felt);
   color: inherit;
 }
-#room-players .rows {
+.dropdown .rows {
   margin-top: 0;
 }
 /* Between the top bar and the board, for pausing and starting again. */
@@ -221,7 +221,72 @@ h1.brand {
 main .strip {
   padding: 0;
 }
+.lobby {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 2rem;
+  max-width: 70rem;
+}
+.lobby .strip {
+  grid-column: 1 / -1;
+}
+.setup small {
+  display: block;
+  margin-top: 0.2rem;
+}
+.setup .value {
+  font-weight: 700;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.setup .stepper button {
+  width: 2.5rem;
+  padding-inline: 0;
+}
+.stepper output {
+  min-width: 1.6rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-align: center;
+}
+.switch {
+  flex: none;
+  position: relative;
+  width: 3rem;
+  height: 1.7rem;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--card);
+  border-radius: 1rem;
+  background: var(--felt);
+  cursor: pointer;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--card);
+  transition: translate 0.15s;
+}
+.switch[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.switch[aria-checked="true"]::before {
+  background: var(--ink);
+  translate: 1.25rem;
+}
 @media (max-width: 56rem) {
+  .lobby {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .room {
     height: auto;
     min-height: 100dvh;
