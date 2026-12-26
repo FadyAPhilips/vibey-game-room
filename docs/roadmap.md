@@ -70,8 +70,8 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [x] Choose a map on the setup screen, with a preview
 - [x] The map sets how many players can join, up to 8, with four more player colours
 - [x] Expanded map for 5 to 6 players
-- [ ] Support any map shape, including water
-- [ ] Decide whether maps can have separate islands, and how players would cross
+- [x] Support any map shape, including lakes and separate islands
+- [x] Two more maps: Lake and Islands
 
 ### D. Map editor
 
@@ -90,6 +90,13 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [ ] Show your cards as a hand of cards
 - [ ] Profile pictures
 - [x] Sounds, with a mute button
+
+### F. More ways to play
+
+- [ ] Fog of war: hexes and their numbers are hidden until someone builds near them
+- [ ] Light fog of war: only the numbers are hidden
+- [ ] Chaos mode: the numbers are shuffled again after every roll
+- [ ] Our own take on the classic expansions, such as ships between islands
 
 ## Later
 

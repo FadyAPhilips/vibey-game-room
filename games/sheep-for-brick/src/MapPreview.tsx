@@ -33,7 +33,8 @@ export function MapPreview({ options }: { options: Options }) {
     <>
       <h2>{plan.name} map</h2>
       <div className="sfb-preview">
-        <Island view={example} freshRoll={null} spots={null} onPick={() => {}} />
+        {/* The key stops the robber sliding over from the last map. */}
+        <Island key={plan.name} view={example} freshRoll={null} spots={null} onPick={() => {}} />
       </div>
       <p>
         {example.hexes.length} hexes, for {plan.players.min} to {plan.players.max} players. This is

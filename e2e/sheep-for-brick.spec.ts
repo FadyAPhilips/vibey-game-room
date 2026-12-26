@@ -412,3 +412,21 @@ test('the host picks a map, which sets how many can play', async ({ browser }) =
   const counts = await Promise.all(pages.map((page) => spots(page, 'settlement').count()));
   expect(counts.sort()).toEqual([0, 0, 0, 0, 80]);
 });
+
+test('nothing covers the places to build on a map that fills the corner', async ({ browser }) => {
+  const { pages } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben'], (host) =>
+    host.getByRole('combobox', { name: 'Map' }).selectOption({ label: 'Islands (2–4 players)' }),
+  );
+  await press(pages[0] as Page, 'Start match');
+  const counts = await Promise.all(
+    pages.map(async (page) => {
+      await expect(points(page, '0/10')).toHaveCount(2);
+      const box = await page.locator('.sfb-status').boundingBox();
+      const places = await spots(page, 'settlement').all();
+      const boxes = await Promise.all(places.map((place) => place.boundingBox()));
+      expect(boxes.every((place) => place && box && place.y >= box.y + box.height)).toBe(true);
+      return places.length;
+    }),
+  );
+  expect(Math.max(...counts)).toBeGreaterThan(60);
+});

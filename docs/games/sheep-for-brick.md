@@ -30,6 +30,8 @@ The host picks a map in the room. The map sets how many people can join.
 | -------- | ------- | ---------- | ------ |
 | Regular  | 2 to 4  | 19         | Done   |
 | Expanded | 5 to 6  | 30         | Done   |
+| Lake     | 2 to 4  | 22         | Done   |
+| Islands  | 2 to 4  | 22         | Done   |
 | Custom   | 2 to 8  | Any        | Next   |
 
 |                    | Regular                                   | Expanded                                    |
@@ -42,9 +44,18 @@ The host picks a map in the room. The map sets how many people can join.
 | Resource cards     | 19 of each                                | 24 of each                                  |
 | Development cards  | 25                                        | 34                                          |
 
+Lake and Islands have 5 wheat, 4 each of the other resources and 1 desert. Their ports and cards match the regular map.
+
 There is no 7 token. A map is data: its hexes, tokens, ports and player limits. The rules read whichever map they are given, so custom maps need no new rules.
 
-On the regular and expanded maps, hexes, tokens and ports are shuffled for every game. A 6 or 8 is never placed next to another 6 or 8 _(proposed)_.
+On all the built-in maps, hexes, tokens and ports are shuffled for every game. A 6 or 8 is never placed next to another 6 or 8 _(proposed)_.
+
+### Water and islands
+
+- Any shape works, with lakes, bays and separate islands.
+- Nobody can cross water. To use an island, place one of your starting settlements there and expand from it. Ships may come later, with the other expansions.
+- Settlements must be two steps apart even where only water lies between them _(proposed)_.
+- Ports face the open sea, never a lake _(proposed)_.
 
 ### Custom maps
 
@@ -159,6 +170,11 @@ Every house rule is a switch the host sets before starting. All are off by defau
 | Fairer dice                 | Lobby option              | 1                |
 | Protect the trailing player | Lobby option              | 1                |
 | Catch-up tokens             | Lobby option              | 1                |
+
+Ideas for later:
+
+- **Fog of war:** hexes and their numbers are hidden until someone builds near them. A light version hides only the numbers.
+- **Chaos mode:** the numbers are shuffled again after every roll.
 
 More ideas from the group will be added here.
 

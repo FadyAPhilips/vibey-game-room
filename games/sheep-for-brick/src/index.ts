@@ -66,8 +66,8 @@ export type Phase =
 interface Table {
   hexes: Hex[];
   ports: Port[];
-  /** The hex the robber is on. */
-  robber: number;
+  /** The hex the robber is on. Null while it is off the board, on a map without a desert. */
+  robber: number | null;
   /** By corner. */
   buildings: (Building | null)[];
   /** The seat owning the road on each edge. */
@@ -195,8 +195,7 @@ function spotsFor(state: State, seat: number): Record<Piece, number[]> {
 
   const { corners, edges } = layOut(state.hexes);
   const isOpen = (corner: number) =>
-    !buildings[corner] &&
-    corners[corner]?.edges.every((edge) => edges[edge]?.ends.every((end) => !buildings[end]));
+    !buildings[corner] && corners[corner]?.near.every((other) => !buildings[other]);
   const openCorners = corners.map((_, corner) => corner).filter(isOpen);
 
   if (phase.name === 'placing') {
@@ -351,7 +350,7 @@ export const sheepForBrick: Game<State, Move, View> = {
     const state: State = {
       hexes,
       ports,
-      robber: deserts[random.int(deserts.length)] as number,
+      robber: deserts.length > 0 ? (deserts[random.int(deserts.length)] as number) : null,
       buildings: corners.map(() => null),
       roads: edges.map(() => null),
       bank: handOf(plan.cardsPerResource),

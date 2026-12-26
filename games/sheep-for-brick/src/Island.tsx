@@ -70,7 +70,7 @@ export function Island({
   };
   const describeCorner = (corner: Corner | undefined) =>
     corner?.hexes.map(describeHex).join(', ') ?? '';
-  const robberAt = besideToken(robber);
+  const robberAt = robber === null ? null : besideToken(robber);
   const positionOf = (piece: Piece | 'robber', place: number) => {
     if (piece === 'robber') return besideToken(place);
     return piece === 'road' ? middleOf(place) : at(place);
@@ -144,11 +144,13 @@ export function Island({
             />
           );
         })}
-        <path
-          className="sfb-robber"
-          style={{ transform: `translate(${robberAt.x}px, ${robberAt.y}px)` }}
-          d="M-.2.35C-.2.1-.13 0-.08-.06a.17.17 0 1 1 .16 0C.13 0 .2.1.2.35z"
-        />
+        {robberAt && (
+          <path
+            className="sfb-robber"
+            style={{ transform: `translate(${robberAt.x}px, ${robberAt.y}px)` }}
+            d="M-.2.35C-.2.1-.13 0-.08-.06a.17.17 0 1 1 .16 0C.13 0 .2.1.2.35z"
+          />
+        )}
 
         {roads.map((seat, edge) => {
           if (seat === null) return null;

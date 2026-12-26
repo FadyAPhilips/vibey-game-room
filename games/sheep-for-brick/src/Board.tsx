@@ -9,7 +9,7 @@ import { lastRoll, useRoll, useSounds } from './feedback.ts';
 import { Island } from './Island.tsx';
 import { COSTS, type Hand, type Move, type Piece, type View } from './index.ts';
 import { describeEntry, LogPanel } from './LogPanel.tsx';
-import { RESOURCES } from './map.ts';
+import { fillsTopLeft, RESOURCES } from './map.ts';
 import { PlayerCards } from './PlayerCards.tsx';
 import { DiscardForm, VictimChoice } from './RobberPanel.tsx';
 import type { Target } from './robber.ts';
@@ -156,7 +156,7 @@ export function Board(props: Props) {
   return (
     <div className="sfb">
       {showLog && <LogPanel log={log} nameOf={nameOf} />}
-      <div className="sfb-sea">
+      <div className={fillsTopLeft(view.hexes) ? 'sfb-sea sfb-strip' : 'sfb-sea'}>
         {robberSpots ? (
           <Island
             view={view}

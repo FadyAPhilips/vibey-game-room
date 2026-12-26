@@ -11,7 +11,7 @@ import { roadLengthOf, updateLongestRoad } from '../src/awards.ts';
 import { type Card, type Cards, canPlayCard } from '../src/cards.ts';
 import { sheepForBrick as game, type Hand, type Move, type State } from '../src/index.ts';
 import { addToLog } from '../src/log.ts';
-import { createMap, layOut, RESOURCES } from '../src/map.ts';
+import { createMap, type Hex, type Layout, layOut, RESOURCES } from '../src/map.ts';
 import { MAPS, type MapPlan } from '../src/maps.ts';
 
 /** Repeatable randomness, so a failure can be reproduced. */
@@ -41,6 +41,22 @@ function placeOne(state: State, pick = 0) {
     corner: spots(state).settlement[pick] as number,
   });
   return play(settled, { type: 'road', edge: spots(settled).road[0] as number });
+}
+function placeAt(state: State, corner: number) {
+  const settled = play(state, { type: 'settlement', corner });
+  return play(settled, { type: 'road', edge: spots(settled).road[0] as number });
+}
+/** The edges around the lake, which are the coast that no walk along the outside reaches. */
+function lakeEdges(hexes: Hex[]) {
+  const { corners, edges } = layOut(hexes);
+  const coast = edges.flatMap(({ hexes: beside }, edge) => (beside.length === 1 ? [edge] : []));
+  // The first hex is at the top, so its first coastal edge is on the outside.
+  const outside = [coast[0] as number];
+  for (const edge of outside) {
+    const beside = edges[edge]?.ends.flatMap((end) => corners[end]?.edges ?? []) ?? [];
+    outside.push(...beside.filter((other) => coast.includes(other) && !outside.includes(other)));
+  }
+  return coast.filter((edge) => !outside.includes(edge));
 }
 function placeAll(players = 2, seed = 1) {
   let state = start(players, seed);
@@ -95,13 +111,85 @@ test('the expanded map has its own pieces, cards and player limits', () => {
     expect(ports.every(({ edge }) => edges[edge]?.hexes.length === 1)).toBe(true);
   }
   const state = start(6, 1, { map: 1 });
-  expect(state.hexes[state.robber]?.terrain).toBe('desert');
+  expect(state.hexes[state.robber ?? -1]?.terrain).toBe('desert');
   expect([state.bank.ore, state.cards?.deck.length]).toEqual([24, 34]);
   const limits = [0, 1].map((map) => playerLimits(game, readOptions(game.options, { map })));
   expect(limits).toEqual([
     { min: 2, max: 4 },
     { min: 5, max: 6 },
   ]);
+});
+
+test('maps can have lakes and islands', () => {
+  /** How many separate pieces of land there are. */
+  const islandsIn = ({ corners, edges }: Layout) => {
+    const seen = new Set<number>();
+    let count = 0;
+    for (const start of corners.keys()) {
+      if (seen.has(start)) continue;
+      count++;
+      const todo = [start];
+      for (let at = todo.pop(); at !== undefined; at = todo.pop()) {
+        seen.add(at);
+        const ends = corners[at]?.edges.flatMap((edge) => edges[edge]?.ends ?? []) ?? [];
+        todo.push(...ends.filter((end) => !seen.has(end)));
+      }
+    }
+    return count;
+  };
+  for (const [index, plan] of MAPS.entries()) {
+    const total = Object.values(plan.terrains).reduce((sum, count) => sum + count, 0);
+    for (let seed = 0; seed < 100; seed++) {
+      const { hexes, ports } = createMap(plan, seeded(seed));
+      const layout = layOut(hexes);
+      expect(hexes).toHaveLength(total);
+      expect(plan.tokens).toHaveLength(total - plan.terrains.desert);
+      expect(hexes.every(({ q, r }) => Number.isInteger(q) && Number.isInteger(r))).toBe(true);
+      expect(islandsIn(layout)).toBe(plan.name === 'Islands' ? 3 : 1);
+      const isRed = (hex: number) => [6, 8].includes(hexes[hex]?.token ?? 0);
+      const pairs = layout.edges.filter((edge) => edge.hexes.length === 2);
+      expect(pairs.some((edge) => edge.hexes.every(isRed))).toBe(false);
+
+      // Every port has its own corners, on the open sea.
+      expect(ports).toHaveLength(plan.ports.length);
+      const ends = ports.flatMap(({ edge }) => layout.edges[edge]?.ends ?? []);
+      expect(new Set(ends).size).toBe(2 * ports.length);
+      const lake = plan.name === 'Lake' ? lakeEdges(hexes) : [];
+      expect(ports.some(({ edge }) => lake.includes(edge))).toBe(false);
+    }
+    expect(start(plan.players.min, 1, { map: index }).hexes).toHaveLength(total);
+  }
+});
+
+test('settlements keep apart across a gap in the coast', () => {
+  // Two hexes with a corner of water between them: no road can join them, but they are too close.
+  const hexes = [
+    { q: 0, r: 0 },
+    { q: 1, r: 1 },
+  ].map((position): Hex => ({ ...position, terrain: 'wood', token: 5 }));
+  const { corners, edges } = layOut(hexes);
+  const near = corners.findIndex(
+    (corner) => corner.near.length > corner.edges.length && corner.hexes.includes(0),
+  );
+  const across = corners[near]?.near.find((other) => corners[other]?.hexes.includes(1)) as number;
+  expect(edges.some(({ ends }) => ends.includes(near) && ends.includes(across))).toBe(false);
+  const state: State = {
+    ...start(),
+    hexes,
+    ports: [],
+    buildings: corners.map(() => null),
+    roads: edges.map(() => null),
+  };
+  const next = placeAt(state, near);
+  expect(spots(next).settlement).not.toContain(across);
+});
+
+test('without a desert the robber waits off the board until a 7', () => {
+  const state: State = { ...sandbox(), robber: null, phase: { name: 'rolling' } };
+  state.hands = [some({}), some({})];
+  const seven = play(state, { type: 'roll' }, dice(3, 4));
+  expect(game.viewFor(seven, 0).targets).toHaveLength(19);
+  expect(play(seven, { type: 'robber', hex: 4, victim: null }).robber).toBe(4);
 });
 
 test('players place in order, then in reverse, and the second settlement pays out', () => {
@@ -355,7 +443,7 @@ test('the robber must move, and steals from someone beside its new hex', () => {
   const move = (to: number, victim: unknown) => act(state, 0, { type: 'robber', hex: to, victim });
   expect(() => act(state, 0, { type: 'end' })).toThrow("can't end your turn yet");
   expect(Object.values(spots(state)).flat()).toEqual([]);
-  expect(() => move(state.robber, null)).toThrow('a different hex');
+  expect(() => move(state.robber as number, null)).toThrow('a different hex');
   expect(() => move(99, null)).toThrow('a different hex');
   for (const victim of [null, 0, 2]) {
     expect(() => move(hex, victim)).toThrow('Choose a player with cards');
@@ -520,7 +608,8 @@ test('development cards stay secret, and hidden points can win the game', () => 
 /** The 6 edges around the middle hex, in order, and the corner between each and the next. */
 function ringOf(state: State) {
   const { edges } = layOut(state.hexes);
-  const middle = state.hexes.findIndex(({ q, r }) => q === 0 && r === 0);
+  // The regular map has 19 hexes, listed from top to bottom.
+  const middle = 9;
   const around = edges.flatMap((edge, i) => (edge.hexes.includes(middle) ? [i] : []));
   const ring = [around.shift() as number];
   const between: number[] = [];
@@ -1018,7 +1107,7 @@ test('whole games keep to the rules all the way to a win', () => {
     const chosen = { gentleStart: isOn, fairDice: isOn, protectTrailing: isOn, catchUp: isOn };
     // Every number of players takes part, on the map that fits.
     const playerCount = 2 + (seed % 5);
-    const map = playerCount > 4 ? 1 : 0;
+    const map = playerCount > 4 ? 1 : ([0, 2, 3][seed % 3] as number);
     const { cardsPerResource, deck: counts } = MAPS[map] as MapPlan;
     const deckSize = Object.values(counts).reduce((sum, count) => sum + count, 0);
     let state = start(playerCount, seed, { ...chosen, map });

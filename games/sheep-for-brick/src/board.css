@@ -269,6 +269,32 @@
   font-size: 0.9rem;
   pointer-events: none;
 }
+/* When land would be hidden, it becomes a strip above the board instead. */
+@media (min-width: 56.01rem) {
+  .sfb-strip {
+    align-items: end;
+  }
+  .sfb-strip .sfb-island {
+    width: min(100cqw, (100cqh - 3.5rem) * var(--ratio));
+  }
+  .sfb-strip .sfb-status {
+    top: 0;
+    right: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    max-width: none;
+    height: 3.5rem;
+    padding-block: 0;
+    border-radius: 0;
+    line-height: 1.2;
+  }
+  .sfb-strip .sfb-latest {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
 .sfb-status h2 {
   font-size: 1.15rem;
 }
