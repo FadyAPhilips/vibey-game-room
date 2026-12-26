@@ -3,7 +3,7 @@
 Our own version of the classic island trading and building game, with the familiar resources and development cards. We use our own name, artwork and wording, never the original's.
 
 **Players:** 2 to 8, depending on the map
-**Status:** the core game is playable with 2 to 4 players on the regular map. The host can choose the points to win and the house rules. The turn timer works too. Still to come: the expanded map and custom maps
+**Status:** the core game is playable with 2 to 4 players on the regular map, and 5 or 6 on the expanded map. The host can choose the points to win and the house rules. The turn timer works too. Still to come: custom maps
 
 Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
@@ -26,11 +26,11 @@ The first player to reach the target on their own turn wins at once. The target 
 
 The host picks a map in the room. The map sets how many people can join.
 
-| Map      | Players | Land hexes | Status      |
-| -------- | ------- | ---------- | ----------- |
-| Regular  | 2 to 4  | 19         | First       |
-| Expanded | 5 to 6  | 30         | Second      |
-| Custom   | 2 to 8  | Any        | After those |
+| Map      | Players | Land hexes | Status |
+| -------- | ------- | ---------- | ------ |
+| Regular  | 2 to 4  | 19         | Done   |
+| Expanded | 5 to 6  | 30         | Done   |
+| Custom   | 2 to 8  | Any        | Next   |
 
 |                    | Regular                                   | Expanded                                    |
 | ------------------ | ----------------------------------------- | ------------------------------------------- |
@@ -170,7 +170,7 @@ More ideas from the group will be added here.
 ## What the engine needs first
 
 - Options the host sets in the room, checked on the server and saved with the match (done)
-- A player limit that depends on the chosen map, up to 8
+- A player limit that depends on the chosen map, up to 8 (done)
 - A timer that runs on the server and carries on correctly after a pause or restart
 - A game log, with entries that only some players can see (done, as part of this game)
 
@@ -183,7 +183,7 @@ Offers, discards and hidden cards already fit the engine, because several player
 3. Robber, development cards, longest road and largest army: the first complete game (done)
 4. Lobby options: points to win and house rules (done)
 5. Turn timer (done)
-6. Expanded map
+6. Expanded map (done)
 7. Map editor
 
 ## Open questions

@@ -16,6 +16,8 @@ const optional: Game = {
     { id: 'speed', type: 'number', name: 'Speed', description: '', default: 3, min: 1, max: 5 },
     { id: 'wild', type: 'switch', name: 'Wild cards', description: '', default: false },
   ],
+  // Going wild takes at least 3 players, and up to 4 instead of 2.
+  playersFor: ({ wild }) => (wild ? { min: 3, max: 4 } : { min: 2, max: 2 }),
   setup(playerCount, random, options) {
     chosen = options;
     return highCard.setup(playerCount, random, options);
@@ -322,7 +324,15 @@ test('the host chooses options before a match, and everyone sees them', async ()
   expect(both.map((res) => res.status)).toEqual([200, 200]);
   await vi.waitFor(() => expect(screen.latest?.options).toEqual({ speed: 5, wild: true }));
 
-  await ana.post(`/${code}/start`);
+  // The options decide how many can play.
+  expect(screen.latest).toMatchObject({ minPlayers: 3, maxPlayers: 4 });
+  expect((await ana.post(`/${code}/start`)).status).toBe(409);
+  const cas = await newPlayer(base, 'cas');
+  expect((await cas.post(`/${code}/join`)).status).toBe(200);
+  const tooFew = await set(ana, 'wild', false);
+  expect((await tooFew.json()).message).toBe('That only fits 2 players, and 3 are here.');
+
+  expect((await ana.post(`/${code}/start`)).status).toBe(200);
   expect(chosen).toEqual({ speed: 5, wild: true });
   expect((await set(ana, 'speed', 1)).status).toBe(409);
   screen.close();

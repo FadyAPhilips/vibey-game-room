@@ -19,7 +19,7 @@ export function Island({
   spots,
   onPick,
 }: {
-  view: View;
+  view: Pick<View, 'hexes' | 'ports' | 'robber' | 'buildings' | 'roads' | 'roll' | 'phase'>;
   /** A roll that just happened, to show the cards on their way. */
   freshRoll: (LogEntry & { type: 'roll' }) | null;
   spots: { piece: Piece | 'robber'; places: number[] } | null;

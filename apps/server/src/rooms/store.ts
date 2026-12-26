@@ -4,6 +4,7 @@ import {
   type Game,
   IllegalMove,
   isValidOption,
+  playerLimits,
   playMove,
   readOptions,
 } from '@vibey/engine';
@@ -59,13 +60,16 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       if (!game) continue;
       let view = views.get(code);
       if (!view) {
+        const options = readOptions(game.options, row.room.options);
+        const { min, max } = playerLimits(game, options);
         view = {
           code,
           gameId,
           hostId,
           isPublic,
-          maxPlayers: game.maxPlayers,
-          options: readOptions(game.options, row.room.options),
+          minPlayers: min,
+          maxPlayers: max,
+          options,
           playing: row.matchId !== null,
           paused: row.pausedAt !== null,
           players: [],
@@ -246,7 +250,9 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
           throw new RoomError(409, 'A match is being played. Try again when it ends.');
         }
         const members = await currentMembers(tx, code);
-        if (members.length >= (findGame(locked.gameId)?.maxPlayers ?? 0)) {
+        const game = findGame(locked.gameId);
+        const options = readOptions(game?.options, locked.options);
+        if (!game || members.length >= playerLimits(game, options).max) {
           throw new RoomError(409, 'This room is full.');
         }
         // The current time, not the transaction start, so waiting for the lock keeps the join order right.
@@ -289,14 +295,20 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     setOption: (code: string, userId: string, id: string, value: unknown) =>
       change(code, async (tx, locked) => {
         requireHost(locked, userId);
-        const option = findGame(locked.gameId)?.options?.find((found) => found.id === id);
-        if (!option || !isValidOption(option, value)) {
+        const game = findGame(locked.gameId);
+        const option = game?.options?.find((found) => found.id === id);
+        if (!game || !option || !isValidOption(option, value)) {
           throw new RoomError(400, "That isn't a choice in this game.");
         }
         if (await currentMatch(tx, code)) {
           throw new RoomError(409, "The rules can't change during a match.");
         }
         const options = { ...locked.options, [id]: value };
+        const { max } = playerLimits(game, readOptions(game.options, options));
+        const { length } = await currentMembers(tx, code);
+        if (length > max) {
+          throw new RoomError(409, `That only fits ${max} players, and ${length} are here.`);
+        }
         await tx.update(room).set({ options }).where(eq(room.code, code));
       }),
 
@@ -324,10 +336,11 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
           throw new RoomError(409, 'A match is already being played.');
         }
         const members = await currentMembers(tx, code);
-        if (members.length < game.minPlayers) {
-          throw new RoomError(409, `This game needs at least ${game.minPlayers} players.`);
-        }
         const options = readOptions(game.options, locked.options);
+        const { min } = playerLimits(game, options);
+        if (members.length < min) {
+          throw new RoomError(409, `This game needs at least ${min} players.`);
+        }
         const state = game.setup(members.length, random, options);
         await tx.insert(match).values({
           id: randomUUID(),

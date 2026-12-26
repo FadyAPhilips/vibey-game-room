@@ -12,6 +12,8 @@ export interface RoomView {
   gameId: string;
   hostId: string;
   isPublic: boolean;
+  /** These can depend on the options. */
+  minPlayers: number;
   maxPlayers: number;
   /** The value of every option the game has. They can't change during a match. */
   options: Record<string, boolean | number>;

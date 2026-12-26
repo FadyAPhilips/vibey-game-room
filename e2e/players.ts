@@ -17,8 +17,13 @@ async function signUp(browser: Browser, name: string, path: string) {
 export const press = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).click();
 
-/** The first player hosts, and the others follow the invite link. */
-export async function openTable(browser: Browser, gameId: string, names: string[]) {
+/** The first player hosts and may change the setup, and the others follow the invite link. */
+export async function openTable(
+  browser: Browser,
+  gameId: string,
+  names: string[],
+  setUp?: (host: Page) => Promise<unknown>,
+) {
   const pages: Page[] = [];
   let link = '';
   for (const name of names) {
@@ -27,6 +32,7 @@ export async function openTable(browser: Browser, gameId: string, names: string[
     await press(page, link ? 'Join room' : 'Create a room');
     // The address of the room is also its invite link.
     await page.waitForURL('**/rooms/*');
+    if (!link) await setUp?.(page);
     link = page.url();
   }
   return { pages, link };

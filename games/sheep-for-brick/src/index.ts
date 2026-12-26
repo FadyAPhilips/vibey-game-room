@@ -12,7 +12,8 @@ import {
 } from './cards.ts';
 import { type Dice, rollDice } from './dice.ts';
 import { addToLog, type LogEntry, logFor } from './log.ts';
-import { createRegularMap, type Hex, layOut, type Port, RESOURCES, type Resource } from './map.ts';
+import { createMap, type Hex, layOut, type Port, RESOURCES, type Resource } from './map.ts';
+import { MAPS, mapFrom } from './maps.ts';
 import { type HouseRules, houseRulesFrom, OPTIONS } from './options.ts';
 import {
   countCards,
@@ -153,7 +154,6 @@ export const COSTS: Record<Piece, Partial<Hand>> = {
   city: { wheat: 2, ore: 3 },
 };
 const PIECES: Record<Piece, number> = { road: 15, settlement: 5, city: 4 };
-const CARDS_PER_RESOURCE = 19;
 
 const handOf = (count: number): Hand => ({
   wood: count,
@@ -337,21 +337,24 @@ export const sheepForBrick: Game<State, Move, View> = {
   id: 'sheep-for-brick',
   name: 'Sheep for Brick',
   description: 'Settle an island, trade with your friends and build your way to victory.',
-  minPlayers: 2,
-  maxPlayers: 4,
-  version: 4,
+  minPlayers: Math.min(...MAPS.map(({ players }) => players.min)),
+  maxPlayers: Math.max(...MAPS.map(({ players }) => players.max)),
+  playersFor: (options) => mapFrom(options).players,
+  version: 5,
   options: OPTIONS,
 
   setup(playerCount, random, options) {
-    const { hexes, ports } = createRegularMap(random);
+    const plan = mapFrom(options);
+    const { hexes, ports } = createMap(plan, random);
+    const deserts = hexes.flatMap(({ terrain }, hex) => (terrain === 'desert' ? [hex] : []));
     const { corners, edges } = layOut(hexes);
     const state: State = {
       hexes,
       ports,
-      robber: hexes.findIndex((hex) => hex.terrain === 'desert'),
+      robber: deserts[random.int(deserts.length)] as number,
       buildings: corners.map(() => null),
       roads: edges.map(() => null),
-      bank: handOf(CARDS_PER_RESOURCE),
+      bank: handOf(plan.cardsPerResource),
       hands: Array.from({ length: playerCount }, () => handOf(0)),
       phase: { name: 'placing', round: 1, settlement: null },
       turn: 0,
@@ -368,7 +371,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       turnsTaken: 0,
       turnSeconds: Number(options.turnSeconds),
     };
-    cardsIn(state, random);
+    cardsIn(state, random, plan.deck);
     return state;
   },
 

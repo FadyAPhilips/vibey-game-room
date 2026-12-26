@@ -8,11 +8,22 @@ export interface GameInfo {
   id: string;
   name: string;
   description: string;
+  /** The fewest and most the game can ever take. */
   minPlayers: number;
   maxPlayers: number;
+  /** For games where these depend on what the host chose, such as the map. */
+  playersFor?(options: Options): PlayerLimits;
   /** What the host can choose before a match, in the order to show it. */
   options?: GameOption[];
 }
+
+export interface PlayerLimits {
+  min: number;
+  max: number;
+}
+
+export const playerLimits = (game: GameInfo, options: Options): PlayerLimits =>
+  game.playersFor?.(options) ?? { min: game.minPlayers, max: game.maxPlayers };
 
 /** Every random choice in a game goes through this, so it happens on the server and tests can fix it. */
 export interface Random {

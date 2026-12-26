@@ -1,4 +1,4 @@
-import { gamesWithLog } from '@vibey/catalog/ui';
+import { gamesWithLog, previews } from '@vibey/catalog/ui';
 import type { ClientToServer, RoomView, ServerToClient } from '@vibey/protocol';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
@@ -150,7 +150,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
     setDoneId(latest.id);
   }
   const game = findGame(room.gameId);
-  const missing = (game?.minPlayers ?? 0) - room.players.length;
+  const missing = room.minPlayers - room.players.length;
   const controls = <RoomPlayers room={room} userId={userId} busy={busy} run={run} />;
   const setup = game?.options && (
     <GameSetup
@@ -161,6 +161,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
       onChange={(id, value) => run(() => rooms.setOption(code, id, value))}
     />
   );
+  const Preview = previews[room.gameId];
   const count = `${room.players.length}/${room.maxPlayers}`;
 
   function invite() {
@@ -276,10 +277,17 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
       ) : (
         <main className={setup ? 'lobby' : undefined}>
           {start}
-          <section aria-label="Players">
-            <h2>Players {count}</h2>
-            {controls}
-          </section>
+          <div>
+            <section aria-label="Players">
+              <h2>Players {count}</h2>
+              {controls}
+            </section>
+            {Preview && (
+              <section aria-label="Preview">
+                <Preview options={room.options} />
+              </section>
+            )}
+          </div>
           {setup && (
             <section aria-label="Game setup">
               <h2>Game setup</h2>

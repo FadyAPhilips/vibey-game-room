@@ -1,10 +1,18 @@
-import { createRandom, type Options, playMove, type Random, readOptions } from '@vibey/engine';
+import {
+  createRandom,
+  type Options,
+  playerLimits,
+  playMove,
+  type Random,
+  readOptions,
+} from '@vibey/engine';
 import { expect, test } from 'vitest';
 import { roadLengthOf, updateLongestRoad } from '../src/awards.ts';
 import { type Card, type Cards, canPlayCard } from '../src/cards.ts';
 import { sheepForBrick as game, type Hand, type Move, type State } from '../src/index.ts';
 import { addToLog } from '../src/log.ts';
-import { createRegularMap, layOut, RESOURCES } from '../src/map.ts';
+import { createMap, layOut, RESOURCES } from '../src/map.ts';
+import { MAPS, type MapPlan } from '../src/maps.ts';
 
 /** Repeatable randomness, so a failure can be reproduced. */
 function seeded(seed: number): Random {
@@ -48,7 +56,7 @@ function sandbox(chosen: Options = {}): State {
 
 test('every shuffled map has the right pieces, and no 6 or 8 beside another', () => {
   for (let seed = 0; seed < 300; seed++) {
-    const { hexes, ports } = createRegularMap(seeded(seed));
+    const { hexes, ports } = createMap(MAPS[0], seeded(seed));
     const { corners, edges } = layOut(hexes);
     expect([hexes.length, corners.length, edges.length]).toEqual([19, 54, 72]);
     const count = (terrain: string) => hexes.filter((hex) => hex.terrain === terrain).length;
@@ -67,6 +75,33 @@ test('every shuffled map has the right pieces, and no 6 or 8 beside another', ()
     expect(new Set(portCorners).size).toBe(18);
     expect(ports.every(({ edge }) => edges[edge]?.hexes.length === 1)).toBe(true);
   }
+});
+
+test('the expanded map has its own pieces, cards and player limits', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const { hexes, ports } = createMap(MAPS[1] as MapPlan, seeded(seed));
+    const { corners, edges } = layOut(hexes);
+    expect([hexes.length, corners.length, edges.length]).toEqual([30, 80, 109]);
+    const count = (terrain: string) => hexes.filter((hex) => hex.terrain === terrain).length;
+    expect(['wood', 'sheep', 'wheat', 'brick', 'ore', 'desert'].map(count)).toEqual([
+      6, 6, 6, 5, 5, 2,
+    ]);
+    expect(hexes.every((hex) => (hex.token === null) === (hex.terrain === 'desert'))).toBe(true);
+    const isRed = (hex: number) => [6, 8].includes(hexes[hex]?.token ?? 0);
+    expect(edges.some((edge) => edge.hexes.length === 2 && edge.hexes.every(isRed))).toBe(false);
+    expect(ports).toHaveLength(11);
+    const portCorners = ports.flatMap(({ edge }) => edges[edge]?.ends ?? []);
+    expect(new Set(portCorners).size).toBe(22);
+    expect(ports.every(({ edge }) => edges[edge]?.hexes.length === 1)).toBe(true);
+  }
+  const state = start(6, 1, { map: 1 });
+  expect(state.hexes[state.robber]?.terrain).toBe('desert');
+  expect([state.bank.ore, state.cards?.deck.length]).toEqual([24, 34]);
+  const limits = [0, 1].map((map) => playerLimits(game, readOptions(game.options, { map })));
+  expect(limits).toEqual([
+    { min: 2, max: 4 },
+    { min: 5, max: 6 },
+  ]);
 });
 
 test('players place in order, then in reverse, and the second settlement pays out', () => {
@@ -981,7 +1016,12 @@ test('whole games keep to the rules all the way to a win', () => {
     // Half of the games use every house rule.
     const isOn = seed % 2 === 1;
     const chosen = { gentleStart: isOn, fairDice: isOn, protectTrailing: isOn, catchUp: isOn };
-    let state = start(2 + (seed % 3), seed, chosen);
+    // Every number of players takes part, on the map that fits.
+    const playerCount = 2 + (seed % 5);
+    const map = playerCount > 4 ? 1 : 0;
+    const { cardsPerResource, deck: counts } = MAPS[map] as MapPlan;
+    const deckSize = Object.values(counts).reduce((sum, count) => sum + count, 0);
+    let state = start(playerCount, seed, { ...chosen, map });
     for (let turn = 0; turn < 1500 && !game.winners(state); turn++) {
       if (state.phase.name === 'building' && random.int(4) === 0) state = tryTrade(state, random);
       state = playCards(settleSeven(state, random), random);
@@ -1020,12 +1060,16 @@ test('whole games keep to the rules all the way to a win', () => {
       for (const resource of RESOURCES) {
         const held = state.hands.map((hand) => hand[resource]);
         expect(Math.min(state.bank[resource], ...held)).toBeGreaterThanOrEqual(0);
-        expect(held.reduce((sum, count) => sum + count, state.bank[resource])).toBe(19);
+        expect(held.reduce((sum, count) => sum + count, state.bank[resource])).toBe(
+          cardsPerResource,
+        );
       }
       const { deck, held } = state.cards as Cards;
       const inGame = deck.length + held.flat().length;
-      expect(inGame).toBeLessThanOrEqual(25);
-      expect(state.knights?.reduce((sum, count) => sum + count, inGame)).toBeLessThanOrEqual(25);
+      expect(inGame).toBeLessThanOrEqual(deckSize);
+      expect(state.knights?.reduce((sum, count) => sum + count, inGame)).toBeLessThanOrEqual(
+        deckSize,
+      );
       const { players } = game.viewFor(state, 0);
       expect(players.every(({ left }) => Object.values(left).every((n) => n >= 0))).toBe(true);
     }

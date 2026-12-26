@@ -3,14 +3,15 @@ import { updateLargestArmy } from './awards.ts';
 import type { Hand, State } from './index.ts';
 import { addToLog } from './log.ts';
 import { RESOURCES, type Resource } from './map.ts';
+import { MAPS } from './maps.ts';
 import { countCards, isGentle, startMovingRobber } from './robber.ts';
 import { canPay, parseHand } from './trade.ts';
 
 /** Development cards. Resource cards are just called cards elsewhere. */
 export type Card = 'knight' | 'point' | 'roads' | 'plenty' | 'monopoly';
 
-const DECK: Record<Card, number> = { knight: 14, point: 5, roads: 2, plenty: 2, monopoly: 2 };
-export const DECK_SIZE = Object.values(DECK).reduce((sum, count) => sum + count, 0);
+const REGULAR_DECK = MAPS[0].deck;
+export const DECK_SIZE = Object.values(REGULAR_DECK).reduce((sum, count) => sum + count, 0);
 export const CARD_COST: Hand = { wood: 0, brick: 0, sheep: 1, wheat: 1, ore: 1 };
 
 export interface HeldCard {
@@ -44,10 +45,10 @@ export function parseCardMove(input: unknown): CardMove | undefined {
 }
 
 /** Matches saved by version 2 or earlier have no cards until this first gives them some. */
-export function cardsIn(state: State, random: Random): Cards {
+export function cardsIn(state: State, random: Random, counts = REGULAR_DECK): Cards {
   state.cards ??= {
     deck: random.shuffle(
-      (Object.keys(DECK) as Card[]).flatMap((card) => Array<Card>(DECK[card]).fill(card)),
+      (Object.keys(counts) as Card[]).flatMap((card) => Array<Card>(counts[card]).fill(card)),
     ),
     held: state.hands.map(() => []),
   };

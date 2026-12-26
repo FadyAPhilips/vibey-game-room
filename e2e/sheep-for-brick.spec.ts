@@ -391,3 +391,24 @@ test('the turn timer counts down, stops while paused, and ends the turn', async 
     await expect(page.getByRole('timer')).toHaveText(/^(1:00|0:5\d)$/);
   }
 });
+
+test('the host picks a map, which sets how many can play', async ({ browser }) => {
+  const map = (page: Page) => page.getByRole('combobox', { name: 'Map' });
+  const names = ['Ana', 'Ben', 'Cas', 'Dee', 'Eli'];
+  const { pages } = await openTable(browser, 'sheep-for-brick', names, async (host) => {
+    await expect(host.getByRole('heading', { name: 'Regular map' })).toBeVisible();
+    await map(host).selectOption({ label: 'Expanded (5–6 players)' });
+    await expect(host.getByRole('heading', { name: 'Expanded map' })).toBeVisible();
+    await expect(host.getByText('Waiting for 4 more players.')).toBeVisible();
+  });
+  const ana = pages[0] as Page;
+  await expect(pages[4]?.getByRole('heading', { name: 'Expanded map' }) as Locator).toBeVisible();
+  await map(ana).selectOption({ label: 'Regular (2–4 players)' });
+  await expect(ana.getByText('That only fits 4 players, and 5 are here.')).toBeVisible();
+  await expect(ana.getByRole('heading', { name: 'Expanded map' })).toBeVisible();
+
+  await press(ana, 'Start match');
+  for (const page of pages) await expect(points(page, '0/10')).toHaveCount(5);
+  const counts = await Promise.all(pages.map((page) => spots(page, 'settlement').count()));
+  expect(counts.sort()).toEqual([0, 0, 0, 0, 80]);
+});

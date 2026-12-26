@@ -9,6 +9,7 @@
 - Only the host can change them, and not during a match. The server checks every value, and changes one option at a time so that two quick changes both count.
 - Everyone in the room sees the options before the match starts, and can read them during it.
 - When a match starts, the game keeps what it needs in its own saved state.
+- The options can decide how many people can play. The host can't choose something that leaves out players who are already in the room.
 
 ## Consequences
 

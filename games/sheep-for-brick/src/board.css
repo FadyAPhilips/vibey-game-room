@@ -29,6 +29,14 @@
   width: min(100cqw, 100cqh * var(--ratio));
   aspect-ratio: var(--ratio);
 }
+.sfb-preview {
+  max-width: 26rem;
+  border-radius: 0.75rem;
+  background: #3b8fb8;
+}
+.sfb-preview .sfb-island {
+  width: 100%;
+}
 .sfb-island svg {
   display: block;
   width: 100%;

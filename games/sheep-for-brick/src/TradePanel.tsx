@@ -13,6 +13,9 @@ import {
   type Terms,
 } from './trade.ts';
 
+/** Nobody holds more of anything than this, even on the largest map. */
+const MOST_CARDS = 24;
+
 export const NOTHING: Hand = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
 /** The same trade, seen from the other side. */
 const flip = ({ give, get }: Terms): Terms => ({ give: get, get: give });
@@ -55,7 +58,7 @@ export function Side({
             type="button"
             className={count > 0 ? 'sfb-picked' : undefined}
             aria-label={`${label}: add 1 ${good}, now ${count}`}
-            disabled={Boolean(blocked[good]) || count >= (limit?.[good] ?? 19)}
+            disabled={Boolean(blocked[good]) || count >= (limit?.[good] ?? MOST_CARDS)}
             onClick={() => onChange({ ...cards, [good]: count + 1 })}
           >
             <Icon resource={good} />

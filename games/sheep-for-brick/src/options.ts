@@ -1,6 +1,18 @@
 import type { GameOption, Options } from '@vibey/engine';
+import { MAPS } from './maps.ts';
 
 export const OPTIONS: GameOption[] = [
+  {
+    id: 'map',
+    type: 'choice',
+    name: 'Map',
+    description: 'Sets how many people can play.',
+    default: 0,
+    choices: MAPS.map(({ name, players }, value) => ({
+      value,
+      label: `${name} (${players.min}–${players.max} players)`,
+    })),
+  },
   {
     id: 'target',
     type: 'number',

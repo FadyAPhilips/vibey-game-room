@@ -67,9 +67,9 @@ The rules are in the [spec](games/sheep-for-brick.md).
 
 ### C. Custom maps
 
-- [ ] Choose a map on the setup screen, with a preview
-- [ ] The map sets how many players can join, up to 8, with four more player colours
-- [ ] Expanded map for 5 to 6 players
+- [x] Choose a map on the setup screen, with a preview
+- [x] The map sets how many players can join, up to 8, with four more player colours
+- [x] Expanded map for 5 to 6 players
 - [ ] Support any map shape, including water
 - [ ] Decide whether maps can have separate islands, and how players would cross
 

@@ -72,6 +72,10 @@ export const PLAYER_COLORS = [
   { name: 'blue', fill: '#1d5fd1' },
   { name: 'white', fill: '#ffffff' },
   { name: 'purple', fill: '#7a2fb5' },
+  { name: 'orange', fill: '#ff8c1a' },
+  { name: 'pink', fill: '#ff6ec7' },
+  { name: 'black', fill: '#3a3a3a' },
+  { name: 'turquoise', fill: '#2ee6d6' },
 ];
 export const colorOf = (seat: number) => PLAYER_COLORS[seat]?.fill ?? '#000';
 

@@ -1,4 +1,5 @@
 import type { Random } from '@vibey/engine';
+import type { MapPlan } from './maps.ts';
 
 export const RESOURCES = ['wood', 'brick', 'sheep', 'wheat', 'ore'] as const;
 export type Resource = (typeof RESOURCES)[number];
@@ -114,25 +115,27 @@ function coastOf({ corners, edges }: Layout) {
   return coast;
 }
 
-const REGULAR = {
-  terrains: { wood: 4, sheep: 4, wheat: 4, brick: 3, ore: 3, desert: 1 },
-  tokens: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12],
-  ports: [null, null, null, null, ...RESOURCES],
-  /** How many edges along the coast from each port to the next. */
-  portGaps: [3, 3, 4, 3, 3, 4, 3, 3, 4],
-};
-
 const RED_TOKENS = [6, 8];
 
-/** Shuffles the regular map: 19 hexes, with a 6 or 8 never beside another. */
-export function createRegularMap(random: Random): { hexes: Hex[]; ports: Port[] } {
-  const steps = [-2, -1, 0, 1, 2];
-  const positions = steps.flatMap((r) =>
-    steps.filter((q) => Math.abs(q + r) <= 2).map((q) => ({ q, r })),
+/** Rows of hexes, each centred under the one above. */
+function positionsOf(rows: number[]): Position[] {
+  const middle = (rows.length - 1) / 2;
+  // Neighbouring rows are half a hex apart, so centring can need half a hex more.
+  const shift = ((rows[0] as number) - 1 - middle) % 2 === 0 ? 0 : 1;
+  return rows.flatMap((length, row) =>
+    Array.from({ length }, (_, i) => {
+      const r = row - middle;
+      return { q: (2 * i - (length - 1) + shift - r) / 2, r };
+    }),
   );
+}
+
+/** Shuffles a map, with a 6 or 8 never beside another. */
+export function createMap(plan: MapPlan, random: Random): { hexes: Hex[]; ports: Port[] } {
+  const positions = positionsOf(plan.rows);
   const layout = layOut(positions);
   const terrains = random.shuffle(
-    Object.entries(REGULAR.terrains).flatMap(([terrain, count]) =>
+    Object.entries(plan.terrains).flatMap(([terrain, count]) =>
       Array<Hex['terrain']>(count).fill(terrain as Hex['terrain']),
     ),
   );
@@ -141,8 +144,8 @@ export function createRegularMap(random: Random): { hexes: Hex[]; ports: Port[] 
   const producing = random.shuffle(
     terrains.flatMap((terrain, hex) => (terrain === 'desert' ? [] : [hex])),
   );
-  const reds = random.shuffle(REGULAR.tokens.filter(isRed));
-  const others = random.shuffle(REGULAR.tokens.filter((token) => !isRed(token)));
+  const reds = random.shuffle(plan.tokens.filter(isRed));
+  const others = random.shuffle(plan.tokens.filter((token) => !isRed(token)));
   const redHexes = pickApart(producing, reds.length, layout) ?? [];
   const tokens = new Map<number, number>();
   for (const hex of redHexes) tokens.set(hex, reds.pop() as number);
@@ -150,9 +153,9 @@ export function createRegularMap(random: Random): { hexes: Hex[]; ports: Port[] 
 
   const coast = coastOf(layout);
   let place = random.int(coast.length);
-  const ports = random.shuffle(REGULAR.ports).map((resource, i) => {
+  const ports = random.shuffle(plan.ports).map((resource, i) => {
     const port = { edge: coast[place % coast.length] as number, resource };
-    place += REGULAR.portGaps[i] as number;
+    place += plan.portGaps[i] as number;
     return port;
   });
 
