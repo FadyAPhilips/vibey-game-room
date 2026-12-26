@@ -3,10 +3,31 @@ import type { Hand, State } from './index.ts';
 import { addToLog } from './log.ts';
 import { RESOURCES } from './map.ts';
 
+/** Everything that can be traded. Catch-up tokens stand for no resource, and can't be built with. */
+export const GOODS = [...RESOURCES, 'token'] as const;
+export type Good = (typeof GOODS)[number];
+/** Resources, and tokens if there are any. */
+export type Goods = Hand & { token?: number };
+
+export const describeGood = (count: number, good: Good) =>
+  `${count} ${good === 'token' && count !== 1 ? 'tokens' : good}`;
+
+/** What a player has to trade. */
+export const goodsOf = ({ hands, tokens }: State, seat: number) => ({
+  ...(hands[seat] as Hand),
+  token: tokens?.[seat] ?? 0,
+});
+
+export function addTokens(state: State, seat: number, count: number) {
+  if (count === 0) return;
+  state.tokens ??= state.hands.map(() => 0);
+  state.tokens[seat] = (state.tokens[seat] ?? 0) + count;
+}
+
 /** Cards changing hands, as seen by the player whose turn it is. */
 export interface Terms {
-  give: Hand;
-  get: Hand;
+  give: Goods;
+  get: Goods;
 }
 
 /**
@@ -38,9 +59,16 @@ export function parseHand(input: unknown): Hand | undefined {
   return hand;
 }
 
+function parseGoods(input: unknown): Goods | undefined {
+  const hand = parseHand(input);
+  const { token = 0 } = (input ?? {}) as { token?: unknown };
+  if (typeof token !== 'number' || !Number.isInteger(token) || token < 0) return;
+  return hand && token > 0 ? { ...hand, token } : hand;
+}
+
 function parseTerms(input: unknown): Terms | undefined {
   const { give, get } = (input ?? {}) as Record<string, unknown>;
-  const [giving, getting] = [parseHand(give), parseHand(get)];
+  const [giving, getting] = [parseGoods(give), parseGoods(get)];
   return giving && getting && { give: giving, get: getting };
 }
 
@@ -64,14 +92,14 @@ export function parseTradeMove(input: unknown): TradeMove | undefined {
   if (reply) return { type: 'reply', offer, reply };
 }
 
-export const canPay = (hand: Hand | undefined, cost: Hand) =>
-  RESOURCES.every((resource) => (hand?.[resource] ?? 0) >= cost[resource]);
+export const canPay = (goods: Goods | undefined, cost: Goods) =>
+  GOODS.every((good) => (goods?.[good] ?? 0) >= (cost[good] ?? 0));
 
-/** Both sides must give something, and never the same resource. */
+/** Both sides must give something, and never the same thing. */
 export const isFairTrade = ({ give, get }: Terms) =>
-  RESOURCES.some((r) => give[r] > 0) &&
-  RESOURCES.some((r) => get[r] > 0) &&
-  RESOURCES.every((r) => give[r] === 0 || get[r] === 0);
+  GOODS.some((good) => give[good]) &&
+  GOODS.some((good) => get[good]) &&
+  GOODS.every((good) => !give[good] || !get[good]);
 
 /** Seats that have not answered the open offer. */
 export const waitingFor = ({ offer, turn }: Pick<State, 'offer' | 'turn'>) =>
@@ -79,12 +107,12 @@ export const waitingFor = ({ offer, turn }: Pick<State, 'offer' | 'turn'>) =>
 
 function checkTerms(state: State, other: number | null, terms: Terms) {
   if (!isFairTrade(terms)) {
-    throw new IllegalMove('Both sides must give something, and not the same resource.');
+    throw new IllegalMove('Both sides must give something, and not the same thing.');
   }
-  if (!canPay(state.hands[state.turn], terms.give)) {
+  if (!canPay(goodsOf(state, state.turn), terms.give)) {
     throw new IllegalMove("The player whose turn it is doesn't have those cards.");
   }
-  if (other !== null && !canPay(state.hands[other], terms.get)) {
+  if (other !== null && !canPay(goodsOf(state, other), terms.get)) {
     throw new IllegalMove("You don't have those cards.");
   }
 }
@@ -97,6 +125,9 @@ function trade(state: State, other: number, terms: Terms) {
     mine[resource] += change;
     theirs[resource] -= change;
   }
+  const tokens = (terms.get.token ?? 0) - (terms.give.token ?? 0);
+  addTokens(state, state.turn, tokens);
+  addTokens(state, other, -tokens);
   state.offer = null;
   addToLog(state, { type: 'trade', seat: state.turn, other, ...terms });
 }

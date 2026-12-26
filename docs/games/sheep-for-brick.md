@@ -163,7 +163,7 @@ More ideas from the group will be added here.
 - **Gentle start:** until everyone has had two turns, a 7 does nothing and knights cannot be played.
 - **Fairer dice:** instead of rolling, turn over a card from a shuffled deck of the 36 two-dice results. Reshuffle all 36 when 6 are left, so the last ones cannot be counted _(6 is proposed)_.
 - **Protect the trailing player:** the robber cannot move to a hex touching a player who shows 2 points or fewer. Secret victory points are ignored, so the rule never gives them away. If no hex is allowed, the robber stays where it is and nobody is robbed.
-- **Catch-up tokens:** a roll other than 7 that gives you nothing earns 1 token. On your turn, after rolling, swap 4 tokens for a resource of your choice from the bank _(4 is proposed, and needs playtesting)_. Everyone can see how many tokens each player has.
+- **Catch-up tokens:** a roll other than 7 that gives you nothing earns 1 token. A token is a blank resource: it can only be traded. The bank takes 4 for any resource, or 3 if you have a 3:1 port; 2:1 ports don't help. Players can also trade tokens with each other, alone or together with cards. Tokens can't be used to build. They aren't cards, so they don't count towards the 7-card limit and can't be stolen or discarded _(proposed)_. Everyone can see how many tokens each player has.
 
 ## What the engine needs first
 

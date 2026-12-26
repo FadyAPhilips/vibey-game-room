@@ -686,7 +686,7 @@ test('protecting the trailing player keeps the robber away from them', () => {
   expect(stuck.log?.at(-1)?.type).toBe('stuck');
 });
 
-test('catch-up tokens come from rolls that give nothing, and 4 buy a resource', () => {
+test('catch-up tokens come from rolls that give nothing, and trade with the bank like any resource', () => {
   let state = sandbox({ catchUp: true });
   const roll = (...shown: [number, number]) => {
     state = play({ ...state, phase: { name: 'rolling' } }, { type: 'roll' }, dice(...shown));
@@ -701,19 +701,67 @@ test('catch-up tokens come from rolls that give nothing, and 4 buy a resource', 
   expect(state.tokens).toEqual([1, 0]);
 
   state = { ...state, phase: { name: 'building' }, tokens: [3, 9] };
-  expect(() => play(state, { type: 'tokens', get: 'ore' })).toThrow('need 4 tokens');
+  const swap: Move = { type: 'trade', give: 'token', get: 'ore' };
+  expect(() => play(state, swap)).toThrow('need 4 tokens');
   state.tokens = [5, 9];
-  const next = play(state, { type: 'tokens', get: 'ore' });
+  const next = play(state, swap);
   expect(next.tokens).toEqual([1, 9]);
   expect(next.hands[0]).toEqual(some({ ore: 1 }));
   expect(next.bank.ore).toBe(state.bank.ore - 1);
   expect(game.viewFor(next, 1).tokens).toEqual([1, 9]);
   const empty = { ...state, bank: some({}) };
-  expect(() => play(empty, { type: 'tokens', get: 'ore' })).toThrow('no ore left');
+  expect(() => play(empty, swap)).toThrow('no ore left');
+  // The bank never gives tokens.
+  expect(() => play(state, { type: 'trade', give: 'ore', get: 'token' } as never)).toThrow(
+    "isn't a valid move",
+  );
+
+  // A 3:1 port helps, and a 2:1 port doesn't.
+  const { edges } = layOut(state.hexes);
+  for (const [resource, rate] of [
+    [null, 3],
+    ['ore', 4],
+  ] as const) {
+    const port = state.ports.find((found) => found.resource === resource);
+    const corner = edges[port?.edge as number]?.ends[0] as number;
+    const buildings = state.buildings.with(corner, { seat: 0, isCity: false });
+    const atPort = { ...state, buildings };
+    expect(game.viewFor(atPort, 0).rates.token).toBe(rate);
+    expect(play(atPort, swap).tokens).toEqual([5 - rate, 9]);
+  }
 
   // Without the rule there are none.
   const off = play({ ...sandbox(), phase: { name: 'rolling' } }, { type: 'roll' }, dice(1, 1));
   expect(off.tokens).toEqual([0, 0]);
+});
+
+test('players can trade tokens like cards', () => {
+  const state = { ...sandbox({ catchUp: true }), tokens: [2, 1] };
+  const offer = (from: State, give: object, get: object) =>
+    act(from, 0, { type: 'offer', terms: { give, get } });
+  const accept = (from: State) =>
+    act(from, 1, { type: 'reply', offer: from.offer?.id, reply: { type: 'accept' } });
+
+  // A sheep and 2 tokens for a brick.
+  const traded = accept(offer(state, { ...some({ sheep: 1 }), token: 2 }, some({ brick: 1 })));
+  expect(traded.tokens).toEqual([0, 3]);
+  expect(traded.hands[0]).toMatchObject({ sheep: 4, brick: 6 });
+  expect(traded.hands[1]).toMatchObject({ sheep: 6, brick: 4 });
+  // And the other way round, with nothing but tokens on one side.
+  expect(accept(offer(traded, some({ ore: 1 }), { ...some({}), token: 3 })).tokens).toEqual([3, 0]);
+
+  const brick = some({ brick: 1 });
+  expect(() => offer(state, { ...some({}), token: 3 }, brick)).toThrow("doesn't have those cards");
+  expect(() => accept(offer(state, brick, { ...some({}), token: 2 }))).toThrow("don't have those");
+  const both = { ...some({}), token: 1 };
+  expect(() => offer(state, both, both)).toThrow('Both sides must give');
+  for (const token of [-1, 0.5, '1', null]) {
+    expect(() => offer(state, { ...some({ sheep: 1 }), token }, brick)).toThrow(
+      "isn't a valid move",
+    );
+  }
+  // Without the house rule nobody has any.
+  expect(() => offer(sandbox(), { ...some({}), token: 1 }, brick)).toThrow("doesn't have those");
 });
 
 test('a match saved before player trading existed carries on', () => {
@@ -846,9 +894,10 @@ test('whole games keep to the rules all the way to a win', () => {
       state = playCards(settleSeven(state, random), random);
       if (game.winners(state)) break;
       state = settleSeven(state, random);
-      if (state.phase.name === 'building' && (state.tokens?.[state.turn] ?? 0) >= 4) {
+      const { token } = game.viewFor(state, state.turn).rates;
+      if (state.phase.name === 'building' && (state.tokens?.[state.turn] ?? 0) >= token) {
         const get = RESOURCES.find((resource) => state.bank[resource] > 0);
-        if (get) state = play(state, { type: 'tokens', get });
+        if (get) state = play(state, { type: 'trade', give: 'token', get });
       }
       const at = spots(state);
       const choices: Move[] = [

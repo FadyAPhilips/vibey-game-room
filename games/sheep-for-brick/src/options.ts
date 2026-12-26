@@ -37,7 +37,7 @@ export const OPTIONS: GameOption[] = [
     type: 'switch',
     name: 'Catch-up tokens',
     description:
-      'A roll that gives you nothing earns a token, except a 7. Swap 4 for any resource on your turn.',
+      'A roll that gives you nothing earns a token, except a 7. Trade tokens with players, or 4 to the bank for any resource (3 with a 3:1 port).',
     default: false,
   },
 ];
@@ -55,6 +55,3 @@ export const houseRulesFrom = (options: Options): HouseRules => ({
   protectTrailing: options.protectTrailing === true,
   catchUp: options.catchUp === true,
 });
-
-/** Tokens needed for one resource. */
-export const TOKENS_PER_SWAP = 4;

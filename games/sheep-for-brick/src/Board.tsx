@@ -169,6 +169,13 @@ export function Board({ view, seat, players, status, canAct, showLog, play }: Pr
                 <span>{resource}</span>
               </li>
             ))}
+            {view.rules?.catchUp && (
+              <li className={view.tokens?.[seat] ? undefined : 'sfb-none'}>
+                <Icon resource="token" />
+                <strong>{view.tokens?.[seat] ?? 0}</strong>
+                <span>tokens</span>
+              </li>
+            )}
           </ul>
         </section>
         <HeldCards view={view} open={openCard} onOpen={(card) => open({ card })} />

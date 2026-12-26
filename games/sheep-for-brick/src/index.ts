@@ -13,7 +13,7 @@ import {
 import { type Dice, rollDice } from './dice.ts';
 import { addToLog, type LogEntry, logFor } from './log.ts';
 import { createRegularMap, type Hex, layOut, type Port, RESOURCES, type Resource } from './map.ts';
-import { type HouseRules, houseRulesFrom, OPTIONS, TOKENS_PER_SWAP } from './options.ts';
+import { type HouseRules, houseRulesFrom, OPTIONS } from './options.ts';
 import {
   countCards,
   discard,
@@ -24,7 +24,12 @@ import {
   targetsFor,
 } from './robber.ts';
 import {
+  addTokens,
   applyTradeMove,
+  describeGood,
+  GOODS,
+  type Good,
+  goodsOf,
   type Offer,
   parseHand,
   parseTradeMove,
@@ -102,10 +107,8 @@ export type Move =
   | { type: 'settlement' | 'city'; corner: number }
   | { type: 'road'; edge: number }
   /** With the bank, at the player's best rate. */
-  | { type: 'trade'; give: Resource; get: Resource }
+  | { type: 'trade'; give: Good; get: Resource }
   | { type: 'roll' | 'end' }
-  /** Swaps catch-up tokens for a resource. */
-  | { type: 'tokens'; get: Resource }
   | { type: 'discard'; cards: Hand }
   | { type: 'robber'; hex: number; victim: number | null }
   | CardMove
@@ -130,8 +133,8 @@ export interface View extends Table {
   canBuyCard: boolean;
   /** By seat. */
   players: PlayerView[];
-  /** How many of each resource this player gives the bank for one of another. */
-  rates: Hand;
+  /** How many of each this player gives the bank for one resource. */
+  rates: Record<Good, number>;
   log: LogEntry[];
   /** Whether a 7 and knights still do nothing. */
   isGentle: boolean;
@@ -158,6 +161,8 @@ const handOf = (count: number): Hand => ({
 });
 
 const isResource = (value: unknown): value is Resource => RESOURCES.includes(value as Resource);
+
+const isGood = (value: unknown): value is Good => GOODS.includes(value as Good);
 
 function piecesLeft({ buildings, roads }: Table, seat: number): Record<Piece, number> {
   const mine = buildings.filter((building) => building?.seat === seat);
@@ -226,26 +231,27 @@ function spotsFor(state: State, seat: number): Record<Piece, number[]> {
 }
 
 /** Four of anything, or fewer with a building on the right port. */
-function ratesFor(state: State, seat: number): Hand {
+function ratesFor(state: State, seat: number): Record<Good, number> {
   const { edges } = layOut(state.hexes);
-  const rates = handOf(4);
+  const rates = { ...handOf(4), token: 4 };
   for (const { edge, resource } of state.ports) {
     if (!edges[edge]?.ends.some((corner) => state.buildings[corner]?.seat === seat)) continue;
     if (resource) rates[resource] = 2;
-    else for (const any of RESOURCES) rates[any] = Math.min(rates[any], 3);
+    else for (const any of GOODS) rates[any] = Math.min(rates[any], 3);
   }
   return rates;
 }
 
-function tradeWithBank(state: State, seat: number, give: Resource, get: Resource) {
+function tradeWithBank(state: State, seat: number, give: Good, get: Resource) {
   if (state.phase.name !== 'building') throw new IllegalMove("You can't trade now.");
   if (give === get) throw new IllegalMove('Choose two different resources.');
   const rate = ratesFor(state, seat)[give];
-  if ((state.hands[seat] as Hand)[give] < rate) {
-    throw new IllegalMove(`You need ${rate} ${give} for that trade.`);
+  if (goodsOf(state, seat)[give] < rate) {
+    throw new IllegalMove(`You need ${describeGood(rate, give)} for that trade.`);
   }
   if (state.bank[get] === 0) throw new IllegalMove(`The bank has no ${get} left.`);
-  take(state, seat, give, -rate);
+  if (give === 'token') addTokens(state, seat, -rate);
+  else take(state, seat, give, -rate);
   take(state, seat, get, 1);
   addToLog(state, {
     type: 'bank',
@@ -253,19 +259,6 @@ function tradeWithBank(state: State, seat: number, give: Resource, get: Resource
     give: { ...handOf(0), [give]: rate },
     get: { ...handOf(0), [get]: 1 },
   });
-}
-
-const tokensOf = (state: State, seat: number) => state.tokens?.[seat] ?? 0;
-
-function swapTokens(state: State, seat: number, get: Resource) {
-  if (state.phase.name !== 'building') throw new IllegalMove("You can't swap tokens now.");
-  if (tokensOf(state, seat) < TOKENS_PER_SWAP) {
-    throw new IllegalMove(`You need ${TOKENS_PER_SWAP} tokens.`);
-  }
-  if (state.bank[get] === 0) throw new IllegalMove(`The bank has no ${get} left.`);
-  (state.tokens as number[])[seat] = tokensOf(state, seat) - TOKENS_PER_SWAP;
-  take(state, seat, get, 1);
-  addToLog(state, { type: 'tokens', seat, get });
 }
 
 /** Moves cards from the bank to a player, or back again if the count is negative. */
@@ -389,8 +382,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       unknown
     >;
     if (type === 'roll' || type === 'end') return { type };
-    if (type === 'tokens' && isResource(get)) return { type, get };
-    if (type === 'trade' && isResource(give) && isResource(get)) return { type, give, get };
+    if (type === 'trade' && isGood(give) && isResource(get)) return { type, give, get };
     if (type === 'road' && typeof edge === 'number') return { type, edge };
     if ((type === 'settlement' || type === 'city') && typeof corner === 'number') {
       return { type, corner };
@@ -432,7 +424,9 @@ export const sheepForBrick: Game<State, Move, View> = {
         state.roll = { dice, gains };
         addToLog(state, { type: 'roll', seat, dice, gains });
         if (state.rules?.catchUp && !isSeven) {
-          state.tokens = gains.map((gain, i) => tokensOf(state, i) + (countCards(gain) ? 0 : 1));
+          for (const [i, gain] of gains.entries()) {
+            if (countCards(gain) === 0) addTokens(state, i, 1);
+          }
         }
         if (isSeven) startRobbing(state);
         else state.phase = { name: 'building' };
@@ -458,9 +452,6 @@ export const sheepForBrick: Game<State, Move, View> = {
         break;
       case 'trade':
         tradeWithBank(state, seat, move.give, move.get);
-        break;
-      case 'tokens':
-        swapTokens(state, seat, move.get);
         break;
       case 'road':
         build(state, seat, 'road', move.edge);

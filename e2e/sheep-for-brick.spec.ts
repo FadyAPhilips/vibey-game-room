@@ -336,14 +336,28 @@ test('the host sets up the game, and the rules apply to the match', async ({ bro
 
   await editMatch<State>(link, (state) => {
     state.phase = { name: 'building' };
-    state.tokens = [5, 5];
+    state.tokens = [6, 0];
+    state.hands = [
+      { wood: 0, brick: 0, sheep: 1, wheat: 0, ore: 0 },
+      { wood: 0, brick: 1, sheep: 0, wheat: 0, ore: 0 },
+    ];
   });
   await Promise.all(pages.map((page) => page.reload()));
   const turn = ana.getByRole('status').filter({ hasText: /^(Your turn|Waiting for Ben)$/ });
   const [first, second] = (await turn.textContent()) === 'Your turn' ? [ana, ben] : [ben, ana];
   await press(first, 'Trade');
-  await press(first, 'Swap tokens for 1 ore');
-  await expect(second.getByText('swapped tokens for 1 ore.')).toBeVisible();
-  await expect(first.getByRole('heading', { name: 'Catch-up tokens: 1' })).toBeVisible();
-  await expect(first.getByRole('button', { name: 'Swap tokens for 1 ore' })).toBeDisabled();
+  await first.getByRole('combobox', { name: 'Give' }).selectOption('4 tokens');
+  await first.getByRole('combobox', { name: 'Get' }).selectOption('1 ore');
+  await press(first, 'Swap');
+  await expect(second.getByText('gave the bank 4 tokens for 1 ore.')).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Swap' })).toBeDisabled();
+
+  await first.getByRole('button', { name: 'You give: add 1 sheep' }).click();
+  for (const now of [0, 1]) await press(first, `You give: add 1 token, now ${now}`);
+  await first.getByRole('button', { name: 'You get: add 1 brick' }).click();
+  await first.getByRole('button', { name: /^Offer to (Ana|Ben)$/ }).click();
+  await press(second, 'Accept');
+  for (const page of pages) {
+    await expect(page.getByText('1 sheep, 2 tokens for 1 brick.')).toBeVisible();
+  }
 });

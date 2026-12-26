@@ -37,8 +37,6 @@ export function describeEntry(entry: LogEntry, nameOf: (seat: number) => string)
       const result = entry.gained ? ` and got ${listCards(entry.gained) || 'nothing'}` : '';
       return `${name} played ${card}${result}.`;
     }
-    case 'tokens':
-      return `${name} swapped tokens for 1 ${entry.get}.`;
     case 'gentle':
       return 'Gentle start: the 7 does nothing yet.';
     case 'stuck':

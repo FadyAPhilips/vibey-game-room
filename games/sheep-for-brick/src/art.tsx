@@ -1,7 +1,8 @@
-import type { Hex, Resource } from './map.ts';
+import type { Hex } from './map.ts';
+import type { Good } from './trade.ts';
 
 /** Drawn for this game. Each fits in a 10 by 10 box. */
-export function ResourceArt({ resource }: { resource: Resource }) {
+export function ResourceArt({ resource }: { resource: Good }) {
   switch (resource) {
     case 'wood':
       return (
@@ -47,6 +48,13 @@ export function ResourceArt({ resource }: { resource: Resource }) {
           <path d="M2.500 4l3-2.500L5 5.500zM8.200 4 5 5.500l1.500 3h2.700z" fill="#8995a5" />
         </>
       );
+    case 'token':
+      return (
+        <>
+          <circle cx="5" cy="5" r="4.2" fill="#7a5bb5" stroke="#4b3480" strokeWidth=".6" />
+          <path d="M5 2.8v4.4M2.8 5h4.4" stroke="#fff" strokeWidth="1.1" />
+        </>
+      );
   }
 }
 
@@ -67,7 +75,7 @@ export const PLAYER_COLORS = [
 ];
 export const colorOf = (seat: number) => PLAYER_COLORS[seat]?.fill ?? '#000';
 
-export function Icon({ resource }: { resource: Resource }) {
+export function Icon({ resource }: { resource: Good }) {
   return (
     <svg className="sfb-icon" viewBox="0 0 10 10" aria-hidden="true">
       <ResourceArt resource={resource} />
