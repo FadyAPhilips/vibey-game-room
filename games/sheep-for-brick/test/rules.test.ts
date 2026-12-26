@@ -1,5 +1,7 @@
 import { createRandom, playMove, type Random } from '@vibey/engine';
 import { expect, test } from 'vitest';
+import { roadLengthOf, updateLongestRoad } from '../src/awards.ts';
+import { type Card, type Cards, canPlayCard } from '../src/cards.ts';
 import { sheepForBrick as game, type Hand, type Move, type State } from '../src/index.ts';
 import { createRegularMap, layOut, RESOURCES } from '../src/map.ts';
 
@@ -280,19 +282,332 @@ test('trades need real cards, given by both sides', () => {
   );
 });
 
+/** Seat 0 has just rolled a 7 with three players, who hold these cards. */
+function sevenRolled(...hands: Hand[]) {
+  const state = { ...sandbox(), hands, phase: { name: 'rolling' as const } };
+  return play(state, { type: 'roll' }, dice(3, 4));
+}
+
+test('on a 7, everyone with more than 7 cards discards half at the same time', () => {
+  const state = sevenRolled(some({ wood: 7 }), some({ ore: 8 }), some({ sheep: 5, wheat: 6 }));
+  expect(state.phase).toEqual({ name: 'discarding', owed: [0, 4, 5] });
+  expect(game.active(state)).toEqual([1, 2]);
+  const drop = (from: State, seat: number, cards: Partial<Hand>) =>
+    act(from, seat, { type: 'discard', cards: some(cards) });
+
+  expect(() => drop(state, 0, { wood: 3 })).toThrow("It isn't your turn.");
+  expect(() => drop(state, 1, { ore: 3 })).toThrow('need to discard 4');
+  expect(() => drop(state, 1, { ore: 3, wood: 1 })).toThrow("don't have those cards");
+  let next = drop(state, 2, { sheep: 5 });
+  expect(game.active(next)).toEqual([1]);
+  next = drop(next, 1, { ore: 4 });
+  expect(next.hands.map(cards)).toEqual([7, 4, 6]);
+  expect(next.bank).toMatchObject({ ore: state.bank.ore + 4, sheep: state.bank.sheep + 5 });
+  expect(next.phase).toEqual({ name: 'robbing' });
+  expect(game.active(next)).toEqual([0]);
+});
+
+test('the robber must move, and steals from someone beside its new hex', () => {
+  const state = sevenRolled(some({ wood: 1 }), some({ ore: 2 }), some({}));
+  const hex = state.robber === 0 ? 1 : 0;
+  const around = layOut(state.hexes).corners.flatMap((c, i) => (c.hexes.includes(hex) ? [i] : []));
+  // Seat 2 has no cards, so only seat 1 can be robbed.
+  for (const [i, seat] of [0, 1, 2].entries()) {
+    state.buildings[around[i * 2] as number] = { seat, isCity: false };
+  }
+  const move = (to: number, victim: unknown) => act(state, 0, { type: 'robber', hex: to, victim });
+  expect(() => act(state, 0, { type: 'end' })).toThrow("can't end your turn yet");
+  expect(Object.values(spots(state)).flat()).toEqual([]);
+  expect(() => move(state.robber, null)).toThrow('a different hex');
+  expect(() => move(99, null)).toThrow('a different hex');
+  for (const victim of [null, 0, 2]) {
+    expect(() => move(hex, victim)).toThrow('Choose a player with cards');
+  }
+  const view = game.viewFor(state, 0);
+  expect(view.targets).toHaveLength(18);
+  expect(view.targets.find((target) => target.hex === hex)?.victims).toEqual([1]);
+  expect(game.viewFor(state, 1).targets).toEqual([]);
+
+  const robbed = move(hex, 1);
+  expect(robbed).toMatchObject({ robber: hex, phase: { name: 'building' } });
+  expect(robbed.hands[0]).toEqual(some({ wood: 1, ore: 1 }));
+  expect(robbed.hands[1]).toEqual(some({ ore: 1 }));
+  expect(() => act(robbed, 0, { type: 'robber', hex: 5, victim: null })).toThrow("can't move");
+  const ended = act(robbed, 0, { type: 'end' });
+  expect(game.viewFor(ended, 1).robbery).toBeNull();
+});
+
+test('only the thief and the victim learn which card was stolen', () => {
+  const state = sevenRolled(some({}), some({ ore: 2 }), some({ wood: 1 }));
+  state.robbery = { thief: 0, victim: 1, resource: 'ore' };
+  const seen = [0, 1, 2].map((seat) => game.viewFor(state, seat).robbery?.resource);
+  expect(seen).toEqual(['ore', 'ore', null]);
+});
+
+/** The sandbox with these development cards ready to play in seat 0's hand. */
+function holding(...held: Card[]) {
+  const state = sandbox();
+  (state.cards as Cards).held[0] = held.map((card) => ({ card, isNew: false }));
+  return state;
+}
+
+test('buying a card costs resources, and it can only be played from the next turn', () => {
+  const state = sandbox();
+  (state.cards as Cards).deck.push('knight');
+  let next = play(state, { type: 'buy' });
+  expect(next.hands[0]).toEqual({ wood: 5, brick: 5, sheep: 4, wheat: 4, ore: 4 });
+  expect(next.bank).toMatchObject({ sheep: state.bank.sheep + 1, ore: state.bank.ore + 1 });
+  expect(next.cards?.held[0]).toEqual([{ card: 'knight', isNew: true }]);
+  expect(() => play(next, { type: 'play', card: 'knight' })).toThrow('only just bought it');
+  next = play(next, { type: 'end' });
+  expect(() => play(next, { type: 'play', card: 'knight' })).toThrow("don't have that card");
+  next = play({ ...next, turn: 0 }, { type: 'play', card: 'knight' });
+  expect(next.phase).toEqual({ name: 'robbing', next: 'rolling' });
+
+  const broke = { ...sandbox(), hands: [some({ sheep: 1, wheat: 1 }), some({})] };
+  expect(() => play(broke, { type: 'buy' })).toThrow("can't buy");
+  expect(() => play({ ...sandbox(), phase: { name: 'rolling' } }, { type: 'buy' })).toThrow(
+    "can't buy",
+  );
+  const empty = sandbox();
+  (empty.cards as Cards).deck = [];
+  expect(game.viewFor(empty, 0).canBuyCard).toBe(false);
+  expect(() => play(empty, { type: 'buy' })).toThrow("can't buy");
+});
+
+test('a knight moves the robber before or after rolling, one card per turn', () => {
+  for (const name of ['rolling', 'building'] as const) {
+    const state: State = { ...holding('knight', 'knight'), phase: { name } };
+    let next = play(state, { type: 'play', card: 'knight' });
+    next = play(next, { type: 'robber', hex: state.robber === 0 ? 1 : 0, victim: null });
+    expect(next.phase).toEqual({ name });
+    expect(next.knights).toEqual([1, 0]);
+    expect(() => play(next, { type: 'play', card: 'knight' })).toThrow('only play one');
+  }
+});
+
+test('the largest army needs 3 knights, and then more than its holder', () => {
+  const recruit = (state: State, seat: number) => {
+    const ready = structuredClone({ ...state, turn: seat, played: null });
+    ready.phase = { name: 'building' };
+    (ready.cards as Cards).held[seat] = [{ card: 'knight', isNew: false }];
+    return play(ready, { type: 'play', card: 'knight' });
+  };
+  let state = recruit(recruit(sandbox(), 0), 0);
+  expect(state.largestArmy).toBeNull();
+  state = recruit(state, 0);
+  expect(state.largestArmy).toBe(0);
+  expect(game.viewFor(state, 1).players[0]).toMatchObject({ knights: 3, points: 2 });
+  for (let i = 0; i < 3; i++) state = recruit(state, 1);
+  expect(state.largestArmy).toBe(0);
+  expect(recruit(state, 1).largestArmy).toBe(1);
+});
+
+test('road building places 2 free roads', () => {
+  const state = holding('roads');
+  state.hands[0] = some({});
+  expect(() => play(state, { type: 'play', card: 'roads' })).toThrow('nowhere to place a road');
+  state.buildings[0] = { seat: 0, isCity: false };
+  let next = play(state, { type: 'play', card: 'roads' });
+  for (const left of [2, 1]) {
+    expect(next.phase).toEqual({ name: 'roads', left, next: 'building' });
+    expect(spots(next)).toMatchObject({ settlement: [], city: [] });
+    expect(() => play(next, { type: 'end' })).toThrow("can't end your turn yet");
+    next = play(next, { type: 'road', edge: spots(next).road[0] as number });
+  }
+  expect(next.phase).toEqual({ name: 'building' });
+  expect(next.roads.filter((owner) => owner === 0)).toHaveLength(2);
+  expect(next.bank).toEqual(state.bank);
+
+  // With one road left to place, that is all it gives.
+  const last = structuredClone(state);
+  const { corners } = layOut(state.hexes);
+  const kept = corners[0]?.edges[0];
+  last.roads = last.roads.map((_, edge) =>
+    edge !== kept && edge > last.roads.length - 15 ? 0 : null,
+  );
+  expect(last.roads.filter((owner) => owner === 0)).toHaveLength(14);
+  const placed = play(play(last, { type: 'play', card: 'roads' }), {
+    type: 'road',
+    edge: kept as number,
+  });
+  expect(placed.phase).toEqual({ name: 'building' });
+});
+
+test('year of plenty takes 2 resources that the bank has', () => {
+  const state = holding('plenty');
+  const take = (from: State, cards: Partial<Hand>) =>
+    play(from, { type: 'play', card: 'plenty', take: some(cards) });
+  const next = take(state, { wood: 1, ore: 1 });
+  expect(next.hands[0]).toMatchObject({ wood: 6, ore: 6 });
+  expect(next.bank).toMatchObject({ wood: state.bank.wood - 1, ore: state.bank.ore - 1 });
+  expect(() => take(state, { wood: 1 })).toThrow('Choose 2 resources');
+  expect(() => take(state, { wood: 3 })).toThrow('Choose 2 resources');
+  expect(() => take({ ...state, bank: some({ ore: 2 }) }, { wood: 2 })).toThrow("doesn't have");
+  expect(take({ ...state, bank: some({ ore: 1 }) }, { ore: 1 }).hands[0]).toMatchObject({ ore: 6 });
+  expect(() => take({ ...state, bank: some({}) }, {})).toThrow('nothing left');
+});
+
+test('monopoly takes all of one resource from everyone', () => {
+  const state = holding('monopoly');
+  state.hands.push(some({ wood: 1 }));
+  const next = play(state, { type: 'play', card: 'monopoly', resource: 'ore' });
+  expect(next.hands.map((hand) => hand.ore)).toEqual([10, 0, 0]);
+  expect(next.hands.map((hand) => hand.wood)).toEqual([5, 5, 1]);
+  expect(next.played).toEqual({ card: 'monopoly', gained: some({ ore: 5 }) });
+});
+
+test('development cards stay secret, and hidden points can win the game', () => {
+  const state = holding('point', 'monopoly');
+  const mine = game.viewFor(state, 0);
+  const theirs = game.viewFor(state, 1);
+  expect(mine.held.map(({ card }) => card)).toEqual(['point', 'monopoly']);
+  expect(mine.players[0]).toMatchObject({ points: 1, developmentCards: 2 });
+  expect(theirs.players[0]).toMatchObject({ points: 0, developmentCards: 2 });
+  expect(theirs).toMatchObject({ held: [], deckLeft: 25 });
+  for (const secret of ['cards', 'deck', 'hands']) expect(theirs).not.toHaveProperty(secret);
+  expect(JSON.stringify(theirs)).not.toMatch(/monopoly|"point"/);
+
+  const close = { ...holding('point'), target: 2 };
+  expect(game.winners(close)).toBeNull();
+  (close.cards as Cards).deck.push('point');
+  const won = play(close, { type: 'buy' });
+  expect(game.winners(won)).toEqual([0]);
+  expect(game.viewFor(won, 1).players[0]?.points).toBe(2);
+});
+
+/** The 6 edges around the middle hex, in order, and the corner between each and the next. */
+function ringOf(state: State) {
+  const { edges } = layOut(state.hexes);
+  const middle = state.hexes.findIndex(({ q, r }) => q === 0 && r === 0);
+  const around = edges.flatMap((edge, i) => (edge.hexes.includes(middle) ? [i] : []));
+  const ring = [around.shift() as number];
+  const between: number[] = [];
+  let corner = edges[ring[0] as number]?.ends[1] as number;
+  while (ring.length <= 6) {
+    between.push(corner);
+    const at = around.findIndex((edge) => edges[edge]?.ends.includes(corner));
+    if (at < 0) break;
+    const [edge] = around.splice(at, 1) as [number];
+    ring.push(edge);
+    corner = edges[edge]?.ends.find((end) => end !== corner) as number;
+  }
+  return { ring, between };
+}
+
+test('a road is measured along its longest line, and opponents can cut it', () => {
+  const state = sandbox();
+  const { ring, between } = ringOf(state);
+  expect([ring.length, between.length]).toEqual([6, 6]);
+  const length = () => roadLengthOf(state, 0);
+  expect(length()).toBe(0);
+  for (const edge of ring.slice(0, 5)) state.roads[edge] = 0;
+  expect(length()).toBe(5);
+  // A side branch in the middle of the line doesn't add to it.
+  const branch = layOut(state.hexes).corners[between[2] as number]?.edges.find(
+    (edge) => !ring.includes(edge),
+  ) as number;
+  state.roads[branch] = 0;
+  expect(length()).toBe(5);
+  state.roads[branch] = null;
+
+  // Your own building doesn't cut it. An opponent's does.
+  state.buildings[between[1] as number] = { seat: 0, isCity: false };
+  expect(length()).toBe(5);
+  state.buildings[between[1] as number] = { seat: 1, isCity: false };
+  expect(length()).toBe(3);
+
+  // A closed loop counts every road, with one opponent on it too. Two of them split it.
+  state.roads[ring[5] as number] = 0;
+  expect(length()).toBe(6);
+  state.buildings[between[4] as number] = { seat: 1, isCity: false };
+  expect(length()).toBe(3);
+});
+
+test('the longest road needs 5, survives a tie, and is lost when it is cut', () => {
+  const state = sandbox();
+  const { ring, between } = ringOf(state);
+  for (const edge of ring.slice(0, 4)) state.roads[edge] = 0;
+  const { corners, edges } = layOut(state.hexes);
+  let next = play(state, { type: 'road', edge: ring[4] as number });
+  expect(next.longestRoad).toBe(0);
+  expect(game.viewFor(next, 1).players[0]).toMatchObject({ points: 2, roadLength: 5 });
+
+  // Seat 1 has a road up to the corner in the middle of seat 0's line, and settles there.
+  const corner = between[1] as number;
+  const theirs = corners[corner]?.edges.find((edge) => !ring.includes(edge)) as number;
+  next.roads[theirs] = 1;
+  next = play({ ...next, turn: 1 }, { type: 'settlement', corner });
+  expect(next.longestRoad).toBeNull();
+  expect(edges[theirs]?.ends).toContain(corner);
+
+  const tie = sandbox();
+  tie.hands.push(some({}));
+  const lines = [5, 5, 0];
+  const award = (holder: number | null, ...lengths: number[]) => {
+    const { edges: all, corners: points } = layOut(tie.hexes);
+    const taken = new Set<number>();
+    const next = structuredClone({ ...tie, longestRoad: holder });
+    next.roads = next.roads.map(() => null);
+    for (const [seat, wanted] of lengths.entries()) {
+      // A line that never touches a corner already in use.
+      const walk = (at: number, path: number[]): number[] | null => {
+        if (path.length === wanted) return path;
+        taken.add(at);
+        for (const edge of points[at]?.edges ?? []) {
+          const end = all[edge]?.ends.find((other) => other !== at) as number;
+          if (taken.has(end)) continue;
+          const found = walk(end, [...path, edge]);
+          if (found) {
+            taken.add(end);
+            return found;
+          }
+        }
+        taken.delete(at);
+        return null;
+      };
+      const line = points.map((_, i) => i).filter((i) => !taken.has(i));
+      const path = line.reduce<number[] | null>((found, i) => found ?? walk(i, []), null);
+      for (const edge of path ?? []) next.roads[edge] = seat;
+      expect(roadLengthOf(next, seat)).toBe(wanted);
+    }
+    updateLongestRoad(next);
+    return next.longestRoad;
+  };
+  expect(award(null, 4, 3)).toBeNull();
+  expect(award(1, ...lines)).toBe(1);
+  expect(award(0, 5, 6)).toBe(1);
+  expect(award(2, ...lines)).toBeNull();
+});
+
 test('a match saved before player trading existed carries on', () => {
-  const { offer: _, lastTrade: __, ...saved } = placeAll();
+  const {
+    offer: _,
+    lastTrade: __,
+    robbery: _robbery,
+    cards: _cards,
+    played: _played,
+    knights: _knights,
+    longestRoad: _longest,
+    largestArmy: _largest,
+    ...saved
+  } = placeAll();
+  expect(game.viewFor(saved, 0)).toMatchObject({ held: [], deckLeft: 25 });
   expect(game.active(saved)).toEqual([0]);
-  const rolled = play(saved, { type: 'roll' });
+  const rolled = play(saved, { type: 'roll' }, dice(2, 4));
   expect(game.viewFor(rolled, 1).hand).toEqual(rolled.hands[1]);
   expect(play(rolled, { type: 'end' }).turn).toBe(1);
+  const rich = { ...rolled, hands: rolled.hands.map(() => some({ sheep: 1, wheat: 1, ore: 1 })) };
+  const bought = play(rich, { type: 'buy' });
+  expect(bought.cards?.held.map((held) => held.length)).toEqual([1, 0]);
+  expect(bought.cards?.deck).toHaveLength(24);
 });
 
 test('a turn is roll, then build, then end', () => {
   const state = placeAll();
   expect(() => play(state, { type: 'end' })).toThrow("can't end your turn yet");
   expect(Object.values(spots(state)).flat()).toEqual([]);
-  const rolled = play(state, { type: 'roll' });
+  const rolled = play(state, { type: 'roll' }, dice(2, 4));
   expect(() => play(rolled, { type: 'roll' })).toThrow("can't roll now");
   expect(play(rolled, { type: 'end' })).toMatchObject({ turn: 1, phase: { name: 'rolling' } });
   for (const input of [
@@ -318,6 +633,51 @@ test('players see their own cards, but only how many the others hold', () => {
   expect(view.players[1]?.cards).toBe(7);
 });
 
+/** After a 7: everyone discards their first cards, and the robber goes somewhere random. */
+function settleSeven(before: State, random: Random) {
+  let state = before;
+  while (state.phase.name === 'discarding') {
+    const seat = game.active(state)[0] as number;
+    let owed = state.phase.owed[seat] as number;
+    const dropped = some({});
+    for (const resource of RESOURCES) {
+      dropped[resource] = Math.min(owed, state.hands[seat]?.[resource] ?? 0);
+      owed -= dropped[resource];
+    }
+    state = act(state, seat, { type: 'discard', cards: dropped });
+  }
+  if (state.phase.name !== 'robbing') return state;
+  const [{ hex, victims }] = random.shuffle(game.viewFor(state, state.turn).targets) as [
+    { hex: number; victims: number[] },
+  ];
+  return play(state, { type: 'robber', hex, victim: victims[0] ?? null }, random);
+}
+
+/** Now and then buys a development card, and plays whichever it can. */
+function playCards(before: State, random: Random) {
+  let state = before;
+  if (game.viewFor(state, state.turn).canBuyCard && random.int(4) === 0) {
+    state = play(state, { type: 'buy' }, random);
+  }
+  if (game.winners(state) || !canPlayCard(state, state.turn)) return state;
+  const ready = game.viewFor(state, state.turn).held.filter(({ isNew }) => !isNew);
+  for (const { card } of ready) {
+    if (card === 'point') continue;
+    if (card === 'plenty') {
+      const [resource] = random.shuffle(RESOURCES) as [keyof Hand];
+      if (state.bank[resource] < 2) continue;
+      return play(state, { type: 'play', card, take: some({ [resource]: 2 }) }, random);
+    }
+    if (card === 'monopoly') return play(state, { type: 'play', card, resource: 'wheat' }, random);
+    if (card === 'roads') {
+      const free: State = { ...state, phase: { name: 'roads', left: 2, next: 'building' } };
+      if (spots(free).road.length === 0) continue;
+    }
+    return play(state, { type: 'play', card }, random);
+  }
+  return state;
+}
+
 /** Offers a random card for another. Whoever can pay accepts. */
 function tryTrade(state: State, random: Random) {
   const [give, get] = random.shuffle(RESOURCES) as [keyof Hand, keyof Hand];
@@ -342,13 +702,19 @@ test('whole games keep to the rules all the way to a win', () => {
     let state = start(2 + (seed % 3), seed);
     for (let turn = 0; turn < 1500 && !game.winners(state); turn++) {
       if (state.phase.name === 'building' && random.int(4) === 0) state = tryTrade(state, random);
+      state = playCards(settleSeven(state, random), random);
+      if (game.winners(state)) break;
+      state = settleSeven(state, random);
       const at = spots(state);
       const choices: Move[] = [
         ...at.city.map((corner): Move => ({ type: 'city', corner })),
         ...at.settlement.map((corner): Move => ({ type: 'settlement', corner })),
       ];
       // Roads only now and then, so there are cards left for settlements.
-      if (choices.length === 0 && (state.phase.name === 'placing' || random.int(3) === 0)) {
+      if (
+        choices.length === 0 &&
+        (['placing', 'roads'].includes(state.phase.name) || random.int(3) === 0)
+      ) {
         choices.push(...at.road.map((edge): Move => ({ type: 'road', edge })));
       }
       if (choices.length === 0 && state.phase.name === 'building') {
@@ -369,12 +735,14 @@ test('whole games keep to the rules all the way to a win', () => {
         expect(Math.min(state.bank[resource], ...held)).toBeGreaterThanOrEqual(0);
         expect(held.reduce((sum, count) => sum + count, state.bank[resource])).toBe(19);
       }
+      const { deck, held } = state.cards as Cards;
+      const inGame = deck.length + held.flat().length;
+      expect(inGame).toBeLessThanOrEqual(25);
+      expect(state.knights?.reduce((sum, count) => sum + count, inGame)).toBeLessThanOrEqual(25);
       const { players } = game.viewFor(state, 0);
       expect(players.every(({ left }) => Object.values(left).every((n) => n >= 0))).toBe(true);
     }
     if (game.winners(state)) finished++;
   }
-  // The rest stall because these players hoard cards until the bank is empty. Discarding on a 7,
-  // which comes with the robber, prevents that.
-  expect(finished).toBeGreaterThanOrEqual(8);
+  expect(finished).toBe(12);
 });

@@ -54,9 +54,19 @@ const CORNER_OFFSETS = [
 
 /**
  * Works out the corners and edges of any set of hexes. The same hexes in the same order always give
- * the same numbering, so saved matches can refer to corners and edges by number.
+ * the same numbering, so saved matches can refer to corners and edges by number. Don't change the
+ * result, as it is shared.
  */
 export function layOut(hexes: Position[]): Layout {
+  const key = hexes.map(({ q, r }) => `${q},${r}`).join(' ');
+  if (latest?.key !== key) latest = { key, layout: workOutLayout(hexes) };
+  return latest.layout;
+}
+
+/** The rules ask for the same layout many times per move. */
+let latest: { key: string; layout: Layout } | undefined;
+
+function workOutLayout(hexes: Position[]): Layout {
   const corners: Corner[] = [];
   const edges: Edge[] = [];
   const cornerAt = new Map<string, number>();

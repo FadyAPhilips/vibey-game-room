@@ -4,7 +4,7 @@ import type { Hand, Move, View } from './index.ts';
 import { RESOURCES } from './map.ts';
 import { canPay, isFairTrade, type Reply, type Terms, type Trade } from './trade.ts';
 
-const NOTHING: Hand = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
+export const NOTHING: Hand = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
 /** The same trade, seen from the other side. */
 const flip = ({ give, get }: Terms): Terms => ({ give: get, get: give });
 
@@ -17,7 +17,7 @@ export const describeTrade = ({ seats: [from, to], give, get }: Trade, players: 
   `${players[from]} gave ${players[to]} ${listCards(give)} for ${listCards(get)}.`;
 
 /** One side of a trade. Each press adds a card. */
-function Side({
+export function Side({
   label,
   cards,
   limit,

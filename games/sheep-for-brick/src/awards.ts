@@ -1,0 +1,46 @@
+import type { State } from './index.ts';
+import { layOut } from './map.ts';
+
+const MIN_ROAD = 5;
+const MIN_ARMY = 3;
+
+/**
+ * The most connected roads a player has in one line, without using any road twice. An opponent's
+ * building ends the line.
+ */
+export function roadLengthOf(state: Pick<State, 'hexes' | 'roads' | 'buildings'>, seat: number) {
+  const { corners, edges } = layOut(state.hexes);
+  const used = new Set<number>();
+  const longestFrom = (corner: number): number => {
+    const building = state.buildings[corner];
+    if (used.size > 0 && building && building.seat !== seat) return 0;
+    let best = 0;
+    for (const edge of corners[corner]?.edges ?? []) {
+      if (state.roads[edge] !== seat || used.has(edge)) continue;
+      used.add(edge);
+      const next = edges[edge]?.ends.find((end) => end !== corner) as number;
+      best = Math.max(best, 1 + longestFrom(next));
+      used.delete(edge);
+    }
+    return best;
+  };
+  return Math.max(...corners.map((_, corner) => longestFrom(corner)));
+}
+
+/** The holder keeps it on a tie. If they lose it and several others tie, nobody has it. */
+export function updateLongestRoad(state: State) {
+  const lengths = state.hands.map((_, seat) => roadLengthOf(state, seat));
+  const longest = Math.max(MIN_ROAD, ...lengths);
+  const leaders = lengths.flatMap((length, seat) => (length === longest ? [seat] : []));
+  const holder = state.longestRoad ?? null;
+  if (holder !== null && leaders.includes(holder)) return;
+  state.longestRoad = leaders.length === 1 ? (leaders[0] as number) : null;
+}
+
+/** Called after this player's army grew. */
+export function updateLargestArmy(state: State, seat: number) {
+  const armyOf = (player: number) => state.knights?.[player] ?? 0;
+  const holder = state.largestArmy ?? null;
+  const toBeat = holder === null ? MIN_ARMY - 1 : armyOf(holder);
+  if (armyOf(seat) > toBeat) state.largestArmy = seat;
+}

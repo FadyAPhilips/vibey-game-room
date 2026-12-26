@@ -32,7 +32,7 @@ export interface Trade extends Terms {
   seats: [number, number];
 }
 
-function parseHand(input: unknown): Hand | undefined {
+export function parseHand(input: unknown): Hand | undefined {
   const hand = {} as Hand;
   for (const resource of RESOURCES) {
     const count = (input as Partial<Hand> | null)?.[resource];

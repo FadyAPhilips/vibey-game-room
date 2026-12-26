@@ -1,4 +1,6 @@
 import { type Browser, expect, type Page } from '@playwright/test';
+import { openDatabase } from '../apps/server/src/db/index.ts';
+import { DATABASE_URL } from './settings.ts';
 
 /** Opens a page as a new player, in a browser session of their own. */
 async function signUp(browser: Browser, name: string, path: string) {
@@ -30,4 +32,16 @@ export async function startMatch(browser: Browser, gameId: string) {
   const anaIsFirst = (await turn.textContent()) === 'Your turn';
   const [first, second] = anaIsFirst ? [ana, ben] : [ben, ana];
   return { ana, ben, first, second, link };
+}
+
+/** Sets up a position that would take a long time to reach. Reload the pages afterwards. */
+export async function editMatch<State>(link: string, change: (state: State) => void) {
+  const code = new URL(link).pathname.split('/').pop();
+  const { $client: client } = openDatabase(DATABASE_URL);
+  const current = 'FROM match WHERE room_code = $1 AND ended_at IS NULL';
+  const { rows } = await client.query(`SELECT id, state ${current}`, [code]);
+  if (rows.length !== 1) throw new Error(`No match in room ${code}.`);
+  change(rows[0].state);
+  await client.query('UPDATE match SET state = $1 WHERE id = $2', [rows[0].state, rows[0].id]);
+  await client.end();
 }

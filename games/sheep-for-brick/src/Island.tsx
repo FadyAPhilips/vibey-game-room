@@ -18,7 +18,7 @@ export function Island({
   onPick,
 }: {
   view: View;
-  spots: { piece: Piece; places: number[] } | null;
+  spots: { piece: Piece | 'robber'; places: number[] } | null;
   onPick: (place: number) => void;
 }) {
   const { hexes, ports, robber, buildings, roads } = view;
@@ -45,10 +45,21 @@ export function Island({
   };
   const describeCorner = (corner: Corner | undefined) =>
     corner?.hexes.map(describeHex).join(', ') ?? '';
-  const describe = (piece: Piece, place: number) =>
-    piece === 'road'
-      ? `between ${edges[place]?.ends.map((end) => describeCorner(corners[end])).join(' and ')}`
-      : `at ${describeCorner(corners[place])}`;
+  /** Beside the number, so both can be read. */
+  const besideToken = (hex: number) => {
+    const { x, y } = toScreen(centreOf(hexes[hex] ?? { q: 0, r: 0 }));
+    return { x: x + (hexes[hex]?.token ? 0.5 : 0), y: y + 0.1 };
+  };
+  const positionOf = (piece: Piece | 'robber', place: number) => {
+    if (piece === 'robber') return besideToken(place);
+    return piece === 'road' ? middleOf(place) : at(place);
+  };
+  const describe = (piece: Piece | 'robber', place: number) => {
+    if (piece === 'robber') return `Move the robber to ${describeHex(place)}`;
+    return piece === 'road'
+      ? `Build road between ${edges[place]?.ends.map((end) => describeCorner(corners[end])).join(' and ')}`
+      : `Build ${piece} at ${describeCorner(corners[place])}`;
+  };
 
   return (
     <div className="sfb-island" style={{ aspectRatio: `${width} / ${height}` }}>
@@ -151,13 +162,13 @@ export function Island({
       </svg>
 
       {spots?.places.map((place) => {
-        const { x, y } = spots.piece === 'road' ? middleOf(place) : at(place);
+        const { x, y } = positionOf(spots.piece, place);
         return (
           <button
             key={place}
             type="button"
             className="sfb-spot"
-            aria-label={`Build ${spots.piece} ${describe(spots.piece, place)}`}
+            aria-label={describe(spots.piece, place)}
             style={{
               left: `${((x - left) / width) * 100}%`,
               top: `${((y - top) / height) * 100}%`,

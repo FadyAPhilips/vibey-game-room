@@ -3,7 +3,7 @@
 Our own version of the classic island trading and building game, with the familiar resources and development cards. We use our own name, artwork and wording, never the original's.
 
 **Players:** 2 to 8, depending on the map
-**Status:** in progress. Playable so far: the regular map, setup, rolling, building, and trading with the bank and other players
+**Status:** the core game is playable with 2 to 4 players on the regular map. Still to come: lobby options and house rules, the turn timer, the expanded map and custom maps
 
 Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
@@ -178,7 +178,7 @@ Offers, discards and hidden cards already fit the engine, because several player
 
 1. Board, setup, rolling, building and bank trades on the regular map (done)
 2. Trading between players (done)
-3. Robber, development cards and winning: the first complete game
+3. Robber, development cards, longest road and largest army: the first complete game (done)
 4. Lobby options: points to win and house rules
 5. Turn timer
 6. Expanded map

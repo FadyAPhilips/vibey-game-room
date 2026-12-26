@@ -254,3 +254,33 @@
   justify-content: space-between;
   gap: 0.5rem;
 }
+.sfb-players small {
+  display: block;
+  font-weight: 400;
+}
+.sfb-award {
+  color: var(--accent);
+}
+.sfb-cards {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sfb-cards li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.4rem;
+  background: var(--card);
+  color: var(--ink);
+}
+.sfb-cards small {
+  display: block;
+}
+.sfb-points {
+  white-space: nowrap;
+}

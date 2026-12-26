@@ -54,9 +54,9 @@ The rules are in the [spec](games/sheep-for-brick.md).
 ### A. Finish the core rules
 
 - [x] Trading between players, including 2-player games
-- [ ] Robber, and discarding on a 7
-- [ ] Development cards
-- [ ] Longest road and largest army
+- [x] Robber, and discarding on a 7
+- [x] Development cards
+- [x] Longest road and largest army
 
 ### B. Game setup screen
 

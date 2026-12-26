@@ -1,10 +1,14 @@
 import type { BoardProps } from '@vibey/engine';
 import { useState } from 'react';
 import { colorOf, Icon } from './art.tsx';
+import { CardPanel, describePlayed } from './CardPanel.tsx';
+import { CARD_COST } from './cards.ts';
 import './board.css';
 import { Island } from './Island.tsx';
 import { COSTS, type Hand, type Move, type Piece, type View } from './index.ts';
 import { RESOURCES, type Resource } from './map.ts';
+import { DiscardForm, describeRobbery, VictimChoice } from './RobberPanel.tsx';
+import type { Target } from './robber.ts';
 import { describeTrade, OpenOffer, TradeForm } from './TradePanel.tsx';
 
 type Props = BoardProps<View, Move>;
@@ -13,13 +17,20 @@ const BUILDABLE: Piece[] = ['road', 'settlement', 'city'];
 export function Board({ view, seat, players, canAct, play }: Props) {
   const [chosen, setChosen] = useState<Piece | null>(null);
   const [isOffering, setIsOffering] = useState(false);
-  const { phase, spots, offer, lastTrade } = view;
+  /** The hex chosen for the robber, while deciding whom to rob there. */
+  const [target, setTarget] = useState<Target | null>(null);
+  const { phase, spots, offer, lastTrade, robbery, targets } = view;
+  const owed = phase.name === 'discarding' ? (phase.owed[seat] ?? 0) : 0;
   // Others can act too, to answer an offer, but only from the offer itself.
   const isMyTurn = canAct && seat === view.turn;
 
-  // While placing there is only one thing to build, so it is chosen already.
+  // While placing or using road building there is only one thing to build, so it is chosen already.
   const placing =
-    phase.name === 'placing' ? (phase.settlement === null ? 'settlement' : 'road') : null;
+    phase.name === 'roads' || (phase.name === 'placing' && phase.settlement !== null)
+      ? 'road'
+      : phase.name === 'placing'
+        ? 'settlement'
+        : null;
   const piece = placing ?? chosen;
   const canPlace = isMyTurn && piece !== null && spots[piece].length > 0;
 
@@ -29,12 +40,36 @@ export function Board({ view, seat, players, canAct, play }: Props) {
     play(piece === 'road' ? { type: 'road', edge: place } : { type: piece, corner: place });
   }
 
+  const isRobbing = isMyTurn && phase.name === 'robbing';
+  function rob(hex: number, victim: number | null) {
+    setTarget(null);
+    play({ type: 'robber', hex, victim });
+  }
+  function pickHex(hex: number) {
+    const picked = targets.find((option) => option.hex === hex);
+    if (picked && picked.victims.length > 1) setTarget(picked);
+    else rob(hex, picked?.victims[0] ?? null);
+  }
+
+  const places = isRobbing && !target ? targets.map(({ hex }) => hex) : null;
   return (
     <div className="sfb">
-      <Island view={view} spots={canPlace ? { piece, places: spots[piece] } : null} onPick={pick} />
+      {places ? (
+        <Island view={view} spots={{ piece: 'robber', places }} onPick={pickHex} />
+      ) : (
+        <Island
+          view={view}
+          spots={canPlace ? { piece, places: spots[piece] } : null}
+          onPick={pick}
+        />
+      )}
       <div className="sfb-side">
-        {isMyTurn && !offer && <p className="sfb-hint">{hintFor(view, canPlace ? piece : null)}</p>}
+        {isMyTurn && !offer && !target && owed === 0 && (
+          <p className="sfb-hint">{hintFor(view, canPlace ? piece : null)}</p>
+        )}
         {view.roll && <Roll roll={view.roll} players={players} />}
+        {view.played && <p>{describePlayed(view.played, players[view.turn])}</p>}
+        {robbery && <p>{describeRobbery(robbery, players)}</p>}
         {lastTrade && <p>{describeTrade(lastTrade, players)}</p>}
         {isMyTurn && phase.name === 'rolling' && (
           <button type="button" onClick={() => play({ type: 'roll' })}>
@@ -55,6 +90,23 @@ export function Board({ view, seat, players, canAct, play }: Props) {
           </ul>
         </section>
 
+        {owed > 0 && (
+          <DiscardForm
+            hand={view.hand}
+            owed={owed}
+            disabled={!canAct}
+            onSubmit={(cards) => play({ type: 'discard', cards })}
+          />
+        )}
+        {isRobbing && target && (
+          <VictimChoice
+            victims={target.victims}
+            players={players}
+            onChoose={(victim) => rob(target.hex, victim)}
+            onBack={() => setTarget(null)}
+          />
+        )}
+        <CardPanel view={view} seat={seat} canAct={canAct} play={play} />
         {offer && (
           <OpenOffer
             key={offer.id}
@@ -92,6 +144,17 @@ export function Board({ view, seat, players, canAct, play }: Props) {
                   <Cost cost={COSTS[option]} />
                 </button>
               ))}
+              <button
+                type="button"
+                disabled={!view.canBuyCard}
+                onClick={() => {
+                  setChosen(null);
+                  play({ type: 'buy' });
+                }}
+              >
+                <span>Development card</span>
+                <Cost cost={CARD_COST} />
+              </button>
             </section>
             <button
               type="button"
@@ -123,6 +186,11 @@ export function Board({ view, seat, players, canAct, play }: Props) {
 
 function hintFor({ phase }: View, piece: Piece | null) {
   if (phase.name === 'rolling') return 'Roll to start your turn.';
+  if (phase.name === 'robbing') return 'Move the robber to another hex, and steal a card there.';
+  if (phase.name === 'discarding') return null;
+  if (phase.name === 'roads') {
+    return phase.left === 2 ? 'Place 2 free roads.' : 'Place 1 more free road.';
+  }
   if (phase.name === 'building') {
     return piece ? `Choose where to build your ${piece}.` : 'Build, trade, or end your turn.';
   }
@@ -169,7 +237,7 @@ function Roll({
         {gained.length > 0
           ? gained.join(' ')
           : sum === 7
-            ? "Nothing happens on a 7 yet: the robber isn't in this version."
+            ? 'The robber moves, and anyone with more than 7 cards discards half.'
             : 'Nobody got anything.'}
       </p>
     </section>
@@ -222,24 +290,66 @@ function Players({ view, seat, players }: { view: View; seat: number; players: s
           <th scope="col">Player</th>
           <th scope="col">Points</th>
           <th scope="col">Cards</th>
+          <th scope="col" title="Development cards">
+            Dev
+          </th>
         </tr>
       </thead>
       <tbody>
-        {view.players.map(({ points, cards }, player) => (
+        {view.players.map(({ points, cards, developmentCards, knights, roadLength }, player) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: seats never move
           <tr key={player} className={player === view.turn ? 'sfb-turn' : undefined}>
             <th scope="row">
               <span className="sfb-swatch" style={{ background: colorOf(player) }} />
               {players[player]}
               {player === seat && ' (you)'}
+              <small>
+                <Award
+                  label="Road"
+                  title="Longest road"
+                  count={roadLength}
+                  isHolder={view.longestRoad === player}
+                />
+                {' · '}
+                <Award
+                  label="Knights"
+                  title="Largest army"
+                  count={knights}
+                  isHolder={view.largestArmy === player}
+                />
+              </small>
             </th>
-            <td>
+            <td className="sfb-points">
               {points} of {view.target}
             </td>
             <td>{cards}</td>
+            <td>{developmentCards}</td>
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** Holding an award is worth 2 points, so it stands out. */
+function Award({
+  label,
+  title,
+  count,
+  isHolder,
+}: {
+  label: string;
+  title: string;
+  count: number;
+  isHolder: boolean;
+}) {
+  return isHolder ? (
+    <strong className="sfb-award">
+      {title} {count}
+    </strong>
+  ) : (
+    <span>
+      {label} {count}
+    </span>
   );
 }
