@@ -1,0 +1,211 @@
+import { useState } from 'react';
+import { Icon } from './art.tsx';
+import type { Hand, Move, View } from './index.ts';
+import { RESOURCES } from './map.ts';
+import { canPay, isFairTrade, type Reply, type Terms, type Trade } from './trade.ts';
+
+const NOTHING: Hand = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
+/** The same trade, seen from the other side. */
+const flip = ({ give, get }: Terms): Terms => ({ give: get, get: give });
+
+export const listCards = (hand: Hand) =>
+  RESOURCES.flatMap((resource) => (hand[resource] ? [`${hand[resource]} ${resource}`] : [])).join(
+    ', ',
+  );
+
+export const describeTrade = ({ seats: [from, to], give, get }: Trade, players: string[]) =>
+  `${players[from]} gave ${players[to]} ${listCards(give)} for ${listCards(get)}.`;
+
+/** One side of a trade. Each press adds a card. */
+function Side({
+  label,
+  cards,
+  limit,
+  blocked,
+  onChange,
+}: {
+  label: string;
+  cards: Hand;
+  limit?: Hand;
+  blocked: Hand;
+  onChange: (cards: Hand) => void;
+}) {
+  return (
+    <fieldset className="sfb-offer-side">
+      <legend>{label}</legend>
+      {RESOURCES.map((resource) => (
+        <button
+          key={resource}
+          type="button"
+          className={cards[resource] > 0 ? 'sfb-picked' : undefined}
+          aria-label={`${label}: add 1 ${resource}, now ${cards[resource]}`}
+          disabled={blocked[resource] > 0 || cards[resource] >= (limit?.[resource] ?? 19)}
+          onClick={() => onChange({ ...cards, [resource]: cards[resource] + 1 })}
+        >
+          <Icon resource={resource} />
+          <strong>{cards[resource]}</strong>
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Puts a trade together, from the point of view of whoever is filling it in. */
+export function TradeForm({
+  hand,
+  start,
+  submitLabel,
+  onSubmit,
+  onClose,
+}: {
+  hand: Hand;
+  start?: Terms;
+  submitLabel: string;
+  onSubmit: (terms: Terms) => void;
+  onClose: () => void;
+}) {
+  const [terms, setTerms] = useState<Terms>(start ?? { give: NOTHING, get: NOTHING });
+  const { give, get } = terms;
+  return (
+    <section aria-label="Your offer" className="sfb-offer">
+      <Side
+        label="You give"
+        cards={give}
+        limit={hand}
+        blocked={get}
+        onChange={(cards) => setTerms({ give: cards, get })}
+      />
+      <Side
+        label="You get"
+        cards={get}
+        blocked={give}
+        onChange={(cards) => setTerms({ give, get: cards })}
+      />
+      <div className="sfb-buttons">
+        <button
+          type="button"
+          disabled={!isFairTrade(terms) || !canPay(hand, give)}
+          onClick={() => onSubmit(terms)}
+        >
+          {submitLabel}
+        </button>
+        <button
+          type="button"
+          className="quiet"
+          onClick={() => setTerms({ give: NOTHING, get: NOTHING })}
+        >
+          Clear
+        </button>
+        <button type="button" className="quiet" onClick={onClose}>
+          Back
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** The open offer, with whatever this player can do about it. */
+export function OpenOffer({
+  view,
+  offer,
+  seat,
+  players,
+  canAct,
+  play,
+}: {
+  view: View;
+  offer: NonNullable<View['offer']>;
+  seat: number;
+  players: string[];
+  canAct: boolean;
+  play: (move: Move) => void;
+}) {
+  const [isCountering, setIsCountering] = useState(false);
+  const isMine = seat === view.turn;
+  const { give, get } = isMine ? offer : flip(offer);
+  const canReply = canAct && !isMine && !offer.replies[seat];
+  const answer = (reply: Reply) => play({ type: 'reply', offer: offer.id, reply });
+
+  if (canReply && isCountering) {
+    return (
+      <TradeForm
+        hand={view.hand}
+        start={{ give, get }}
+        submitLabel="Suggest this"
+        onSubmit={(terms) => answer({ type: 'counter', terms: flip(terms) })}
+        onClose={() => setIsCountering(false)}
+      />
+    );
+  }
+  return (
+    <section aria-label="Trade offer" className="sfb-offer">
+      <h3>{isMine ? 'Your offer' : `${players[view.turn]} offers a trade`}</h3>
+      <p>
+        You give <strong>{listCards(give)}</strong> and get <strong>{listCards(get)}</strong>.
+      </p>
+      {canReply && (
+        <>
+          {!canPay(view.hand, give) && (
+            <p>You don't have those cards, but you can suggest a change.</p>
+          )}
+          <div className="sfb-buttons">
+            <button
+              type="button"
+              disabled={!canPay(view.hand, give)}
+              onClick={() => answer({ type: 'accept' })}
+            >
+              Accept
+            </button>
+            <button type="button" onClick={() => answer({ type: 'decline' })}>
+              Decline
+            </button>
+            <button type="button" className="quiet" onClick={() => setIsCountering(true)}>
+              Suggest a change
+            </button>
+          </div>
+        </>
+      )}
+      <ul className="sfb-replies">
+        {offer.replies.map((reply, player) => {
+          if (player === view.turn || (player === seat && !reply)) return null;
+          const name = player === seat ? 'You' : players[player];
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: seats never move
+            <li key={player}>
+              <span>{describeReply(name ?? '', reply, isMine)}</span>
+              {isMine && reply && reply.type !== 'decline' && (
+                <button
+                  type="button"
+                  disabled={!canAct}
+                  onClick={() => play({ type: 'deal', offer: offer.id, seat: player })}
+                >
+                  Trade with {name}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {isMine && (
+        <button
+          type="button"
+          className="quiet"
+          disabled={!canAct}
+          onClick={() => play({ type: 'cancel', offer: offer.id })}
+        >
+          Withdraw offer
+        </button>
+      )}
+    </section>
+  );
+}
+
+function describeReply(name: string, reply: Reply | null, isMine: boolean) {
+  if (!reply) return `${name}: no answer yet`;
+  if (reply.type === 'accept') return `${name} accepted`;
+  if (reply.type === 'decline') return `${name} declined`;
+  const { give, get } = reply.terms;
+  return isMine
+    ? `${name} suggests: you give ${listCards(give)} and get ${listCards(get)}`
+    : `${name} suggested ${listCards(get)} for ${listCards(give)}`;
+}

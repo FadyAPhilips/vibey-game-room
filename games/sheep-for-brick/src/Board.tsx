@@ -5,19 +5,23 @@ import './board.css';
 import { Island } from './Island.tsx';
 import { COSTS, type Hand, type Move, type Piece, type View } from './index.ts';
 import { RESOURCES, type Resource } from './map.ts';
+import { describeTrade, OpenOffer, TradeForm } from './TradePanel.tsx';
 
 type Props = BoardProps<View, Move>;
 const BUILDABLE: Piece[] = ['road', 'settlement', 'city'];
 
 export function Board({ view, seat, players, canAct, play }: Props) {
   const [chosen, setChosen] = useState<Piece | null>(null);
-  const { phase, spots } = view;
+  const [isOffering, setIsOffering] = useState(false);
+  const { phase, spots, offer, lastTrade } = view;
+  // Others can act too, to answer an offer, but only from the offer itself.
+  const isMyTurn = canAct && seat === view.turn;
 
   // While placing there is only one thing to build, so it is chosen already.
   const placing =
     phase.name === 'placing' ? (phase.settlement === null ? 'settlement' : 'road') : null;
   const piece = placing ?? chosen;
-  const canPlace = canAct && piece !== null && spots[piece].length > 0;
+  const canPlace = isMyTurn && piece !== null && spots[piece].length > 0;
 
   function pick(place: number) {
     if (!piece) return;
@@ -29,9 +33,10 @@ export function Board({ view, seat, players, canAct, play }: Props) {
     <div className="sfb">
       <Island view={view} spots={canPlace ? { piece, places: spots[piece] } : null} onPick={pick} />
       <div className="sfb-side">
-        {canAct && <p className="sfb-hint">{hintFor(view, canPlace ? piece : null)}</p>}
+        {isMyTurn && !offer && <p className="sfb-hint">{hintFor(view, canPlace ? piece : null)}</p>}
         {view.roll && <Roll roll={view.roll} players={players} />}
-        {canAct && phase.name === 'rolling' && (
+        {lastTrade && <p>{describeTrade(lastTrade, players)}</p>}
+        {isMyTurn && phase.name === 'rolling' && (
           <button type="button" onClick={() => play({ type: 'roll' })}>
             Roll the dice
           </button>
@@ -50,7 +55,29 @@ export function Board({ view, seat, players, canAct, play }: Props) {
           </ul>
         </section>
 
-        {canAct && phase.name === 'building' && (
+        {offer && (
+          <OpenOffer
+            key={offer.id}
+            view={view}
+            offer={offer}
+            seat={seat}
+            players={players}
+            canAct={canAct}
+            play={play}
+          />
+        )}
+        {isMyTurn && phase.name === 'building' && !offer && isOffering && (
+          <TradeForm
+            hand={view.hand}
+            submitLabel="Make offer"
+            onSubmit={(terms) => {
+              setIsOffering(false);
+              play({ type: 'offer', terms });
+            }}
+            onClose={() => setIsOffering(false)}
+          />
+        )}
+        {isMyTurn && phase.name === 'building' && !offer && !isOffering && (
           <>
             <section aria-label="Build" className="sfb-build">
               {BUILDABLE.map((option) => (
@@ -66,6 +93,15 @@ export function Board({ view, seat, players, canAct, play }: Props) {
                 </button>
               ))}
             </section>
+            <button
+              type="button"
+              onClick={() => {
+                setChosen(null);
+                setIsOffering(true);
+              }}
+            >
+              {players.length === 2 ? `Trade with ${players[1 - seat]}` : 'Trade with players'}
+            </button>
             <BankTrade view={view} play={play} />
             <button
               type="button"
@@ -88,9 +124,7 @@ export function Board({ view, seat, players, canAct, play }: Props) {
 function hintFor({ phase }: View, piece: Piece | null) {
   if (phase.name === 'rolling') return 'Roll to start your turn.';
   if (phase.name === 'building') {
-    return piece
-      ? `Choose where to build your ${piece}.`
-      : 'Build, trade with the bank, or end your turn.';
+    return piece ? `Choose where to build your ${piece}.` : 'Build, trade, or end your turn.';
   }
   if (phase.settlement !== null) return 'Now place a road beside it.';
   return phase.round === 1
@@ -148,6 +182,7 @@ function BankTrade({ view: { hand, rates, bank }, play }: { view: View; play: Pr
   const isPossible = give !== get && hand[give] >= rates[give] && bank[get] > 0;
   return (
     <section aria-label="Trade with the bank" className="sfb-trade">
+      <h3>Trade with the bank</h3>
       <label>
         Give
         <select value={give} onChange={(event) => setGive(event.target.value as Resource)}>

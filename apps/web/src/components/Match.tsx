@@ -36,5 +36,7 @@ function statusOf({ players, seat, active, winners, leftBy, paused, ended }: Mat
   if (winners?.includes(seat)) return winners.length > 1 ? 'You share the win!' : 'You won!';
   if (winners) return `${nameAll(winners)} won`;
   if (ended) return 'Match ended early';
+  // Several players can act at once, for example to answer a trade.
+  if (active.includes(seat) && active.length > 1) return 'You can act now';
   return active.includes(seat) ? 'Your turn' : `Waiting for ${nameAll(active)}`;
 }

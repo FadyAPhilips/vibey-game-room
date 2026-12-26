@@ -3,7 +3,7 @@
 Our own version of the classic island trading and building game, with the familiar resources and development cards. We use our own name, artwork and wording, never the original's.
 
 **Players:** 2 to 8, depending on the map
-**Status:** in progress. Playable so far: the regular map, setup, rolling, building and trading with the bank
+**Status:** in progress. Playable so far: the regular map, setup, rolling, building, and trading with the bank and other players
 
 Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
@@ -98,7 +98,8 @@ You cannot build a road past an opponent's settlement or city.
 ### Trading
 
 - **With the bank:** 4 of one resource for 1 of another, or 3:1 or 2:1 if you have a building on that port.
-- **With players:** only the player whose turn it is can trade, and always as one side of the deal. They make an offer, and the others accept, decline or suggest a change. They then choose whom to trade with.
+- **With players:** only the player whose turn it is can trade, and always as one side of the deal. They make an offer, and the others accept, decline or suggest a change. They then choose whom to trade with. With 2 players there is no choice to make, so accepting completes the trade.
+- An offer cannot be edited, and each player answers it once. Building, trading with the bank or ending the turn withdraws it.
 - Both sides must give something, and not the same resource. Development cards cannot be traded.
 
 ### Rolling a 7
@@ -176,7 +177,7 @@ Offers, discards and hidden cards already fit the engine, because several player
 ## Order of work
 
 1. Board, setup, rolling, building and bank trades on the regular map (done)
-2. Trading between players
+2. Trading between players (done)
 3. Robber, development cards and winning: the first complete game
 4. Lobby options: points to win and house rules
 5. Turn timer

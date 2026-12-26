@@ -192,6 +192,102 @@ test('the bank trades 4 for 1, or better with a building on a port', () => {
   expect(() => trade(state, 'ore', 'wood')).toThrow('You need 2 ore');
 });
 
+const some = (cards: Partial<Hand>): Hand => ({
+  wood: 0,
+  brick: 0,
+  sheep: 0,
+  wheat: 0,
+  ore: 0,
+  ...cards,
+});
+const act = (state: State, seat: number, move: unknown) =>
+  playMove(game, state, seat, move, seeded(1));
+const reply = (state: State, seat: number, answer: unknown) =>
+  act(state, seat, { type: 'reply', offer: state.offer?.id, reply: answer });
+/** Seat 0 offers 2 sheep for 1 brick. Everyone starts with 5 of each card. */
+function offered(playerCount: number) {
+  const state = sandbox();
+  state.hands = Array.from({ length: playerCount }, () => structuredClone(state.hands[0] as Hand));
+  return act(state, 0, {
+    type: 'offer',
+    terms: { give: some({ sheep: 2 }), get: some({ brick: 1 }) },
+  });
+}
+
+test('with two players, accepting an offer completes the trade', () => {
+  const state = offered(2);
+  expect(game.active(state)).toEqual([0, 1]);
+  const traded = reply(state, 1, { type: 'accept' });
+  expect(traded.hands[0]).toMatchObject({ sheep: 3, brick: 6 });
+  expect(traded.hands[1]).toMatchObject({ sheep: 7, brick: 4 });
+  expect(traded).toMatchObject({ offer: null, lastTrade: { seats: [0, 1] } });
+  expect(game.active(traded)).toEqual([0]);
+});
+
+test('with more players, the one whose turn it is chooses among the answers', () => {
+  let state = offered(4);
+  state = reply(state, 1, { type: 'accept' });
+  state = reply(state, 2, { type: 'decline' });
+  expect(game.active(state)).toEqual([0, 3]);
+  const terms = { give: some({ sheep: 1 }), get: some({ brick: 1 }) };
+  state = reply(state, 3, { type: 'counter', terms });
+  expect(state.hands[0]).toMatchObject({ sheep: 5, brick: 5 });
+
+  const deal = (seat: number) => act(state, 0, { type: 'deal', offer: state.offer?.id, seat });
+  expect(() => deal(2)).toThrow("hasn't agreed");
+  expect(deal(1).hands.map((hand) => hand.sheep)).toEqual([3, 7, 5, 5]);
+  expect(deal(3).hands.map((hand) => hand.sheep)).toEqual([4, 5, 5, 6]);
+});
+
+test('others can only answer the open offer, once', () => {
+  const state = offered(3);
+  for (const move of [
+    { type: 'end' },
+    { type: 'trade', give: 'ore', get: 'wood' },
+    { type: 'cancel', offer: state.offer?.id },
+  ]) {
+    expect(() => act(state, 1, move)).toThrow("It isn't your turn.");
+  }
+  expect(() => reply(state, 0, { type: 'accept' })).toThrow("can't answer your own");
+  const answered = reply(state, 1, { type: 'decline' });
+  expect(() => reply(answered, 1, { type: 'accept' })).toThrow("It isn't your turn.");
+
+  // An answer to an earlier offer must not count for the next one.
+  const terms = { give: some({ ore: 1 }), get: some({ wood: 5 }) };
+  const next = playMove(game, state, 0, { type: 'offer', terms }, seeded(2));
+  const late = { type: 'reply', offer: state.offer?.id, reply: { type: 'accept' } };
+  expect(() => act(next, 1, late)).toThrow('no longer open');
+  // Carrying on with the turn withdraws the offer.
+  expect(act(state, 0, { type: 'end' }).offer).toBeNull();
+});
+
+test('trades need real cards, given by both sides', () => {
+  const state = offered(2);
+  const offer = (give: unknown, get: unknown) =>
+    act(state, 0, { type: 'offer', terms: { give, get } });
+  expect(() => offer(some({ sheep: 6 }), some({ brick: 1 }))).toThrow("doesn't have those cards");
+  expect(() => offer(some({ sheep: 1 }), some({}))).toThrow('Both sides must give');
+  expect(() => offer(some({ sheep: 2 }), some({ sheep: 1 }))).toThrow('Both sides must give');
+  for (const bad of [null, {}, some({ sheep: -1 }), some({ sheep: 0.5 })]) {
+    expect(() => offer(bad, some({ brick: 1 }))).toThrow("isn't a valid move");
+  }
+  state.hands[1] = some({ wood: 1 });
+  expect(() => reply(state, 1, { type: 'accept' })).toThrow("You don't have those cards.");
+  const terms = { give: some({ sheep: 1 }), get: some({ wood: 2 }) };
+  expect(() => reply(state, 1, { type: 'counter', terms })).toThrow("You don't have those cards.");
+  expect(() => act({ ...state, phase: { name: 'rolling' } }, 0, { type: 'offer', terms })).toThrow(
+    "can't trade now",
+  );
+});
+
+test('a match saved before player trading existed carries on', () => {
+  const { offer: _, lastTrade: __, ...saved } = placeAll();
+  expect(game.active(saved)).toEqual([0]);
+  const rolled = play(saved, { type: 'roll' });
+  expect(game.viewFor(rolled, 1).hand).toEqual(rolled.hands[1]);
+  expect(play(rolled, { type: 'end' }).turn).toBe(1);
+});
+
 test('a turn is roll, then build, then end', () => {
   const state = placeAll();
   expect(() => play(state, { type: 'end' })).toThrow("can't end your turn yet");
@@ -222,12 +318,30 @@ test('players see their own cards, but only how many the others hold', () => {
   expect(view.players[1]?.cards).toBe(7);
 });
 
+/** Offers a random card for another. Whoever can pay accepts. */
+function tryTrade(state: State, random: Random) {
+  const [give, get] = random.shuffle(RESOURCES) as [keyof Hand, keyof Hand];
+  if (!state.hands[state.turn]?.[give]) return state;
+  let next = play(
+    state,
+    { type: 'offer', terms: { give: some({ [give]: 1 }), get: some({ [get]: 1 }) } },
+    random,
+  );
+  const other = state.hands.findIndex((hand, seat) => seat !== state.turn && hand[get] > 0);
+  if (other < 0) return next;
+  next = reply(next, other, { type: 'accept' });
+  return next.offer
+    ? play(next, { type: 'deal', offer: next.offer.id, seat: other }, random)
+    : next;
+}
+
 test('whole games keep to the rules all the way to a win', () => {
   let finished = 0;
   for (let seed = 0; seed < 12; seed++) {
     const random = seeded(seed);
     let state = start(2 + (seed % 3), seed);
     for (let turn = 0; turn < 1500 && !game.winners(state); turn++) {
+      if (state.phase.name === 'building' && random.int(4) === 0) state = tryTrade(state, random);
       const at = spots(state);
       const choices: Move[] = [
         ...at.city.map((corner): Move => ({ type: 'city', corner })),

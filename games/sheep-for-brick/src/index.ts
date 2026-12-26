@@ -1,5 +1,13 @@
 import { type Game, IllegalMove } from '@vibey/engine';
 import { createRegularMap, type Hex, layOut, type Port, RESOURCES, type Resource } from './map.ts';
+import {
+  applyTradeMove,
+  type Offer,
+  parseTradeMove,
+  type Trade,
+  type TradeMove,
+  waitingFor,
+} from './trade.ts';
 
 export type Hand = Record<Resource, number>;
 export type Piece = 'road' | 'settlement' | 'city';
@@ -35,6 +43,10 @@ interface Table {
   target: number;
   /** The latest roll, and what it gave each seat. */
   roll: { dice: [number, number]; gains: Hand[] } | null;
+  /** The offer players are answering. Matches saved by version 1 have neither of these. */
+  offer?: Offer | null;
+  /** The latest trade between players this turn. */
+  lastTrade?: Trade | null;
 }
 
 export interface State extends Table {
@@ -46,7 +58,8 @@ export type Move =
   | { type: 'road'; edge: number }
   /** With the bank, at the player's best rate. */
   | { type: 'trade'; give: Resource; get: Resource }
-  | { type: 'roll' | 'end' };
+  | { type: 'roll' | 'end' }
+  | TradeMove;
 
 export interface View extends Table {
   hand: Hand;
@@ -233,10 +246,10 @@ export const sheepForBrick: Game<State, Move, View> = {
   id: 'sheep-for-brick',
   name: 'Sheep for Brick',
   description:
-    'Settle an island and build your way to 10 points. Early version: no trading between players, robber or development cards yet.',
+    'Settle an island and build your way to 10 points. Early version: no robber or development cards yet.',
   minPlayers: 2,
   maxPlayers: 4,
-  version: 1,
+  version: 2,
 
   setup(playerCount, random) {
     const { hexes, ports } = createRegularMap(random);
@@ -253,10 +266,12 @@ export const sheepForBrick: Game<State, Move, View> = {
       turn: 0,
       target: 10,
       roll: null,
+      offer: null,
+      lastTrade: null,
     };
   },
 
-  active: (state) => (winners(state) ? [] : [state.turn]),
+  active: (state) => (winners(state) ? [] : [state.turn, ...waitingFor(state)]),
 
   parseMove(input) {
     const { type, corner, edge, give, get } = (input ?? {}) as Record<string, unknown>;
@@ -266,10 +281,23 @@ export const sheepForBrick: Game<State, Move, View> = {
     if ((type === 'settlement' || type === 'city') && typeof corner === 'number') {
       return { type, corner };
     }
+    return parseTradeMove(input);
   },
 
   applyMove(before, seat, move, random) {
     const state = structuredClone(before);
+    if (
+      move.type === 'offer' ||
+      move.type === 'reply' ||
+      move.type === 'deal' ||
+      move.type === 'cancel'
+    ) {
+      applyTradeMove(state, seat, move, random);
+      return state;
+    }
+    // Others may only answer an offer. Doing anything else on your turn withdraws yours.
+    if (seat !== state.turn) throw new IllegalMove("It isn't your turn.");
+    state.offer = null;
     switch (move.type) {
       case 'roll': {
         if (state.phase.name !== 'rolling') throw new IllegalMove("You can't roll now.");
@@ -282,6 +310,7 @@ export const sheepForBrick: Game<State, Move, View> = {
         if (state.phase.name !== 'building') throw new IllegalMove("You can't end your turn yet.");
         state.turn = (state.turn + 1) % state.hands.length;
         state.phase = { name: 'rolling' };
+        state.lastTrade = null;
         break;
       case 'trade':
         tradeWithBank(state, seat, move.give, move.get);
