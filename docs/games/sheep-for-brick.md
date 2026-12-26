@@ -170,7 +170,7 @@ More ideas from the group will be added here.
 - Options the host sets in the room, checked on the server and saved with the match
 - A player limit that depends on the chosen map, up to 8
 - A timer that runs on the server and carries on correctly after a pause or restart
-- A game log, with entries that only some players can see
+- A game log, with entries that only some players can see (done, as part of this game)
 
 Offers, discards and hidden cards already fit the engine, because several players can act at once and each is sent only their own view.
 

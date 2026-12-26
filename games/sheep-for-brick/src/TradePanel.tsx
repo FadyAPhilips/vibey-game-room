@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Icon } from './art.tsx';
 import type { Hand, Move, View } from './index.ts';
-import { RESOURCES } from './map.ts';
-import { canPay, isFairTrade, type Reply, type Terms, type Trade } from './trade.ts';
+import { RESOURCES, type Resource } from './map.ts';
+import { canPay, isFairTrade, type Reply, type Terms } from './trade.ts';
 
 export const NOTHING: Hand = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
 /** The same trade, seen from the other side. */
@@ -12,9 +12,6 @@ export const listCards = (hand: Hand) =>
   RESOURCES.flatMap((resource) => (hand[resource] ? [`${hand[resource]} ${resource}`] : [])).join(
     ', ',
   );
-
-export const describeTrade = ({ seats: [from, to], give, get }: Trade, players: string[]) =>
-  `${players[from]} gave ${players[to]} ${listCards(give)} for ${listCards(get)}.`;
 
 /** One side of a trade. Each press adds a card. */
 export function Side({
@@ -31,7 +28,7 @@ export function Side({
   onChange: (cards: Hand) => void;
 }) {
   return (
-    <fieldset className="sfb-offer-side">
+    <fieldset className="sfb-side">
       <legend>{label}</legend>
       {RESOURCES.map((resource) => (
         <button
@@ -51,23 +48,25 @@ export function Side({
 }
 
 /** Puts a trade together, from the point of view of whoever is filling it in. */
-export function TradeForm({
+function TradeForm({
   hand,
   start,
   submitLabel,
+  disabled,
   onSubmit,
   onClose,
 }: {
   hand: Hand;
   start?: Terms;
   submitLabel: string;
+  disabled: boolean;
   onSubmit: (terms: Terms) => void;
   onClose: () => void;
 }) {
   const [terms, setTerms] = useState<Terms>(start ?? { give: NOTHING, get: NOTHING });
   const { give, get } = terms;
   return (
-    <section aria-label="Your offer" className="sfb-offer">
+    <>
       <Side
         label="You give"
         cards={give}
@@ -84,7 +83,7 @@ export function TradeForm({
       <div className="sfb-buttons">
         <button
           type="button"
-          disabled={!isFairTrade(terms) || !canPay(hand, give)}
+          disabled={disabled || !isFairTrade(terms) || !canPay(hand, give)}
           onClick={() => onSubmit(terms)}
         >
           {submitLabel}
@@ -97,9 +96,86 @@ export function TradeForm({
           Clear
         </button>
         <button type="button" className="quiet" onClick={onClose}>
-          Back
+          Close
         </button>
       </div>
+    </>
+  );
+}
+
+/** Trading with the other players or the bank, for the player whose turn it is. */
+export function TradePanel({
+  view,
+  canAct,
+  offerLabel,
+  play,
+  onOffer,
+  onClose,
+}: {
+  view: View;
+  canAct: boolean;
+  offerLabel: string;
+  play: (move: Move) => void;
+  onOffer: (terms: Terms) => void;
+  onClose: () => void;
+}) {
+  return (
+    <section aria-label="Trade" className="sfb-panel">
+      <h3>Trade with players</h3>
+      <TradeForm
+        hand={view.hand}
+        submitLabel={offerLabel}
+        disabled={!canAct}
+        onSubmit={onOffer}
+        onClose={onClose}
+      />
+      <BankTrade view={view} canAct={canAct} play={play} />
+    </section>
+  );
+}
+
+function BankTrade({
+  view: { hand, rates, bank },
+  canAct,
+  play,
+}: {
+  view: View;
+  canAct: boolean;
+  play: (move: Move) => void;
+}) {
+  const [give, setGive] = useState<Resource>('wood');
+  const [get, setGet] = useState<Resource>('brick');
+  const isPossible = give !== get && hand[give] >= rates[give] && bank[get] > 0;
+  return (
+    <section aria-label="Trade with the bank" className="sfb-bank">
+      <h3>Trade with the bank</h3>
+      <label>
+        Give
+        <select value={give} onChange={(event) => setGive(event.target.value as Resource)}>
+          {RESOURCES.map((resource) => (
+            <option key={resource} value={resource}>
+              {rates[resource]} {resource}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Get
+        <select value={get} onChange={(event) => setGet(event.target.value as Resource)}>
+          {RESOURCES.map((resource) => (
+            <option key={resource} value={resource}>
+              1 {resource}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        disabled={!canAct || !isPossible}
+        onClick={() => play({ type: 'trade', give, get })}
+      >
+        Swap
+      </button>
     </section>
   );
 }
@@ -123,22 +199,26 @@ export function OpenOffer({
   const [isCountering, setIsCountering] = useState(false);
   const isMine = seat === view.turn;
   const { give, get } = isMine ? offer : flip(offer);
-  const canReply = canAct && !isMine && !offer.replies[seat];
+  const canReply = !isMine && !offer.replies[seat];
   const answer = (reply: Reply) => play({ type: 'reply', offer: offer.id, reply });
 
   if (canReply && isCountering) {
     return (
-      <TradeForm
-        hand={view.hand}
-        start={{ give, get }}
-        submitLabel="Suggest this"
-        onSubmit={(terms) => answer({ type: 'counter', terms: flip(terms) })}
-        onClose={() => setIsCountering(false)}
-      />
+      <section aria-label="Trade offer" className="sfb-panel">
+        <h3>Suggest a change</h3>
+        <TradeForm
+          hand={view.hand}
+          start={{ give, get }}
+          submitLabel="Suggest this"
+          disabled={!canAct}
+          onSubmit={(suggested) => answer({ type: 'counter', terms: flip(suggested) })}
+          onClose={() => setIsCountering(false)}
+        />
+      </section>
     );
   }
   return (
-    <section aria-label="Trade offer" className="sfb-offer">
+    <section aria-label="Trade offer" className="sfb-panel">
       <h3>{isMine ? 'Your offer' : `${players[view.turn]} offers a trade`}</h3>
       <p>
         You give <strong>{listCards(give)}</strong> and get <strong>{listCards(get)}</strong>.
@@ -151,12 +231,12 @@ export function OpenOffer({
           <div className="sfb-buttons">
             <button
               type="button"
-              disabled={!canPay(view.hand, give)}
+              disabled={!canAct || !canPay(view.hand, give)}
               onClick={() => answer({ type: 'accept' })}
             >
               Accept
             </button>
-            <button type="button" onClick={() => answer({ type: 'decline' })}>
+            <button type="button" disabled={!canAct} onClick={() => answer({ type: 'decline' })}>
               Decline
             </button>
             <button type="button" className="quiet" onClick={() => setIsCountering(true)}>

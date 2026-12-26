@@ -1,5 +1,6 @@
-import { Link, Route, Routes } from 'react-router';
+import { Outlet, Route, Routes } from 'react-router';
 import { auth } from './auth.ts';
+import { TopBar } from './components/TopBar.tsx';
 import { GameMenu } from './pages/GameMenu.tsx';
 import { Launcher } from './pages/Launcher.tsx';
 import { Room } from './pages/Room.tsx';
@@ -23,23 +24,24 @@ export function App() {
   if (!session) return <SignIn />;
 
   return (
+    <Routes>
+      <Route element={<Page />}>
+        <Route path="/" element={<Launcher />} />
+        <Route path="/games/:gameId" element={<GameMenu />} />
+        <Route path="*" element={<p>Page not found.</p>} />
+      </Route>
+      {/* A room has its own top bar, and uses the whole screen during a match. */}
+      <Route path="/rooms/:code" element={<Room userId={session.user.id} />} />
+    </Routes>
+  );
+}
+
+function Page() {
+  return (
     <>
-      <header className="topbar">
-        <Link to="/" className="brand">
-          Vibey Game Room
-        </Link>
-        <span>{session.user.name}</span>
-        <button type="button" className="quiet" onClick={() => auth.signOut()}>
-          Sign out
-        </button>
-      </header>
+      <TopBar />
       <main>
-        <Routes>
-          <Route path="/" element={<Launcher />} />
-          <Route path="/games/:gameId" element={<GameMenu />} />
-          <Route path="/rooms/:code" element={<Room userId={session.user.id} />} />
-          <Route path="*" element={<p>Page not found.</p>} />
-        </Routes>
+        <Outlet />
       </main>
     </>
   );

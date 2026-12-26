@@ -85,7 +85,9 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [ ] Choose a style
 - [ ] Richer hexes, sea, pieces and cards
 - [ ] Animations for dice, cards being dealt, building and the robber
-- [ ] Bigger board with less scrolling, and a better phone layout
+- [x] Full-screen board, player cards, game log and a phone layout
+- [ ] Show your cards as a hand of cards
+- [ ] Profile pictures
 - [ ] Sounds, with a mute button
 
 ## Later

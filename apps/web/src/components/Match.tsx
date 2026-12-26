@@ -5,26 +5,27 @@ export function Match({
   gameId,
   match,
   disabled,
+  showLog,
   play,
 }: {
   gameId: string;
   match: MatchView;
   disabled: boolean;
+  showLog: boolean;
   play: (move: unknown) => void;
 }) {
   const Board = boards[gameId];
   if (!Board) return <p role="alert">This game has no board yet.</p>;
   return (
-    <section className="match">
-      <h2 role="status">{statusOf(match)}</h2>
-      <Board
-        view={match.view}
-        seat={match.seat}
-        players={match.players.map((player) => player.name)}
-        canAct={!disabled && match.active.includes(match.seat)}
-        play={play}
-      />
-    </section>
+    <Board
+      view={match.view}
+      seat={match.seat}
+      players={match.players.map((player) => player.name)}
+      status={statusOf(match)}
+      showLog={showLog}
+      canAct={!disabled && match.active.includes(match.seat)}
+      play={play}
+    />
   );
 }
 

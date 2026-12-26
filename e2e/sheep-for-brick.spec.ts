@@ -1,6 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { State } from '../games/sheep-for-brick/src/index.ts';
-import { editMatch, press, startMatch } from './players.ts';
+import { editMatch, press, startMatch, startTable } from './players.ts';
 
 const spots = (page: Page, piece: string) =>
   page.getByRole('button', { name: new RegExp(`^Build ${piece} `) });
@@ -14,6 +14,21 @@ async function place(page: Page) {
   await spots(page, 'road').first().click();
 }
 
+const points = (page: Page, shown: string) =>
+  page.getByTitle('Victory points').filter({ hasText: shown });
+const openCard = (page: Page, name: string) =>
+  page
+    .getByRole('region', { name: 'Your development cards' })
+    .getByRole('button', { name })
+    .click();
+async function playCard(page: Page, name: string) {
+  await openCard(page, name);
+  await press(page, 'Play');
+}
+interface Seat {
+  name: string;
+  page: Page;
+}
 const canEnd = (page: Page) => page.getByRole('button', { name: 'End turn' });
 const robberSpots = (page: Page) => page.getByRole('button', { name: /^Move the robber to / });
 const discarding = (page: Page) => page.getByRole('region', { name: 'Discard' });
@@ -41,7 +56,7 @@ async function roll(page: Page, other: Page) {
   const isSeven = (await result.textContent())?.includes('Rolled 7') ?? false;
   let discards = 0;
   if (isSeven) {
-    await expect(other.getByText('Rolled 7')).toBeVisible();
+    await expect(other.getByRole('region', { name: 'Latest roll' })).toContainText('Rolled 7');
     for (const player of [page, other]) {
       if (!(await discarding(player).isVisible())) continue;
       await discardHalf(player);
@@ -66,7 +81,7 @@ test('two players settle the island and take turns', async ({ browser }) => {
   await roll(first, second);
   for (const page of [first, second]) {
     await expect(page.getByRole('region', { name: 'Latest roll' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: '2 of 10' })).toHaveCount(2);
+    await expect(points(page, '2/10')).toHaveCount(2);
   }
   await press(first, 'End turn');
   await second.reload();
@@ -93,10 +108,10 @@ test('two players trade, first by accepting and then by suggesting a change', as
   if (!pair) throw new Error('Both players hold one and the same resource.');
 
   async function offer(give: string, get: string) {
-    await first.getByRole('button', { name: /^Trade with (Ana|Ben)$/ }).click();
+    await press(first, 'Trade');
     await first.getByRole('button', { name: `You give: add 1 ${give}` }).click();
     await first.getByRole('button', { name: `You get: add 1 ${get}` }).click();
-    await press(first, 'Make offer');
+    await first.getByRole('button', { name: /^Offer to (Ana|Ben)$/ }).click();
   }
   await offer(pair.give, pair.get);
   await press(second, 'Accept');
@@ -157,39 +172,141 @@ test('development cards are bought, played and win the game', async ({ browser }
   /** A new turn for the first player, without rolling. */
   const nextTurn = async () => {
     await editMatch<State>(link, (state) => {
-      state.played = null;
+      state.played = false;
     });
     await Promise.all([first.reload(), second.reload()]);
   };
   await nextTurn();
 
-  await press(first, 'Play Road building');
+  await playCard(first, 'Road building');
   for (let i = 0; i < 2; i++) {
     await expect(first.getByText(i === 0 ? 'Place 2 free roads.' : 'Place 1 more')).toBeVisible();
     await spots(first, 'road').first().click();
   }
   await expect(canEnd(first)).toBeVisible();
   await expect(second.getByText('played road building.')).toBeVisible();
-  await expect(first.getByRole('button', { name: 'Play Knight' })).toBeDisabled();
+  await openCard(first, 'Knight');
+  await expect(first.getByText('You already played a card this turn.')).toBeVisible();
 
   await nextTurn();
-  await press(first, 'Play Monopoly');
+  await openCard(first, 'Monopoly');
   await press(first, 'Take all wood');
   await expect(second.getByText('played monopoly and got 3 wood.')).toBeVisible();
 
   await nextTurn();
-  await press(first, 'Play Year of plenty');
+  await openCard(first, 'Year of plenty');
   for (let i = 0; i < 2; i++) await first.getByRole('button', { name: /^Take: add 1 ore/ }).click();
   await press(first, 'Take these');
   await expect(second.getByText('played year of plenty and got 2 ore.')).toBeVisible();
 
   await first.getByRole('button', { name: /^Development card/ }).click();
-  await expect(first.getByRole('cell', { name: '3 of 5' })).toBeVisible();
+  await expect(points(first, '3/5')).toBeVisible();
   // The second player can't tell that the new card is a point.
-  await expect(second.getByRole('cell', { name: '2 of 5' })).toHaveCount(2);
+  await expect(points(second, '2/5')).toHaveCount(2);
 
   await nextTurn();
-  await press(first, 'Play Knight');
+  await playCard(first, 'Knight');
   await expect(first.getByRole('status').filter({ hasText: 'You won!' })).toBeVisible();
-  await expect(second.getByRole('cell', { name: '5 of 5' })).toBeVisible();
+  await expect(points(second, '5/5')).toBeVisible();
+});
+
+test('with four players, everyone answers an offer and one of them is chosen', async ({
+  browser,
+}) => {
+  const names = ['Ana', 'Ben', 'Cleo', 'Dan'];
+  const { pages, link } = await startTable(browser, 'sheep-for-brick', names);
+  await expect(pages[3]?.getByRole('status') as Locator).toBeVisible();
+  await editMatch<State>(link, (state) => {
+    state.phase = { name: 'building' };
+    state.hands = [0, 1, 2, 3].map((seat) => ({
+      wood: 2,
+      brick: seat === 3 ? 0 : 2,
+      sheep: 2,
+      wheat: 0,
+      ore: 0,
+    }));
+  });
+  await Promise.all(pages.map((page) => page.reload()));
+
+  // Each page lists the players from its own, in turn order.
+  const statuses = await Promise.all(
+    pages.map((page) =>
+      page
+        .getByRole('status')
+        .filter({ hasText: /turn|Waiting/ })
+        .textContent(),
+    ),
+  );
+  const start = statuses.indexOf('Your turn');
+  const turn = pages[start] as Page;
+  const listed = await turn
+    .getByRole('list', { name: 'Players' })
+    .locator('strong')
+    .allTextContents();
+  expect(listed[0]).toBe(`${names[start]} (you)`);
+  const [accepter, counterer, poor] = listed.slice(1).map((name) => ({
+    name,
+    page: pages[names.indexOf(name)] as Page,
+  })) as [Seat, Seat, Seat];
+
+  await press(turn, 'Trade');
+  await turn.getByRole('button', { name: 'You give: add 1 wood' }).click();
+  await turn.getByRole('button', { name: 'You get: add 1 brick' }).click();
+  await press(turn, 'Offer to everyone');
+
+  await expect(poor.page.getByRole('button', { name: 'Accept' })).toBeDisabled();
+  await press(poor.page, 'Decline');
+  await press(accepter.page, 'Accept');
+  await press(counterer.page, 'Suggest a change');
+  await counterer.page.getByRole('button', { name: 'You get: add 1 wood' }).click();
+  await press(counterer.page, 'Suggest this');
+
+  const offer = turn.getByRole('region', { name: 'Trade offer' });
+  await expect(offer.getByText(`${poor.name} declined`)).toBeVisible();
+  await expect(offer.getByText(`${accepter.name} accepted`)).toBeVisible();
+  await expect(offer.getByText(`${counterer.name} suggests: you give 2 wood`)).toBeVisible();
+  await expect(offer.getByRole('button', { name: /^Trade with/ })).toHaveCount(2);
+  await press(turn, `Trade with ${counterer.name}`);
+
+  // Everyone hears about it, and the offer is gone.
+  for (const { page } of [accepter, poor]) {
+    const log = page.getByRole('region', { name: 'Game log' });
+    await expect(log.getByText(`gave ${counterer.name} 2 wood for 1 brick.`)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Trade offer' })).toBeHidden();
+  }
+  await expect(counterer.page.getByText('gave you 2 wood for 1 brick.')).toBeVisible();
+});
+
+test('the log can be hidden, and the invite button copies the link', async ({ browser }) => {
+  const { first, second, link } = await startMatch(browser, 'sheep-for-brick');
+  const log = first.getByRole('region', { name: 'Game log' });
+  await place(first);
+  await expect(log.getByText('You built a road.')).toBeVisible();
+  await expect(second.getByText(/^(Ana|Ben) built a road\.$/)).toBeVisible();
+
+  const board = first.getByRole('img', { name: 'The island' });
+  await press(first, 'Log');
+  await expect(log).toBeHidden();
+  await expect(board).toBeVisible();
+  // The latest entry stays in view.
+  await expect(first.getByText('You built a road.')).toBeVisible();
+  await press(first, 'Log');
+  await expect(log).toBeVisible();
+
+  // Stands in for the real clipboard, which belongs to whoever runs the tests.
+  await first.evaluate(() => {
+    navigator.clipboard.writeText = async (text) => {
+      document.title = text;
+    };
+  });
+  await press(first, 'Invite');
+  await expect(first.getByRole('button', { name: 'Link copied' })).toBeVisible();
+  await expect(first).toHaveTitle(link);
+
+  await first.getByRole('button', { name: 'Players 2/4' }).click();
+  await expect(first.getByRole('button', { name: 'Leave room' })).toBeVisible();
+
+  // Nothing is wider than a phone's screen.
+  await first.setViewportSize({ width: 390, height: 844 });
+  expect(await first.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

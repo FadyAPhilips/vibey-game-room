@@ -1,14 +1,8 @@
 import { IllegalMove, type Random } from '@vibey/engine';
 import type { Hand, State } from './index.ts';
+import { addToLog } from './log.ts';
 import { layOut, RESOURCES, type Resource } from './map.ts';
 import { canPay } from './trade.ts';
-
-export interface Robbery {
-  thief: number;
-  victim: number;
-  /** Known only to the two of them. Null for everyone else. */
-  resource: Resource | null;
-}
 
 /** Somewhere the robber can go, and the players who could be robbed there. */
 export interface Target {
@@ -46,6 +40,7 @@ export function discard(state: State, seat: number, cards: Hand) {
     state.bank[resource] += cards[resource];
   }
   phase.owed[seat] = 0;
+  addToLog(state, { type: 'discard', seat, count: owed });
   if (phase.owed.every((count) => count === 0)) state.phase = { name: 'robbing' };
 }
 
@@ -75,19 +70,15 @@ export function moveRobber(state: State, hex: number, victim: number | null, ran
   }
   state.robber = hex;
   state.phase = { name: state.phase.next ?? 'building' };
-  state.robbery = null;
-  if (victim === null) return;
+  if (victim === null) {
+    addToLog(state, { type: 'robber', seat: state.turn, victim, resource: null });
+    return;
+  }
 
   const theirs = state.hands[victim] as Hand;
   const cards = RESOURCES.flatMap((r) => Array<Resource>(theirs[r]).fill(r));
   const resource = cards[random.int(cards.length)] as Resource;
   theirs[resource]--;
   (state.hands[state.turn] as Hand)[resource]++;
-  state.robbery = { thief: state.turn, victim, resource };
-}
-
-export function robberyFor({ robbery }: State, seat: number): Robbery | null {
-  if (!robbery) return null;
-  const knows = seat === robbery.thief || seat === robbery.victim;
-  return knows ? robbery : { ...robbery, resource: null };
+  addToLog(state, { type: 'robber', seat: state.turn, victim, resource });
 }

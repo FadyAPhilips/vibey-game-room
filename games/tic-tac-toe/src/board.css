@@ -1,8 +1,19 @@
+.ttt {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
+}
+.ttt :is(h2, p) {
+  margin: 0;
+}
 .ttt-board {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.5rem;
-  width: min(100%, 22rem);
+  width: min(85vw, 60vh);
 }
 .ttt-board button {
   aspect-ratio: 1;

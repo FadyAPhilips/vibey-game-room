@@ -74,7 +74,11 @@ export interface BoardProps<View = unknown, Move = unknown> {
   seat: number;
   /** Everyone's names, by seat. */
   players: string[];
+  /** What is going on, such as "Your turn". The board shows it as a heading with role status. */
+  status: string;
   /** Whether this player may act now. */
   canAct: boolean;
+  /** Whether to show the game log, for games that have one. */
+  showLog: boolean;
   play: (move: Move) => void;
 }

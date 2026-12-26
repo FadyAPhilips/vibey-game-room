@@ -8,3 +8,6 @@ export const boards: Record<string, ComponentType<BoardProps>> = {
   'sheep-for-brick': SheepForBrickBoard as ComponentType<BoardProps>,
   'tic-tac-toe': TicTacToeBoard as ComponentType<BoardProps>,
 };
+
+/** Games whose board can show a log, so the room offers a button for it. */
+export const gamesWithLog = ['sheep-for-brick'];

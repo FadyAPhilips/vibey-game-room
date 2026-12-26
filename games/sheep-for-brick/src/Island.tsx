@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { type CSSProperties, useMemo } from 'react';
 import { colorOf, ResourceArt, TERRAIN_COLORS } from './art.tsx';
 import type { Piece, View } from './index.ts';
 import { type Corner, centreOf, layOut } from './map.ts';
@@ -62,7 +62,7 @@ export function Island({
   };
 
   return (
-    <div className="sfb-island" style={{ aspectRatio: `${width} / ${height}` }}>
+    <div className="sfb-island" style={{ '--ratio': width / height } as CSSProperties}>
       <svg viewBox={`${left} ${top} ${width} ${height}`} role="img" aria-label="The island">
         {ports.map(({ edge, resource }) => {
           const middle = middleOf(edge);

@@ -1,5 +1,6 @@
 import { IllegalMove, type Random } from '@vibey/engine';
 import type { Hand, State } from './index.ts';
+import { addToLog } from './log.ts';
 import { RESOURCES } from './map.ts';
 
 /** Cards changing hands, as seen by the player whose turn it is. */
@@ -26,11 +27,6 @@ export type TradeMove =
   /** Trades with a player who accepted or suggested a change. */
   | { type: 'deal'; offer: number; seat: number }
   | { type: 'cancel'; offer: number };
-
-export interface Trade extends Terms {
-  /** Whose turn it was, and whom they traded with. */
-  seats: [number, number];
-}
 
 export function parseHand(input: unknown): Hand | undefined {
   const hand = {} as Hand;
@@ -102,7 +98,7 @@ function trade(state: State, other: number, terms: Terms) {
     theirs[resource] -= change;
   }
   state.offer = null;
-  state.lastTrade = { ...terms, seats: [state.turn, other] };
+  addToLog(state, { type: 'trade', seat: state.turn, other, ...terms });
 }
 
 /** Applies a trade move to a state that may be changed. */

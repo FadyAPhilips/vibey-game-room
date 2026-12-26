@@ -17,14 +17,26 @@ async function signUp(browser: Browser, name: string, path: string) {
 export const press = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).click();
 
-/** Ana hosts, Ben follows her invite link, and she starts a match. */
+/** The first player hosts, the others follow the invite link, and the host starts a match. */
+export async function startTable(browser: Browser, gameId: string, names: string[]) {
+  const pages: Page[] = [];
+  let link = '';
+  for (const name of names) {
+    const page = await signUp(browser, name, link || `/games/${gameId}`);
+    pages.push(page);
+    await press(page, link ? 'Join room' : 'Create a room');
+    // The address of the room is also its invite link.
+    await page.waitForURL('**/rooms/*');
+    link = page.url();
+  }
+  await press(pages[0] as Page, 'Start match');
+  return { pages, link };
+}
+
+/** Ana and Ben start a match. */
 export async function startMatch(browser: Browser, gameId: string) {
-  const ana = await signUp(browser, 'Ana', `/games/${gameId}`);
-  await press(ana, 'Create a room');
-  const link = await ana.getByLabel('Invite link').inputValue();
-  const ben = await signUp(browser, 'Ben', link);
-  await press(ben, 'Join room');
-  await press(ana, 'Start match');
+  const { pages, link } = await startTable(browser, gameId, ['Ana', 'Ben']);
+  const [ana, ben] = pages as [Page, Page];
 
   // Who goes first is random.
   const turn = ana.getByRole('status').filter({ hasText: /^(Your turn|Waiting for Ben)$/ });

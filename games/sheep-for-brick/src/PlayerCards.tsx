@@ -1,0 +1,96 @@
+import type { ReactNode } from 'react';
+import { colorOf } from './art.tsx';
+import type { View } from './index.ts';
+
+const ICONS = {
+  points:
+    'M3 1.5h4v3a2 2 0 0 1-4 0zM3 2.2H1.5c0 1.6.6 2.3 1.7 2.4M7 2.2h1.5c0 1.6-.6 2.3-1.7 2.4M5 6.5v1.5M3.3 8.5h3.4',
+  cards: 'M1.5 3h4v5.5h-4zM4 3V1.5h4.5V7H5.5',
+  development:
+    'M2.2 1.2h5.6v7.6H2.2zM5 3l.6 1.4 1.4.1-1.1 1 .4 1.5L5 6.2l-1.3.8.4-1.5-1.1-1 1.4-.1z',
+  knights: 'M8.5 1.5 4 6M2.5 5l2.5 2.5M3.2 6.8 1.5 8.5M8.5 1.5 8 3.5 4.7 6.7',
+  road: 'M3.5 1.5 1.5 8.5M6.5 1.5l2 7M5 2v1.2M5 4.5v1.2M5 7v1.5',
+};
+
+/** Everyone's scores, starting with this player and then in turn order. */
+export function PlayerCards({
+  view,
+  seat,
+  players,
+}: {
+  view: View;
+  seat: number;
+  players: string[];
+}) {
+  const order = view.players.map((_, i) => (seat + i) % view.players.length);
+  return (
+    <ul aria-label="Players" className="sfb-players">
+      {order.map((player) => {
+        const stats = view.players[player];
+        if (!stats) return null;
+        const hasRoad = view.longestRoad === player;
+        const hasArmy = view.largestArmy === player;
+        return (
+          <li key={player} className={player === view.turn ? 'sfb-turn' : undefined}>
+            <div className="sfb-name">
+              {/* A profile picture can go here later. */}
+              <span className="sfb-avatar" style={{ background: colorOf(player) }} />
+              <strong>
+                {players[player]}
+                {player === seat && ' (you)'}
+              </strong>
+              <Stat icon="points" label="Victory points">
+                {stats.points}/{view.target}
+              </Stat>
+            </div>
+            <div className="sfb-stats">
+              <Stat icon="cards" label="Resource cards">
+                {stats.cards}
+              </Stat>
+              <Stat icon="development" label="Development cards">
+                {stats.developmentCards}
+              </Stat>
+              <Stat
+                icon="knights"
+                label={hasArmy ? 'Knights played: largest army, 2 points' : 'Knights played'}
+                isHeld={hasArmy}
+              >
+                {stats.knights}
+              </Stat>
+              <Stat
+                icon="road"
+                label={hasRoad ? 'Road length: longest road, 2 points' : 'Road length'}
+                isHeld={hasRoad}
+              >
+                {stats.roadLength}
+              </Stat>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Stat({
+  icon,
+  label,
+  isHeld = false,
+  children,
+}: {
+  icon: keyof typeof ICONS;
+  label: string;
+  /** Holding an award is worth points, so it stands out. */
+  isHeld?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span title={label} className={isHeld ? 'sfb-stat sfb-award' : 'sfb-stat'}>
+      <svg viewBox="0 0 10 10" aria-hidden="true">
+        <path d={ICONS[icon]} />
+      </svg>
+      <span className="sfb-words">{label}: </span>
+      {children}
+    </span>
+  );
+}

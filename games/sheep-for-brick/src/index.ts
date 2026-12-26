@@ -8,16 +8,14 @@ import {
   cardsIn,
   DECK_SIZE,
   type HeldCard,
-  type PlayedCard,
   parseCardMove,
 } from './cards.ts';
+import { addToLog, type LogEntry, logFor } from './log.ts';
 import { createRegularMap, type Hex, layOut, type Port, RESOURCES, type Resource } from './map.ts';
 import {
   countCards,
   discard,
   moveRobber,
-  type Robbery,
-  robberyFor,
   startRobbing,
   type Target,
   targetsFor,
@@ -27,7 +25,6 @@ import {
   type Offer,
   parseHand,
   parseTradeMove,
-  type Trade,
   type TradeMove,
   waitingFor,
 } from './trade.ts';
@@ -72,12 +69,10 @@ interface Table {
   target: number;
   /** The latest roll, and what it gave each seat. */
   roll: { dice: [number, number]; gains: Hand[] } | null;
-  /** The offer players are answering. Matches saved by version 1 have neither of these. */
+  /** The offer players are answering. Older saved matches may have none of the following. */
   offer?: Offer | null;
-  /** The latest trade between players this turn. */
-  lastTrade?: Trade | null;
-  /** Matches saved by version 2 or earlier have none of the following. */
-  played?: PlayedCard | null;
+  /** Whether a development card was played this turn. */
+  played?: boolean;
   /** Knights played, by seat. */
   knights?: number[];
   /** The seats holding these, if anyone does. */
@@ -87,8 +82,8 @@ interface Table {
 
 export interface State extends Table {
   hands: Hand[];
-  /** The robbery this turn. Matches saved by version 2 or earlier have none. */
-  robbery?: Robbery | null;
+  /** Oldest first. Holds secrets, so players only get it through logFor. */
+  log?: LogEntry[];
   cards?: Cards;
 }
 
@@ -124,7 +119,7 @@ export interface View extends Table {
   players: PlayerView[];
   /** How many of each resource this player gives the bank for one of another. */
   rates: Hand;
-  robbery: Robbery | null;
+  log: LogEntry[];
   /** Where this player could move the robber right now. */
   targets: Target[];
   /** Everywhere this player could build right now, by corner or edge. */
@@ -245,6 +240,12 @@ function tradeWithBank(state: State, seat: number, give: Resource, get: Resource
   if (state.bank[get] === 0) throw new IllegalMove(`The bank has no ${get} left.`);
   take(state, seat, give, -rate);
   take(state, seat, get, 1);
+  addToLog(state, {
+    type: 'bank',
+    seat,
+    give: { ...handOf(0), [give]: rate },
+    get: { ...handOf(0), [get]: 1 },
+  });
 }
 
 /** Moves cards from the bank to a player, or back again if the count is negative. */
@@ -295,6 +296,7 @@ function build(state: State, seat: number, piece: Piece, spot: number) {
   }
   if (piece === 'road') state.roads[spot] = seat;
   else state.buildings[spot] = { seat, isCity: piece === 'city' };
+  addToLog(state, { type: 'build', seat, piece });
 
   const { phase } = state;
   if (phase.name === 'roads') {
@@ -339,9 +341,8 @@ export const sheepForBrick: Game<State, Move, View> = {
       target: 10,
       roll: null,
       offer: null,
-      lastTrade: null,
-      robbery: null,
-      played: null,
+      played: false,
+      log: [],
       knights: Array.from({ length: playerCount }, () => 0),
       longestRoad: null,
       largestArmy: null,
@@ -401,7 +402,9 @@ export const sheepForBrick: Game<State, Move, View> = {
       case 'roll': {
         if (state.phase.name !== 'rolling') throw new IllegalMove("You can't roll now.");
         const dice: [number, number] = [random.int(6) + 1, random.int(6) + 1];
-        state.roll = { dice, gains: produce(state, dice[0] + dice[1]) };
+        const gains = produce(state, dice[0] + dice[1]);
+        state.roll = { dice, gains };
+        addToLog(state, { type: 'roll', seat, dice, gains });
         if (dice[0] + dice[1] === 7) startRobbing(state);
         else state.phase = { name: 'building' };
         break;
@@ -411,9 +414,7 @@ export const sheepForBrick: Game<State, Move, View> = {
         for (const held of state.cards?.held[seat] ?? []) held.isNew = false;
         state.turn = (state.turn + 1) % state.hands.length;
         state.phase = { name: 'rolling' };
-        state.lastTrade = null;
-        state.robbery = null;
-        state.played = null;
+        state.played = false;
         break;
       case 'buy':
       case 'play':
@@ -435,15 +436,29 @@ export const sheepForBrick: Game<State, Move, View> = {
         build(state, seat, move.type, move.corner);
     }
     updateLongestRoad(state);
+    for (const winner of winners(state) ?? []) addToLog(state, { type: 'win', seat: winner });
     return state;
   },
 
   viewFor(state, seat) {
-    // Everything secret must be taken out here.
-    const { hands, cards, ...table } = state;
+    const { hands, cards } = state;
     const winner = winners(state)?.[0];
     return {
-      ...table,
+      // Named one by one, so a secret added to the state is never sent by accident.
+      hexes: state.hexes,
+      ports: state.ports,
+      robber: state.robber,
+      buildings: state.buildings,
+      roads: state.roads,
+      bank: state.bank,
+      phase: state.phase,
+      turn: state.turn,
+      target: state.target,
+      roll: state.roll,
+      offer: state.offer ?? null,
+      played: Boolean(state.played),
+      longestRoad: state.longestRoad ?? null,
+      largestArmy: state.largestArmy ?? null,
       held: cards?.held[seat] ?? [],
       deckLeft: cards?.deck.length ?? DECK_SIZE,
       canBuyCard: canBuyCard(state, seat),
@@ -460,7 +475,7 @@ export const sheepForBrick: Game<State, Move, View> = {
         left: piecesLeft(state, player),
       })),
       rates: ratesFor(state, seat),
-      robbery: robberyFor(state, seat),
+      log: logFor(state, seat),
       targets: state.phase.name === 'robbing' && seat === state.turn ? targetsFor(state) : [],
       spots: spotsFor(state, seat),
     };

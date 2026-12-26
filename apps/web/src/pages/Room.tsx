@@ -1,10 +1,13 @@
+import { gamesWithLog } from '@vibey/catalog/ui';
 import type { ClientToServer, RoomView, ServerToClient } from '@vibey/protocol';
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { type ReactNode, useEffect, useState } from 'react';
+import { useParams } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import { messageFrom, rooms } from '../api.ts';
 import { Match } from '../components/Match.tsx';
 import { PauseControls } from '../components/PauseControls.tsx';
+import { RoomPlayers } from '../components/RoomPlayers.tsx';
+import { TopBar } from '../components/TopBar.tsx';
 import { findGame } from '../games.ts';
 
 export function Room({ userId }: { userId: string }) {
@@ -42,14 +45,7 @@ function RoomLoader({ code, userId }: { code: string; userId: string }) {
   }
 
   if (!room) {
-    return error ? (
-      <>
-        <p role="alert">{error}</p>
-        <Link to="/">← All games</Link>
-      </>
-    ) : (
-      <p>Loading…</p>
-    );
+    return <Notice title="Room">{error ? <p role="alert">{error}</p> : <p>Loading…</p>}</Notice>;
   }
   if (room.players.some((player) => player.id === userId)) {
     return <JoinedRoom initial={room} userId={userId} />;
@@ -58,8 +54,7 @@ function RoomLoader({ code, userId }: { code: string; userId: string }) {
   const host = room.players.find((player) => player.id === room.hostId);
   const isFull = room.players.length >= room.maxPlayers;
   return (
-    <>
-      <h1>{findGame(room.gameId)?.name}</h1>
+    <Notice title={findGame(room.gameId)?.name}>
       <p>
         {host?.name} is hosting. {room.players.length} of {room.maxPlayers} players are in.
       </p>
@@ -67,18 +62,19 @@ function RoomLoader({ code, userId }: { code: string; userId: string }) {
       <button type="button" onClick={join} disabled={busy || isFull || room.playing}>
         {isFull ? 'Room is full' : room.playing ? 'Match in progress' : 'Join room'}
       </button>
-    </>
+    </Notice>
   );
 }
 
 function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) {
-  const navigate = useNavigate();
   const [room, setRoom] = useState(initial);
   const [connected, setConnected] = useState(false);
   const [isOut, setIsOut] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Small screens have no room for the log beside the board.
+  const [showLog, setShowLog] = useState(() => window.matchMedia('(min-width: 75rem)').matches);
   const { code } = initial;
 
   useEffect(() => {
@@ -116,156 +112,109 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
 
   if (isOut) {
     return (
-      <>
-        <h1>You're no longer in this room</h1>
-        <Link to="/">← All games</Link>
-      </>
+      <Notice title="Room closed">
+        <h2>You're no longer in this room</h2>
+      </Notice>
     );
   }
 
   const isHost = room.hostId === userId;
   const { match } = room;
-  const missing = (findGame(room.gameId)?.minPlayers ?? 0) - room.players.length;
-  const link = `${window.location.origin}/rooms/${code}`;
+  const game = findGame(room.gameId);
+  const missing = (game?.minPlayers ?? 0) - room.players.length;
+  const controls = <RoomPlayers room={room} userId={userId} busy={busy} run={run} />;
+  const count = `${room.players.length}/${room.maxPlayers}`;
+
+  function invite() {
+    const link = `${window.location.origin}/rooms/${code}`;
+    navigator.clipboard.writeText(link).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      },
+      () => setError(`Could not copy. The link is ${link}`),
+    );
+  }
+
+  const start = !room.playing && (
+    <section className="strip">
+      {missing > 0 ? (
+        <p>
+          Waiting for {missing} more {missing === 1 ? 'player' : 'players'}.
+        </p>
+      ) : isHost ? (
+        <button type="button" disabled={busy} onClick={() => run(() => rooms.start(code))}>
+          {match ? 'Play again' : 'Start match'}
+        </button>
+      ) : (
+        <p>Waiting for the host to start.</p>
+      )}
+    </section>
+  );
 
   return (
-    <>
-      <Link to={`/games/${room.gameId}`}>← Game menu</Link>
-      <h1>{findGame(room.gameId)?.name} room</h1>
-      {!connected && <p role="status">Connecting…</p>}
+    <div className="room">
+      <TopBar back={{ to: `/games/${room.gameId}`, label: 'Game menu' }} title={game?.name}>
+        {!connected && <span role="status">Connecting…</span>}
+        {match && gamesWithLog.includes(room.gameId) && (
+          <button type="button" aria-pressed={showLog} onClick={() => setShowLog(!showLog)}>
+            Log
+          </button>
+        )}
+        <button type="button" onClick={invite}>
+          <span aria-live="polite">{copied ? 'Link copied' : 'Invite'}</span>
+        </button>
+        {match && (
+          <button type="button" popoverTarget="room-players">
+            Players {count}
+          </button>
+        )}
+        {isHost && match && !match.ended && !match.paused && (
+          <button
+            type="button"
+            disabled={busy || !connected}
+            onClick={() => run(() => rooms.pause(code))}
+          >
+            Pause game
+          </button>
+        )}
+      </TopBar>
       {error && <p role="alert">{error}</p>}
 
-      {match && (
-        <Match
-          gameId={room.gameId}
-          match={match}
-          disabled={busy || !connected}
-          play={(move) => run(() => rooms.move(code, match.id, move))}
-        />
-      )}
-      {match && !match.ended && (
-        <PauseControls
-          room={room}
-          isPaused={match.paused}
-          isHost={isHost}
-          disabled={busy || !connected}
-          run={run}
-        />
-      )}
-      {!room.playing && (
-        <section className="start">
-          {missing > 0 ? (
-            <p>
-              Waiting for {missing} more {missing === 1 ? 'player' : 'players'}.
-            </p>
-          ) : isHost ? (
-            <button type="button" disabled={busy} onClick={() => run(() => rooms.start(code))}>
-              {match ? 'Play again' : 'Start match'}
-            </button>
-          ) : (
-            <p>Waiting for the host to start.</p>
+      {match ? (
+        <>
+          <div id="room-players" popover="auto">
+            {controls}
+          </div>
+          {match.paused && (
+            <PauseControls room={room} isHost={isHost} disabled={busy || !connected} run={run} />
           )}
-        </section>
-      )}
-
-      <section className="actions">
-        <label className="invite">
-          Invite link
-          <input readOnly value={link} onFocus={(event) => event.target.select()} />
-        </label>
-        <button
-          type="button"
-          onClick={() =>
-            navigator.clipboard.writeText(link).then(
-              () => setCopied(true),
-              () => setError('Could not copy. Select the link and copy it yourself.'),
-            )
-          }
-        >
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-      </section>
-
-      <h2>
-        Players ({room.players.length} of {room.maxPlayers})
-      </h2>
-      <ul className="rows">
-        {room.players.map((player) => (
-          <li key={player.id}>
-            <span>
-              {player.name}
-              {player.id === userId && ' (you)'}
-              {player.id === room.hostId && <strong> · Host</strong>}
-            </span>
-            <small>{player.online ? 'Here' : 'Away'}</small>
-            {isHost && player.id !== userId && (
-              <>
-                <button
-                  type="button"
-                  className="quiet"
-                  aria-label={`Make ${player.name} host`}
-                  disabled={busy}
-                  onClick={() => run(() => rooms.makeHost(code, player.id))}
-                >
-                  Make host
-                </button>
-                <button
-                  type="button"
-                  className="quiet"
-                  aria-label={`Remove ${player.name}`}
-                  disabled={busy}
-                  onClick={() => {
-                    const ending = room.playing ? ' This ends the match.' : '';
-                    if (
-                      window.confirm(
-                        `Remove ${player.name}? They won't be able to rejoin.${ending}`,
-                      )
-                    ) {
-                      run(() => rooms.removePlayer(code, player.id));
-                    }
-                  }}
-                >
-                  Remove
-                </button>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      {isHost ? (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={room.isPublic}
-            disabled={busy}
-            onChange={(event) => run(() => rooms.setPublic(code, event.target.checked))}
+          {start}
+          <Match
+            gameId={room.gameId}
+            match={match}
+            disabled={busy || !connected}
+            showLog={showLog}
+            play={(move) => run(() => rooms.move(code, match.id, move))}
           />
-          Public: anyone can find and join it
-        </label>
+        </>
       ) : (
-        <p>{room.isPublic ? 'Public room' : 'Private room: only people with the link can join'}</p>
+        <main>
+          {start}
+          <h2>Players {count}</h2>
+          {controls}
+        </main>
       )}
+    </div>
+  );
+}
 
-      <button
-        type="button"
-        className="quiet"
-        disabled={busy}
-        onClick={() => {
-          if (
-            room.playing &&
-            !window.confirm('Leave the room? This ends the match for everyone.')
-          ) {
-            return;
-          }
-          run(async () => {
-            await rooms.leave(code);
-            navigate(`/games/${room.gameId}`);
-          });
-        }}
-      >
-        Leave room
-      </button>
+/** A page about a room the player isn't in. */
+function Notice({ title, children }: { title: string | undefined; children: ReactNode }) {
+  return (
+    <>
+      <TopBar back={{ to: '/', label: 'All games' }} title={title} />
+      <main>{children}</main>
     </>
   );
 }

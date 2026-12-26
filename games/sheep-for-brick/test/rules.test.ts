@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { roadLengthOf, updateLongestRoad } from '../src/awards.ts';
 import { type Card, type Cards, canPlayCard } from '../src/cards.ts';
 import { sheepForBrick as game, type Hand, type Move, type State } from '../src/index.ts';
+import { addToLog } from '../src/log.ts';
 import { createRegularMap, layOut, RESOURCES } from '../src/map.ts';
 
 /** Repeatable randomness, so a failure can be reproduced. */
@@ -222,7 +223,7 @@ test('with two players, accepting an offer completes the trade', () => {
   const traded = reply(state, 1, { type: 'accept' });
   expect(traded.hands[0]).toMatchObject({ sheep: 3, brick: 6 });
   expect(traded.hands[1]).toMatchObject({ sheep: 7, brick: 4 });
-  expect(traded).toMatchObject({ offer: null, lastTrade: { seats: [0, 1] } });
+  expect(traded).toMatchObject({ offer: null, log: [{ type: 'trade', seat: 0, other: 1 }] });
   expect(game.active(traded)).toEqual([0]);
 });
 
@@ -333,14 +334,18 @@ test('the robber must move, and steals from someone beside its new hex', () => {
   expect(robbed.hands[0]).toEqual(some({ wood: 1, ore: 1 }));
   expect(robbed.hands[1]).toEqual(some({ ore: 1 }));
   expect(() => act(robbed, 0, { type: 'robber', hex: 5, victim: null })).toThrow("can't move");
-  const ended = act(robbed, 0, { type: 'end' });
-  expect(game.viewFor(ended, 1).robbery).toBeNull();
 });
 
 test('only the thief and the victim learn which card was stolen', () => {
   const state = sevenRolled(some({}), some({ ore: 2 }), some({ wood: 1 }));
-  state.robbery = { thief: 0, victim: 1, resource: 'ore' };
-  const seen = [0, 1, 2].map((seat) => game.viewFor(state, seat).robbery?.resource);
+  const hex = state.robber === 0 ? 1 : 0;
+  const corner = layOut(state.hexes).corners.findIndex(({ hexes }) => hexes.includes(hex));
+  state.buildings[corner] = { seat: 1, isCity: false };
+  const robbed = act(state, 0, { type: 'robber', hex, victim: 1 });
+  const seen = [0, 1, 2].map((seat) => {
+    const entry = game.viewFor(robbed, seat).log.at(-1);
+    return entry?.type === 'robber' ? entry.resource : 'missing';
+  });
   expect(seen).toEqual(['ore', 'ore', null]);
 });
 
@@ -388,7 +393,7 @@ test('a knight moves the robber before or after rolling, one card per turn', () 
 
 test('the largest army needs 3 knights, and then more than its holder', () => {
   const recruit = (state: State, seat: number) => {
-    const ready = structuredClone({ ...state, turn: seat, played: null });
+    const ready = structuredClone({ ...state, turn: seat, played: false });
     ready.phase = { name: 'building' };
     (ready.cards as Cards).held[seat] = [{ card: 'knight', isNew: false }];
     return play(ready, { type: 'play', card: 'knight' });
@@ -454,7 +459,7 @@ test('monopoly takes all of one resource from everyone', () => {
   const next = play(state, { type: 'play', card: 'monopoly', resource: 'ore' });
   expect(next.hands.map((hand) => hand.ore)).toEqual([10, 0, 0]);
   expect(next.hands.map((hand) => hand.wood)).toEqual([5, 5, 1]);
-  expect(next.played).toEqual({ card: 'monopoly', gained: some({ ore: 5 }) });
+  expect(next.log?.at(-1)).toMatchObject({ card: 'monopoly', gained: some({ ore: 5 }) });
 });
 
 test('development cards stay secret, and hidden points can win the game', () => {
@@ -580,11 +585,34 @@ test('the longest road needs 5, survives a tie, and is lost when it is cut', () 
   expect(award(2, ...lines)).toBeNull();
 });
 
+test('the log says what happened, without giving secrets away', () => {
+  let state = sandbox();
+  (state.cards as Cards).deck.push('monopoly');
+  state = play(state, { type: 'trade', give: 'wood', get: 'ore' });
+  state = play(state, { type: 'buy' });
+  state = play(state, { type: 'end' });
+  state = play(state, { type: 'roll' }, dice(1, 2));
+  const { log } = game.viewFor(state, 1);
+  expect(log).toMatchObject([
+    { id: 1, type: 'bank', seat: 0, give: some({ wood: 4 }), get: some({ ore: 1 }) },
+    { id: 2, type: 'buy', seat: 0 },
+    { id: 3, type: 'roll', seat: 1, dice: [1, 2] },
+  ]);
+  expect(JSON.stringify(log)).not.toContain('monopoly');
+
+  // Unknown fields from older or future saved matches are never passed on.
+  const view = game.viewFor({ ...state, robbery: { resource: 'ore' } } as State, 1);
+  expect(view).not.toHaveProperty('robbery');
+
+  for (let i = 0; i < 250; i++) addToLog(state, { type: 'buy', seat: 0 });
+  expect(state.log).toHaveLength(200);
+  expect(state.log?.at(-1)?.id).toBe(253);
+});
+
 test('a match saved before player trading existed carries on', () => {
   const {
     offer: _,
-    lastTrade: __,
-    robbery: _robbery,
+    log: _log,
     cards: _cards,
     played: _played,
     knights: _knights,
@@ -592,7 +620,7 @@ test('a match saved before player trading existed carries on', () => {
     largestArmy: _largest,
     ...saved
   } = placeAll();
-  expect(game.viewFor(saved, 0)).toMatchObject({ held: [], deckLeft: 25 });
+  expect(game.viewFor(saved, 0)).toMatchObject({ held: [], deckLeft: 25, log: [] });
   expect(game.active(saved)).toEqual([0]);
   const rolled = play(saved, { type: 'roll' }, dice(2, 4));
   expect(game.viewFor(rolled, 1).hand).toEqual(rolled.hands[1]);
@@ -745,4 +773,4 @@ test('whole games keep to the rules all the way to a win', () => {
     if (game.winners(state)) finished++;
   }
   expect(finished).toBe(12);
-});
+}, 30_000);

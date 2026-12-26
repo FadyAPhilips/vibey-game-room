@@ -4,9 +4,10 @@ import type { Move, View } from './index.ts';
 
 const MARKS = ['X', 'O'];
 
-export function Board({ view, seat, canAct, play }: BoardProps<View, Move>) {
+export function Board({ view, seat, status, canAct, play }: BoardProps<View, Move>) {
   return (
-    <>
+    <div className="ttt">
+      <h2 role="status">{status}</h2>
       <p>You are {MARKS[seat]}.</p>
       <div className="ttt-board">
         {view.cells.map((owner, cell) => {
@@ -31,6 +32,6 @@ export function Board({ view, seat, canAct, play }: BoardProps<View, Move>) {
           );
         })}
       </div>
-    </>
+    </div>
   );
 }

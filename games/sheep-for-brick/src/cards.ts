@@ -1,6 +1,7 @@
 import { IllegalMove, type Random } from '@vibey/engine';
 import { updateLargestArmy } from './awards.ts';
 import type { Hand, State } from './index.ts';
+import { addToLog } from './log.ts';
 import { RESOURCES, type Resource } from './map.ts';
 import { countCards } from './robber.ts';
 import { canPay, parseHand } from './trade.ts';
@@ -30,12 +31,6 @@ export type CardMove =
   | { type: 'play'; card: 'knight' | 'roads' }
   | { type: 'play'; card: 'plenty'; take: Hand }
   | { type: 'play'; card: 'monopoly'; resource: Resource };
-
-/** The card played this turn, and the resources it gave. */
-export interface PlayedCard {
-  card: Card;
-  gained: Hand | null;
-}
 
 export function parseCardMove(input: unknown): CardMove | undefined {
   const { type, card, take, resource } = (input ?? {}) as Record<string, unknown>;
@@ -86,6 +81,7 @@ export function applyCardMove(state: State, seat: number, move: CardMove, random
       state.bank[resource] += CARD_COST[resource];
     }
     mine.push({ card: deck.pop() as Card, isNew: true });
+    addToLog(state, { type: 'buy', seat });
     return;
   }
 
@@ -94,7 +90,8 @@ export function applyCardMove(state: State, seat: number, move: CardMove, random
   const index = mine.findIndex(({ card, isNew }) => card === move.card && !isNew);
   if (index < 0) throw new IllegalMove("You don't have that card, or you only just bought it.");
   mine.splice(index, 1);
-  state.played = { card: move.card, gained: null };
+  state.played = true;
+  let gained: Hand | null = null;
   const next = state.phase.name === 'rolling' ? 'rolling' : 'building';
 
   switch (move.card) {
@@ -116,13 +113,13 @@ export function applyCardMove(state: State, seat: number, move: CardMove, random
         hand[resource] += move.take[resource];
         state.bank[resource] -= move.take[resource];
       }
-      state.played.gained = move.take;
+      gained = move.take;
       break;
     }
     case 'monopoly': {
       const { resource } = move;
       const total = state.hands.reduce((sum, { [resource]: count }) => sum + count, 0);
-      const gained = {
+      gained = {
         wood: 0,
         brick: 0,
         sheep: 0,
@@ -132,7 +129,7 @@ export function applyCardMove(state: State, seat: number, move: CardMove, random
       };
       for (const other of state.hands) other[resource] = 0;
       hand[resource] = total;
-      state.played.gained = gained;
     }
   }
+  addToLog(state, { type: 'play', seat, card: move.card, gained });
 }

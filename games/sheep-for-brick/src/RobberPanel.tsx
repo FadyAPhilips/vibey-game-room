@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Hand } from './index.ts';
-import { countCards, type Robbery } from './robber.ts';
+import { countCards } from './robber.ts';
 import { NOTHING, Side } from './TradePanel.tsx';
 
 export function DiscardForm({
@@ -17,7 +17,7 @@ export function DiscardForm({
   const [cards, setCards] = useState(NOTHING);
   const count = countCards(cards);
   return (
-    <section aria-label="Discard" className="sfb-offer">
+    <section aria-label="Discard" className="sfb-panel">
       <h3>A 7! Discard half your cards</h3>
       <p>
         Chosen {count} of {owed}.
@@ -53,7 +53,7 @@ export function VictimChoice({
   onBack: () => void;
 }) {
   return (
-    <section aria-label="Steal from" className="sfb-offer">
+    <section aria-label="Steal from" className="sfb-panel">
       <h3>Steal a card from</h3>
       <div className="sfb-buttons">
         {victims.map((victim) => (
@@ -68,6 +68,3 @@ export function VictimChoice({
     </section>
   );
 }
-
-export const describeRobbery = ({ thief, victim, resource }: Robbery, players: string[]) =>
-  `${players[thief]} stole ${resource ? `1 ${resource}` : 'a card'} from ${players[victim]}.`;

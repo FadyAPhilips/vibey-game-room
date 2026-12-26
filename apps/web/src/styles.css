@@ -158,13 +158,72 @@ input:not([type="checkbox"]) {
   gap: 0.5rem;
   min-height: 2.75rem;
 }
-.invite {
-  display: grid;
-  flex: 1;
-  gap: 0.3rem;
-  max-width: 32rem;
+.back {
+  padding: 0.3rem 0.6rem;
+  font-size: 1.3rem;
+  text-decoration: none;
 }
-.match,
-.start {
-  margin-bottom: 1.5rem;
+h1.brand {
+  margin-block: 0;
+  font-size: 1.1rem;
+}
+.room {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.room > .topbar {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0.8rem;
+}
+.room > .topbar button {
+  padding: 0.45rem 0.8rem;
+  background: var(--felt);
+  color: inherit;
+}
+.room > .topbar button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--ink);
+}
+.room > main {
+  width: 100%;
+}
+.room > [role="alert"] {
+  border-radius: 0;
+}
+/* Drops down from the button in the top bar. */
+#room-players {
+  inset: 3.8rem 0.8rem auto auto;
+  width: min(32rem, 100vw - 1.6rem);
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  padding: 1rem;
+  border: 2px solid var(--accent);
+  border-radius: 0.75rem;
+  background: var(--felt);
+  color: inherit;
+}
+#room-players .rows {
+  margin-top: 0;
+}
+/* Between the top bar and the board, for pausing and starting again. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0.8rem;
+}
+.strip p {
+  margin: 0;
+}
+main .strip {
+  padding: 0;
+}
+@media (max-width: 56rem) {
+  .room {
+    height: auto;
+    min-height: 100dvh;
+  }
 }

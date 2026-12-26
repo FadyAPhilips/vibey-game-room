@@ -1,0 +1,101 @@
+import type { RoomView } from '@vibey/protocol';
+import { useNavigate } from 'react-router';
+import { rooms } from '../api.ts';
+
+/** Who is in the room, and what the host and players can change about it. */
+export function RoomPlayers({
+  room,
+  userId,
+  busy,
+  run,
+}: {
+  room: RoomView;
+  userId: string;
+  busy: boolean;
+  run: (action: () => Promise<unknown>) => void;
+}) {
+  const navigate = useNavigate();
+  const { code } = room;
+  const isHost = room.hostId === userId;
+  return (
+    <>
+      <ul className="rows">
+        {room.players.map((player) => (
+          <li key={player.id}>
+            <span>
+              {player.name}
+              {player.id === userId && ' (you)'}
+              {player.id === room.hostId && <strong> · Host</strong>}
+            </span>
+            <small>{player.online ? 'Here' : 'Away'}</small>
+            {isHost && player.id !== userId && (
+              <>
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={`Make ${player.name} host`}
+                  disabled={busy}
+                  onClick={() => run(() => rooms.makeHost(code, player.id))}
+                >
+                  Make host
+                </button>
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={`Remove ${player.name}`}
+                  disabled={busy}
+                  onClick={() => {
+                    const ending = room.playing ? ' This ends the match.' : '';
+                    if (
+                      window.confirm(
+                        `Remove ${player.name}? They won't be able to rejoin.${ending}`,
+                      )
+                    ) {
+                      run(() => rooms.removePlayer(code, player.id));
+                    }
+                  }}
+                >
+                  Remove
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {isHost ? (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={room.isPublic}
+            disabled={busy}
+            onChange={(event) => run(() => rooms.setPublic(code, event.target.checked))}
+          />
+          Public: anyone can find and join it
+        </label>
+      ) : (
+        <p>{room.isPublic ? 'Public room' : 'Private room: only people with the link can join'}</p>
+      )}
+
+      <button
+        type="button"
+        className="quiet"
+        disabled={busy}
+        onClick={() => {
+          if (
+            room.playing &&
+            !window.confirm('Leave the room? This ends the match for everyone.')
+          ) {
+            return;
+          }
+          run(async () => {
+            await rooms.leave(code);
+            navigate(`/games/${room.gameId}`);
+          });
+        }}
+      >
+        Leave room
+      </button>
+    </>
+  );
+}
