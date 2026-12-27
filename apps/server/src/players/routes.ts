@@ -29,10 +29,11 @@ export function playerRoutes(
   /** The body is the photo itself. */
   app.post('/photo', async (c) => {
     const userId = c.get('userId');
+    // Read before refusing anything, as the connection closes on a body that is left unread.
+    const data = Buffer.from(await c.req.arrayBuffer());
     limitPhotos(userId);
-    const length = Number(c.req.header('content-length'));
-    if (!(length <= LARGEST_PHOTO)) throw new Refusal(400, 'That picture is too large.');
-    await store.setPhoto(userId, Buffer.from(await c.req.arrayBuffer()));
+    if (data.length > LARGEST_PHOTO) throw new Refusal(400, 'That picture is too large.');
+    await store.setPhoto(userId, data);
     onChange(userId);
     return c.json({ ok: true });
   });

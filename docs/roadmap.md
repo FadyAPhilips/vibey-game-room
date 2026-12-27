@@ -119,7 +119,7 @@ The draft rules are in the [spec](games/moja.md).
 - [ ] Matches to points
 - [x] Carry on when someone leaves ([0015](decisions/0015-leaving-a-match.md))
 - [x] Artwork, animations and a phone layout
-- [ ] Card sounds
+- [x] Card sounds
 
 ## Later
 
