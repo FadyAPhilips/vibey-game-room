@@ -1,4 +1,4 @@
-import type { Animal } from '@vibey/avatars';
+import type { Picture } from '@vibey/avatars';
 import type { GameOption, Options } from './options.ts';
 
 export * from './options.ts';
@@ -18,6 +18,15 @@ export interface GameInfo {
   options?: GameOption[];
   /** For games that players can make things for, such as maps. */
   creations?: CreationKind;
+  /** What profiles show about this game, besides wins and scores. Never change an id once released. */
+  stats?: StatInfo[];
+}
+
+export interface StatInfo {
+  id: string;
+  name: string;
+  /** Whether a profile adds up every match, or shows the best one. */
+  show: 'total' | 'best';
 }
 
 export interface CreationKind<Data = unknown> {
@@ -99,6 +108,8 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
   winners(state: State): number[] | null;
   /** For games with points: everyone's final score, by seat. */
   scores?(state: State): number[];
+  /** The game's stats once it is over, by seat. Leave out any that this match didn't keep. */
+  statsFor?(state: State): Record<string, number>[];
   /**
    * For games with a turn timer. What is being timed now: the last one runs, and any before it wait.
    * A countdown carries on for as long as its id is listed. Empty when nothing is timed.
@@ -142,7 +153,7 @@ export interface BoardProps<View = unknown, Move = unknown> {
   /** Everyone's names, by seat. */
   players: string[];
   /** Everyone's profile pictures, by seat. `Avatar` in @vibey/avatars draws them. */
-  pictures: Animal[];
+  pictures: Picture[];
   /** What is going on, such as "Your turn". The board shows it as a heading with role status. */
   status: string;
   /** Whether this player may act now. */

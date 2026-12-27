@@ -16,3 +16,6 @@ export async function migrateDatabase(db: Database) {
   const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
   await migrate(db, { migrationsFolder });
 }
+
+/** A transaction: its changes are all saved, or none are. */
+export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];

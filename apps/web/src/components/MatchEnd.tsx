@@ -56,7 +56,7 @@ export function MatchEnd({
           {order.map((player) => (
             <li key={players[player]?.id}>
               <span>
-                <Avatar animal={players[player]?.picture ?? 'sheep'} />
+                <Avatar picture={players[player]?.picture ?? 'sheep'} />
                 {isFirst(player) ? '🏆 ' : ''}
                 {players[player]?.name}
                 {player === seat && ' (you)'}

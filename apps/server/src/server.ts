@@ -9,7 +9,10 @@ import type { Config } from './config.ts';
 import { creationRoutes } from './creations/routes.ts';
 import { createCreationStore } from './creations/store.ts';
 import { openDatabase } from './db/index.ts';
+import { friendRoutes } from './friends/routes.ts';
+import { createFriendStore } from './friends/store.ts';
 import { playerRoutes } from './players/routes.ts';
+import { createPlayerStore } from './players/store.ts';
 import { createLiveRooms, type LiveServer } from './rooms/live.ts';
 import { Presence } from './rooms/presence.ts';
 import { roomRoutes } from './rooms/routes.ts';
@@ -20,6 +23,9 @@ import { website } from './website.ts';
 const GRACE_MS = 60_000;
 /** Far more than the largest map needs. */
 const LARGEST_REQUEST = 256 * 1024;
+
+/** Never the same as a room code, which has no colon. */
+const playerChannel = (userId: string) => `player:${userId}`;
 
 export function createServer(config: Config, { games = allGames, graceMs = GRACE_MS } = {}) {
   const db = openDatabase(config.databaseUrl);
@@ -47,6 +53,9 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
     }
   });
 
+  // Every page of the site stays connected, to hear about friends and invitations.
+  io.on('connection', (socket) => socket.join(playerChannel(socket.data.userId)));
+
   const presence = new Presence();
   const store = createRoomStore(db, presence, games);
   const live = createLiveRooms(io, store, presence, graceMs);
@@ -68,7 +77,13 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
   const showInRooms = (userId: string) => {
     for (const code of presence.roomsOf(userId)) live.publish(code);
   };
-  app.route('/api/players', playerRoutes(db, showInRooms, getUserId, config.appUrl));
+  const friends = createFriendStore(db);
+  const players = createPlayerStore(db, friends, games);
+  const notify = (...userIds: string[]) => {
+    for (const userId of userIds) io.to(playerChannel(userId)).emit('friends');
+  };
+  app.route('/api/players', playerRoutes(players, showInRooms, getUserId, config.appUrl));
+  app.route('/api/friends', friendRoutes(friends, notify, getUserId, config.appUrl));
 
   const creations = createCreationStore(db, games);
   app.route('/api/creations', creationRoutes(creations, getUserId, config.appUrl));

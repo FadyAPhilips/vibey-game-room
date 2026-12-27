@@ -113,7 +113,7 @@ export function Board({
 
       <section aria-label="Your cards" className={isMyTurn ? 'moja-mine moja-turn' : 'moja-mine'}>
         <div className="moja-bar">
-          <Avatar animal={pictures[seat] ?? 'sheep'} className="moja-avatar" />
+          <Avatar picture={pictures[seat] ?? 'sheep'} className="moja-avatar" />
           <div>
             <h2 role="status">{status}</h2>
             <p>{isMyTurn ? hintFor(view) : waitingHint}</p>

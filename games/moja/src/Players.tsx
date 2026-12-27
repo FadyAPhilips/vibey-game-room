@@ -1,4 +1,4 @@
-import type { Animal } from '@vibey/avatars';
+import type { Picture } from '@vibey/avatars';
 import { Avatar } from '@vibey/avatars/ui';
 import type { CSSProperties } from 'react';
 import type { View } from './index.ts';
@@ -30,7 +30,7 @@ export function Players({
   view: View;
   seat: number;
   players: string[];
-  pictures: Animal[];
+  pictures: Picture[];
   /** Left out while this player can't act. */
   onCatch: ((player: number) => void) | undefined;
 }) {
@@ -51,7 +51,7 @@ export function Players({
               className={playerClass(player)}
               style={asVariables(placeOf(player, seat, players.length))}
             >
-              <Avatar animal={pictures[player] ?? 'sheep'} className="moja-avatar" />
+              <Avatar picture={pictures[player] ?? 'sheep'} className="moja-avatar" />
               <strong>{players[player]}</strong>
               {view.left.includes(player) ? (
                 <span>Left</span>

@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { animalOf } from '@vibey/avatars';
+import { pictureOf } from '@vibey/avatars';
 import {
   createRandom,
   type Game,
@@ -12,21 +12,16 @@ import {
 } from '@vibey/engine';
 import type { MatchView, RoomLists, RoomView } from '@vibey/protocol';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { newCode } from '../codes.ts';
 import { toCreation } from '../creations/store.ts';
-import type { Database } from '../db/index.ts';
-import { creation, match, room, roomMember, user } from '../db/schema.ts';
+import type { Database, Tx } from '../db/index.ts';
+import { creation, invitation, match, room, roomMember, user } from '../db/schema.ts';
 import { Refusal } from '../http.ts';
+import { saveResult } from '../players/results.ts';
 import { startClock, stopClock, timeLeft, updateClock } from './clock.ts';
 import type { Presence } from './presence.ts';
 
-// No lookalikes such as 0/O or 1/l. Ten characters are too many to guess.
-const CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
-const newCode = () =>
-  Array.from({ length: 10 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
-
 const random = createRandom((max) => randomInt(max));
-
-type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export function createRoomStore(db: Database, presence: Presence, games: Game[]) {
   const findGame = (id: string) => games.find((game) => game.id === id);
@@ -73,7 +68,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         views.set(code, view);
       }
       const online = presence.isOnline(code, row.userId);
-      const picture = animalOf({ id: row.userId, image: row.image });
+      const picture = pictureOf({ id: row.userId, image: row.image });
       view.players.push({ id: row.userId, name: row.name, picture, online });
     }
     return [...views.values()];
@@ -99,7 +94,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       .where(inArray(user.id, row.seats));
     const playerOf = (id: string) => {
       const found = users.find((user) => user.id === id);
-      return { id, name: found?.name ?? 'Someone', picture: animalOf(found ?? { id }) };
+      return { id, name: found?.name ?? 'Someone', picture: pictureOf(found ?? { id }) };
     };
     const winners = game.winners(row.state);
     const active = row.endedAt || row.pausedAt ? [] : game.active(row.state);
@@ -187,14 +182,23 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     tx.update(match).set(values).where(eq(match.id, id));
 
   /** Saves the match after something happened in it, and ends it if someone has won. */
-  function saveState(tx: Tx, game: Game, current: typeof match.$inferSelect, state: unknown) {
+  async function saveState(tx: Tx, game: Game, current: typeof match.$inferSelect, state: unknown) {
     const now = Date.now();
     const clock = updateClock(current.clock, game.countdowns?.(state) ?? [], now);
-    return updateMatch(tx, current.id, {
+    await updateMatch(tx, current.id, {
       state,
       clock: current.pausedAt ? stopClock(clock, now) : clock,
-      endedAt: game.winners(state) ? new Date() : null,
     });
+    if (game.winners(state)) await endMatch(tx, { ...current, state }, null);
+  }
+
+  /** Ends the match, and keeps the result for the players' profiles. */
+  async function endMatch(tx: Tx, current: typeof match.$inferSelect, leftBy: string | null) {
+    const endedAt = new Date();
+    await updateMatch(tx, current.id, { endedAt, leftBy });
+    // Nobody can join during a match, so whoever isn't here now has left it.
+    const members = (await currentMembers(tx, current.roomCode)).map(({ userId }) => userId);
+    await saveResult(tx, findGame(current.gameId), { ...current, endedAt, leftBy }, members);
   }
 
   const pauseMatch = (tx: Tx, { id, clock }: typeof match.$inferSelect) =>
@@ -205,10 +209,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     const current = await currentMatch(tx, code);
     if (!current) return;
     const game = findGame(current.gameId);
-    if (!game?.leave) {
-      await updateMatch(tx, current.id, { endedAt: new Date(), leftBy: userId });
-      return;
-    }
+    if (!game?.leave) return endMatch(tx, current, userId);
     const seat = current.seats.indexOf(userId);
     await saveState(tx, game, current, game.leave(current.state, seat, random));
   }
@@ -301,6 +302,9 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         await tx
           .insert(roomMember)
           .values({ roomCode: code, userId, joinedAt: sql`clock_timestamp()` });
+        await tx
+          .delete(invitation)
+          .where(and(eq(invitation.roomCode, code), eq(invitation.toId, userId)));
       }),
 
     /** The last player out deletes the room. A leaving host hands over to someone else. */
@@ -320,10 +324,13 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         }
       }),
 
-    /** Deletes the room for everyone, with its matches. */
+    /** Deletes the room for everyone. Only the results of its matches are kept. */
     close: (code: string, userId: string) =>
       change(code, async (tx, locked) => {
         requireHost(locked, userId);
+        // For everyone, also in games that carry on when someone leaves.
+        const current = await currentMatch(tx, code);
+        if (current) await endMatch(tx, current, userId);
         await tx.delete(room).where(eq(room.code, code));
       }),
 
@@ -464,7 +471,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         const current = await requireMatch(tx, code);
         await requireSeat(tx, current, userId);
         if (!current.pausedAt) throw new Refusal(409, 'Only a paused game can be ended.');
-        await updateMatch(tx, current.id, { endedAt: new Date() });
+        await endMatch(tx, current, null);
       }),
 
     /** Pauses the match if every player has gone. Returns whether it changed. */

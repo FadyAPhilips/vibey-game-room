@@ -124,4 +124,6 @@ The draft rules are in the [spec](games/moja.md).
 ## Later
 
 - [x] Phone layout, upright and on its side
-- [ ] Friends list, match history, spectators
+- [x] Profiles with stats and match history, friends and room invitations ([0016](decisions/0016-profiles-and-friends.md))
+- [x] Profile pictures of the player's own ([0017](decisions/0017-uploaded-photos.md))
+- [ ] Spectators

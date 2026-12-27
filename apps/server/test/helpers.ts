@@ -45,6 +45,17 @@ export async function newPlayer(base: string, name: string) {
     get: (path: string) => get(`/rooms${path}`),
     post: (path: string, body?: unknown) => post(`/rooms${path}`, body),
     setPicture: (picture: unknown) => post('/players/picture', { picture }),
+    setPhoto: (photo: Uint8Array<ArrayBuffer>) =>
+      fetch(`${base}/api/players/photo`, {
+        method: 'POST',
+        headers: { origin, cookie },
+        body: photo,
+      }),
+    players: { get: (path: string) => get(`/players/${path}`) },
+    friends: {
+      get: (path = '') => get(`/friends${path}`),
+      post: (path: string, body?: unknown) => post(`/friends${path}`, body),
+    },
     /** For what the player has made, such as maps. */
     made: {
       get: (path = '') => get(`/creations${path}`),
@@ -59,12 +70,17 @@ export async function newPlayer(base: string, name: string) {
       });
       const watcher = {
         latest: undefined as RoomView | undefined,
+        /** How often the server said that friends or invitations changed. */
+        friendChanges: 0,
         removed: false,
         allowed: false,
         close: () => socket.disconnect(),
       };
       socket.on('room', (room) => {
         watcher.latest = room;
+      });
+      socket.on('friends', () => {
+        watcher.friendChanges++;
       });
       socket.on('removed', () => {
         watcher.removed = true;
