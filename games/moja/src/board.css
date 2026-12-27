@@ -88,6 +88,21 @@
 .moja-wild .moja-symbol:nth-child(4) {
   color: #a99bff;
 }
+.moja-special {
+  --moja-color: #6b1e2e;
+}
+.moja-special .moja-face {
+  margin-bottom: 18%;
+  font-size: calc(var(--moja-size) * 0.4);
+}
+.moja-label {
+  position: absolute;
+  inset: auto 2% 4%;
+  font-size: calc(var(--moja-size) * 0.14);
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+}
 .moja-picture {
   display: block;
   width: 1.1em;
@@ -206,6 +221,9 @@
 }
 .moja-call {
   margin-left: auto;
+}
+.moja-choose p {
+  flex-basis: 100%;
 }
 .moja-choose legend {
   margin-bottom: 0.3rem;

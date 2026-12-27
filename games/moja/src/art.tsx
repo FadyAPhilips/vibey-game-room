@@ -1,5 +1,6 @@
 import { COLORS, isWild, nameOf } from './cards.ts';
 import type { Card, Color, Face } from './index.ts';
+import { aboutSpecial } from './specials.ts';
 
 /** Every colour has its own symbol, so nobody has to tell the colours apart. */
 const SYMBOLS: Record<Color, string> = {
@@ -19,19 +20,41 @@ export function ColorSymbol({ color }: { color: Color }) {
 }
 
 /** Two arrows for reverse, and a hopping one for skip. */
+const SKIP = 'M1 7.500C2 2.500 7 2 8.500 6.500M8.900 3.600 8.600 6.700 5.700 6M4.700 8.500h.6';
+const REVERSE = 'M1.500 3.500h7M6.500 1.500l2 2-2 2M8.500 7h-7M3.500 5l-2 2 2 2';
+const WHEEL = 'M5 1a4 4 0 1 0 0 8 4 4 0 0 0 0-8M5 1v8M1 5h8';
 const PICTURES: Partial<Record<Face, string>> = {
-  skip: 'M1 7.500C2 2.500 7 2 8.500 6.500M8.900 3.600 8.600 6.700 5.700 6M4.700 8.500h.6',
-  reverse: 'M1.500 3.500h7M6.500 1.500l2 2-2 2M8.500 7h-7M3.500 5l-2 2 2 2',
+  skip: SKIP,
+  reverse: REVERSE,
+  'super skip': SKIP,
+  'super reverse': REVERSE,
+  bleach: 'M5 1C3 4 2 5.200 2 6.500a3 3 0 0 0 6 0C8 5.200 7 4 5 1z',
+  'colour roulette': WHEEL,
+  'super colour roulette': WHEEL,
+  mirror: 'M5 1v8M3.500 3 1 5l2.500 2M6.500 3 9 5 6.500 7',
 };
-const SHORT: Partial<Record<Face, string>> = { 'draw two': '+2', 'wild draw four': '+4' };
+const SHORT: Partial<Record<Face, string>> = {
+  'draw two': '+2',
+  'wild draw four': '+4',
+  'half hand': '½',
+  '+8': '+8',
+  'super +4': '+4',
+  communism: '=',
+  'deny moja': '+6',
+  'reverse +4': '+4',
+};
 
 /** The front of a card. Its name is there for screen readers. */
 export function CardFace({ card }: { card: Card }) {
   const { color, face } = card;
   const picture = PICTURES[face];
+  const special = aboutSpecial(face);
   const text = SHORT[face] ?? (isWild(card) ? '' : face);
   return (
-    <span className={`moja-card moja-${color ?? 'wild'}`}>
+    <span
+      className={`moja-card moja-${color ?? 'wild'} ${special ? 'moja-special' : ''}`}
+      title={special?.description}
+    >
       <span className="moja-words">{nameOf(card)}</span>
       <span className="moja-corner" aria-hidden="true">
         {color ? (
@@ -49,6 +72,11 @@ export function CardFace({ card }: { card: Card }) {
           text || '★'
         )}
       </span>
+      {special && (
+        <span className="moja-label" aria-hidden="true">
+          {special.name}
+        </span>
+      )}
     </span>
   );
 }

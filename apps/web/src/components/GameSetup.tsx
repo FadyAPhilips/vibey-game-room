@@ -1,5 +1,6 @@
 import { type CreationKind, type GameOption, isCreation } from '@vibey/engine';
 import type { Creation } from '@vibey/protocol';
+import { Fragment } from 'react';
 import type { OptionChoice } from '../api.ts';
 
 type Value = boolean | number | Creation;
@@ -13,20 +14,25 @@ interface Made {
 }
 
 /** The choices for a match. The host can change them, and everyone else can read them. */
-export function GameSetup({
-  options,
-  values,
-  canEdit,
-  disabled,
-  onChange,
-  ...made
-}: Made & {
+export function GameSetup({ options, ...rest }: OptionListProps) {
+  const sections = [...new Set(options.map(({ section }) => section))];
+  return sections.map((section) => (
+    <Fragment key={section ?? ''}>
+      {section && <h3>{section}</h3>}
+      <OptionList options={options.filter((option) => option.section === section)} {...rest} />
+    </Fragment>
+  ));
+}
+
+type OptionListProps = Made & {
   options: GameOption[];
   values: Record<string, Value>;
   canEdit: boolean;
   disabled: boolean;
   onChange: (id: string, value: OptionChoice) => void;
-}) {
+};
+
+function OptionList({ options, values, canEdit, disabled, onChange, ...made }: OptionListProps) {
   return (
     <ul className="rows setup">
       {options.map((option) => (

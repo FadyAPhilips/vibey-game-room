@@ -1,9 +1,10 @@
 import { type Game, IllegalMove, type Random } from '@vibey/engine';
 import {
   type ACTIONS,
-  answers,
+  actsAs,
   COLORS,
   createCards,
+  DRAWS,
   isNumber,
   isWild,
   matches,
@@ -11,16 +12,25 @@ import {
   type WILDS,
 } from './cards.ts';
 import { type HouseRules, houseRulesFrom, OPTIONS } from './options.ts';
+import { aboutSpecial, type Special, specialsFrom } from './specials.ts';
 
 export type Color = (typeof COLORS)[number];
-export type Face = (typeof NUMBERS)[number] | (typeof ACTIONS)[number] | (typeof WILDS)[number];
+export type Face =
+  (typeof NUMBERS)[number] | (typeof ACTIONS)[number] | (typeof WILDS)[number] | Special;
 
 export interface Card {
   id: number;
-  /** Null for wild cards. */
+  /** Null for wild and special cards. */
   color: Color | null;
   face: Face;
 }
+
+/** What the player whose turn it is has to do, unless they can answer. */
+export type Waiting =
+  /** Draw this many cards. `level` is the highest draw card, which an answer has to match. */
+  | { type: 'stack'; count: number; level: number }
+  /** Draw until they get this colour. */
+  | { type: 'roulette'; color: Color };
 
 /** Something that happened, so that everyone can follow the game. */
 export type News = { id: number; seat: number } & (
@@ -35,11 +45,21 @@ export type News = { id: number; seat: number } & (
       swapped: number | null;
       /** Whether every hand was passed along. */
       passed: boolean;
-      /** How many cards are waiting for the next player. */
-      stack: number;
+      /** What a mirror became. */
+      copied: Card | null;
+      /** Whom they chose to go next. */
+      sentTo: number | null;
+      /** How many of their own cards they got rid of. */
+      dropped: number;
+      /** Whether all the cards were collected and dealt again. */
+      dealt: boolean;
+      /** Who else had to draw, without missing a turn. */
+      drew: { seat: number; count: number }[];
+      /** What the next player faces. */
+      waiting: Waiting | null;
     }
   | { type: 'draw'; count: number }
-  /** Took a waiting stack. */
+  /** Took what was waiting for them. */
   | { type: 'take'; count: number }
   | { type: 'keep' }
   | { type: 'call' }
@@ -48,11 +68,15 @@ export type News = { id: number; seat: number } & (
 
 export interface State {
   rules: HouseRules;
+  /** The special cards in this game. */
+  specials: Special[];
   hands: Card[][];
   /** The next card to draw is the last one. */
   drawPile: Card[];
   /** The top card is the last one. */
   discardPile: Card[];
+  /** What the top card counts as. Only differs for a mirror. */
+  acting: Card;
   /** The colour to match. Differs from the top card's when that is wild. */
   color: Color;
   turn: number;
@@ -60,8 +84,7 @@ export interface State {
   direction: 1 | -1;
   /** The card this player just drew and may still play. Only its id. */
   drawn: number | null;
-  /** How many cards the player whose turn it is has to take, unless they answer. */
-  stack: number;
+  waiting: Waiting | null;
   /** Seats that called "Moja!" for the card they have left, or are about to have left. */
   called: number[];
   /** Who got down to one card without calling, until it is too late to catch them. */
@@ -76,8 +99,8 @@ export type Move =
       card: number;
       /** For wild cards. */
       color: Color | null;
-      /** For a 7: whose hand to take. */
-      swap: number | null;
+      /** For a 7, whose hand to take. For a super skip, who goes next. */
+      target: number | null;
     }
   | { type: 'draw' | 'keep' | 'call' }
   | { type: 'catch'; seat: number };
@@ -92,12 +115,14 @@ export interface View {
   /** How many cards each seat holds. */
   counts: number[];
   top: Card;
+  /** What the top card counts as. Only differs for a mirror. */
+  acting: Card;
   color: Color;
   turn: number;
   /** Who plays after this turn, unless a card changes that. */
   next: number;
   direction: 1 | -1;
-  stack: number;
+  waiting: Waiting | null;
   called: number[];
   /** Who this player can catch. */
   canCatch: number | null;
@@ -125,7 +150,9 @@ function draw(state: State, seat: number, count: number, random: Random): Card[]
   const taken: Card[] = [];
   while (taken.length < count) {
     if (state.drawPile.length === 0) {
-      state.drawPile = random.shuffle(state.discardPile.slice(0, -1));
+      // Special cards leave the game once used. If they came back, large hands would never shrink.
+      const reused = state.discardPile.slice(0, -1).filter((card) => !aboutSpecial(card.face));
+      state.drawPile = random.shuffle(reused);
       state.discardPile = [topOf(state)];
     }
     const card = state.drawPile.pop();
@@ -136,20 +163,39 @@ function draw(state: State, seat: number, count: number, random: Random): Card[]
   return taken;
 }
 
-const isJumpIn = (card: Card, top: Card) =>
-  !isWild(card) && card.color === top.color && card.face === top.face;
+/** Draws until a card of this colour, and returns how many it took. */
+function drawColor(state: State, seat: number, color: Color, random: Random): number {
+  let count = 0;
+  while (true) {
+    const [card] = draw(state, seat, 1, random);
+    if (!card) return count;
+    count++;
+    if (card.color === color) return count;
+  }
+}
+
+/** Whether a card can be played out of turn now. */
+function canJumpIn({ rules, waiting, acting }: State, card: Card) {
+  // Without stacking, what is waiting is meant for one player only.
+  if (!rules.jumpIn || (waiting && !rules.stacking)) return false;
+  return !isWild(card) && card.color === acting.color && card.face === acting.face;
+}
 
 /** Whether the player whose turn it is could put this card down. */
-const fits = (state: State, card: Card) =>
-  state.stack > 0 ? answers(card, topOf(state)) : matches(card, topOf(state), state.color);
+function fits({ rules, waiting, acting, color }: State, card: Card) {
+  if (!waiting) return matches(card, acting, color);
+  const { face } = actsAs(card, acting);
+  if (face === 'super reverse') return true;
+  return waiting.type === 'stack' && rules.stacking && (DRAWS[face] ?? 0) >= waiting.level;
+}
 
 function playableIn(state: State, seat: number): number[] {
   if (winners(state)) return [];
-  const { turn, drawn, rules } = state;
+  const { turn, drawn } = state;
   const canPlay = (card: Card) =>
     seat === turn
       ? (drawn === null || card.id === drawn) && fits(state, card)
-      : rules.jumpIn && isJumpIn(card, topOf(state));
+      : canJumpIn(state, card);
   return handOf(state, seat)
     .filter(canPlay)
     .map((card) => card.id);
@@ -167,9 +213,15 @@ function report(state: State, item: NewsItem) {
   state.news = [...state.news, { ...item, id } as News].slice(-NEWS_KEPT);
 }
 
-/** Whether playing this card means choosing whose hand to take. */
-export const needsSwap = (rules: HouseRules, card: Card, handSize: number) =>
-  rules.sevensAndZeros && card.face === '7' && handSize > 1;
+/** What someone has to choose when they play this card. */
+export function choicesFor(rules: HouseRules, card: Card, last: Card, handSize: number) {
+  const { face, color } = actsAs(card, last);
+  const swaps = rules.sevensAndZeros && face === '7';
+  // Someone's last card wins at once, so it doesn't matter whom they would have chosen.
+  return { color: color === null, target: handSize > 1 && (swaps || face === 'super skip') };
+}
+
+type Played = NewsItem & { type: 'play' };
 
 function play(state: State, seat: number, move: Move & { type: 'play' }, random: Random) {
   const { rules, hands } = state;
@@ -179,66 +231,165 @@ function play(state: State, seat: number, move: Move & { type: 'play' }, random:
   const card = hand.find((held) => held.id === move.card);
   if (!card) throw new IllegalMove("You don't have that card.");
   if (jumpedIn) {
-    if (!isJumpIn(card, topOf(state))) {
+    if (!canJumpIn(state, card)) {
       throw new IllegalMove('You can only jump in with exactly the same card.');
     }
   } else if (state.drawn !== null && card.id !== state.drawn) {
     throw new IllegalMove('You can only play the card you just drew.');
   } else if (!fits(state, card)) {
     throw new IllegalMove(
-      state.stack > 0 ? 'Answer with an equal or higher draw card.' : "That card doesn't match.",
+      state.waiting ? "That card can't answer this." : "That card doesn't match.",
     );
   }
-  const color = card.color ?? move.color;
-  if (!color) throw new IllegalMove('Choose a colour for your wild card.');
-  const swapped = needsSwap(rules, card, hand.length) ? move.swap : null;
-  if (needsSwap(rules, card, hand.length)) {
-    if (swapped === null || swapped === seat || !hands[swapped]) {
-      throw new IllegalMove('Choose someone to swap hands with.');
-    }
+  const choices = choicesFor(rules, card, state.acting, hand.length);
+  const acting = actsAs(card, state.acting);
+  const color = acting.color ?? move.color;
+  if (!color) throw new IllegalMove('Choose a colour.');
+  const target = choices.target ? move.target : null;
+  if (choices.target && (target === null || target === seat || !hands[target])) {
+    throw new IllegalMove('Choose another player.');
   }
 
   const left = hand.filter((held) => held !== card);
   hands[seat] = left;
   state.discardPile.push(card);
+  state.acting = acting;
   state.color = color;
   // Someone who jumps in takes over the turn.
   state.turn = seat;
-  if (card.face === 'reverse') state.direction = state.direction === 1 ? -1 : 1;
+  const played: Played = {
+    type: 'play',
+    seat,
+    card,
+    color,
+    jumpedIn,
+    copied: acting.face === card.face ? null : acting,
+    missed: null,
+    swapped: null,
+    passed: false,
+    sentTo: null,
+    dropped: 0,
+    dealt: false,
+    drew: [],
+    waiting: null,
+  };
 
-  const isLast = left.length === 0;
-  const passed = rules.sevensAndZeros && card.face === '0' && !isLast;
-  if (swapped !== null) {
-    hands[seat] = handOf(state, swapped);
-    hands[swapped] = left;
-  } else if (passed) {
-    const { direction } = state;
-    state.hands = hands.map((_, i) => handOf(state, (i - direction + hands.length) % hands.length));
+  passTrouble(state, acting.face, left.length === 0, played, random);
+  if (left.length > 0) applyEffect(state, acting.face, target, played, random);
+  played.waiting = state.waiting;
+  report(state, played);
+
+  endTurn(state, played.sentTo ?? seatAfter(state, played.missed ? 2 : 1));
+  const isDown = left.length === 1 && handOf(state, seat).length === 1;
+  const handsMoved = played.swapped !== null || played.passed || played.dealt;
+  if (isDown && !handsMoved && !state.called.includes(seat)) state.uncalled = seat;
+}
+
+/** Turning around, skipping, and what the next player has to draw. */
+function passTrouble(state: State, face: Face, isLast: boolean, played: Played, random: Random) {
+  const isReflected = face === 'super reverse' && state.waiting !== null;
+  const turnsAround = face === 'reverse' || face === 'super reverse';
+  if (turnsAround || face === 'reverse +4') state.direction = state.direction === 1 ? -1 : 1;
+
+  const takes = DRAWS[face];
+  if (takes) {
+    const before = state.waiting?.type === 'stack' ? state.waiting.count : 0;
+    state.waiting = { type: 'stack', count: before + takes, level: takes };
   }
-  const handsMoved = swapped !== null || passed;
-  if (handsMoved) state.called = [];
+  if (face === 'colour roulette' && !isLast)
+    state.waiting = { type: 'roulette', color: state.color };
 
-  const takes = card.face === 'draw two' ? 2 : card.face === 'wild draw four' ? 4 : 0;
-  state.stack += takes;
-  // With 2 players, a reverse works like a skip.
-  const isSkip = card.face === 'skip' || (card.face === 'reverse' && hands.length === 2);
-  let missed: (News & { type: 'play' })['missed'] = null;
-  // Nobody can answer the last card of the game.
-  if ((takes > 0 && (!rules.stacking || isLast)) || isSkip) {
+  // Waits even if this player can't answer, as skipping the wait would show what they hold.
+  const canBeAnswered = state.rules.stacking || state.specials.includes('super reverse');
+  const { waiting } = state;
+  const isSkip =
+    // With 2 players, a reverse works like a skip.
+    face === 'skip' || (turnsAround && !isReflected && state.hands.length === 2);
+  if (waiting?.type === 'stack' && (isLast || !canBeAnswered)) {
     const victim = seatAfter(state);
-    missed = { seat: victim, took: draw(state, victim, state.stack, random).length };
-    state.stack = 0;
+    const took = draw(state, victim, waiting.count, random).length;
+    played.missed = { seat: victim, took };
+    state.waiting = null;
+  } else if (isSkip) played.missed = { seat: seatAfter(state), took: 0 };
+}
+
+/** What a card does to anyone's hand, and who it sends the turn to. */
+function applyEffect(
+  state: State,
+  face: Face,
+  target: number | null,
+  played: Played,
+  random: Random,
+) {
+  const { hands, rules, color } = state;
+  const { seat } = played;
+  const others = hands.slice(1).map((_, i) => seatAfter(state, i + 1));
+  const hand = handOf(state, seat);
+  /** Under the top card, as if they had been played before it. */
+  const drop = (cards: Card[]) => {
+    hands[seat] = hand.filter((card) => !cards.includes(card));
+    state.discardPile.splice(-1, 0, ...cards);
+    played.dropped = cards.length;
+  };
+
+  switch (face) {
+    case '7':
+      if (!rules.sevensAndZeros || target === null) return;
+      hands[seat] = handOf(state, target);
+      hands[target] = hand;
+      played.swapped = target;
+      break;
+    case '0': {
+      if (!rules.sevensAndZeros) return;
+      const { direction } = state;
+      state.hands = hands.map((_, i) =>
+        handOf(state, (i - direction + hands.length) % hands.length),
+      );
+      played.passed = true;
+      break;
+    }
+    case 'communism': {
+      const all = random.shuffle(hands.flat());
+      // Starts with the next player, so that whoever played it never gets more than the others.
+      const order = [...others, seat];
+      state.hands = hands.map((_, i) => all.filter((_, card) => order[card % order.length] === i));
+      played.dealt = true;
+      break;
+    }
+    case 'half hand':
+      return drop(random.shuffle(hand).slice(0, Math.floor(hand.length / 2)));
+    case 'bleach':
+      return drop(hand.filter((card) => card.color === color));
+    case 'super skip':
+      played.sentTo = target;
+      return;
+    case 'super +4':
+      played.drew = others.map((i) => ({ seat: i, count: draw(state, i, 4, random).length }));
+      return;
+    case 'deny moja':
+      played.drew = others
+        .filter((i) => handOf(state, i).length === 1)
+        .map((i) => ({ seat: i, count: draw(state, i, 6, random).length }));
+      return;
+    case 'super colour roulette':
+      played.drew = others.map((i) => ({ seat: i, count: drawColor(state, i, color, random) }));
+      return;
+    default:
+      return;
   }
-  const { stack } = state;
-  report(state, { type: 'play', seat, card, color, jumpedIn, missed, swapped, passed, stack });
-  endTurn(state, missed ? 2 : 1);
-  if (left.length === 1 && !handsMoved && !state.called.includes(seat)) state.uncalled = seat;
+  // The hands have moved, so calls for them no longer count.
+  state.called = [];
 }
 
 function drawCards(state: State, seat: number, random: Random) {
-  if (state.stack > 0) {
-    report(state, { type: 'take', seat, count: draw(state, seat, state.stack, random).length });
-    state.stack = 0;
+  const { waiting } = state;
+  if (waiting) {
+    const count =
+      waiting.type === 'stack'
+        ? draw(state, seat, waiting.count, random).length
+        : drawColor(state, seat, waiting.color, random);
+    report(state, { type: 'take', seat, count });
+    state.waiting = null;
     return endTurn(state);
   }
   if (state.drawn !== null) throw new IllegalMove('You have already drawn a card.');
@@ -254,8 +405,8 @@ function drawCards(state: State, seat: number, random: Random) {
   forgetCalls(state);
 }
 
-function endTurn(state: State, steps = 1) {
-  state.turn = seatAfter(state, steps);
+function endTurn(state: State, next = seatAfter(state)) {
+  state.turn = next;
   state.drawn = null;
   forgetCalls(state);
 }
@@ -295,20 +446,23 @@ export const moja: Game<State, Move, View> = {
   options: OPTIONS,
   version: 1,
   setup(playerCount, random, options) {
-    const pile = random.shuffle(createCards(playerCount >= TWO_DECKS_FROM ? 2 : 1));
+    const specials = specialsFrom(options);
+    const pile = random.shuffle(createCards(playerCount >= TWO_DECKS_FROM ? 2 : 1, specials));
     const hands = Array.from({ length: playerCount }, () => pile.splice(0, HAND_SIZE));
     // Nobody has seen the pile, so leaving the cards passed over where they are gives nothing away.
     const [first] = pile.splice(pile.findIndex(isNumber), 1) as [Card];
     return {
       rules: houseRulesFrom(options),
+      specials,
       hands,
       drawPile: pile,
       discardPile: [first],
+      acting: first,
       color: first.color as Color,
       turn: 0,
       direction: 1,
       drawn: null,
-      stack: 0,
+      waiting: null,
       called: [],
       uncalled: null,
       news: [],
@@ -322,15 +476,15 @@ export const moja: Game<State, Move, View> = {
       type,
       card,
       color = null,
-      swap = null,
+      target = null,
       seat,
     } = (input ?? {}) as Record<string, unknown>;
     if (type === 'draw' || type === 'keep' || type === 'call') return { type };
     if (type === 'catch') return typeof seat === 'number' ? { type, seat } : undefined;
     if (type !== 'play' || typeof card !== 'number') return;
     if (color !== null && !COLORS.includes(color as Color)) return;
-    if (swap !== null && typeof swap !== 'number') return;
-    return { type, card, color: color as Color | null, swap };
+    if (target !== null && typeof target !== 'number') return;
+    return { type, card, color: color as Color | null, target };
   },
   applyMove(old, seat, move, random) {
     const state = structuredClone(old);
@@ -354,12 +508,13 @@ export const moja: Game<State, Move, View> = {
     hasDrawn: state.turn === seat && state.drawn !== null,
     counts: state.hands.map((hand) => hand.length),
     top: topOf(state),
+    acting: state.acting,
     color: state.color,
     turn: state.turn,
     next: seatAfter(state),
     direction: state.direction,
     drawLeft: state.drawPile.length,
-    stack: state.stack,
+    waiting: state.waiting,
     called: state.called,
     // Someone who forgot to call isn't told, so nobody is reminded.
     canCatch: winners(state) || state.uncalled === seat ? null : state.uncalled,

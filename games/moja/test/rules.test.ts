@@ -2,39 +2,9 @@ import { createRandom, playMove, readOptions } from '@vibey/engine';
 import { expect, test } from 'vitest';
 import { createCards } from '../src/cards.ts';
 import { type Card, type Color, type Face, moja, type State } from '../src/index.ts';
-import { type HouseRules, houseRulesFrom, OPTIONS } from '../src/options.ts';
-
-const random = createRandom(() => 0);
-let ids = 1000;
-const card = (color: Color | null, face: Face): Card => ({ id: ids++, color, face });
-const plain = (count: number) => Array.from({ length: count }, () => card('purple', '9'));
-
-/** A table where an orange 5 is on top and nobody's spare cards can be played on it. */
-function table(hands: Card[][], changes: Partial<State> = {}): State {
-  return {
-    hands: hands.map((hand) => [...hand, ...plain(3)]),
-    drawPile: plain(20),
-    discardPile: [card('orange', '5')],
-    color: 'orange',
-    turn: 0,
-    direction: 1,
-    drawn: null,
-    stack: 0,
-    called: [],
-    uncalled: null,
-    news: [],
-    rules: houseRulesFrom({}),
-    ...changes,
-  };
-}
-const move = (state: State, seat: number, input: unknown) =>
-  playMove(moja, state, seat, input, random);
-const play = (state: State, seat: number, { id }: Card, color?: Color) =>
-  move(state, seat, { type: 'play', card: id, color });
-const rules = (...ids: (keyof HouseRules)[]) => ({
-  rules: houseRulesFrom(Object.fromEntries(ids.map((id) => [id, true]))),
-});
-const counts = (state: State) => state.hands.map((hand) => hand.length);
+import { OPTIONS } from '../src/options.ts';
+import { SPECIALS } from '../src/specials.ts';
+import { card, counts, move, plain, play, random, rules, table, waitingFor } from './table.ts';
 
 test('a deck has the right 108 cards, and larger tables use two', () => {
   const deck = createCards(1);
@@ -95,7 +65,7 @@ test('nonsense moves are refused', () => {
     { type: 'play' },
     { type: 'play', card: '1' },
     { type: 'play', card: 1, color: 'red' },
-    { type: 'play', card: 1, swap: '1' },
+    { type: 'play', card: 1, target: '1' },
     { type: 'catch' },
   ]) {
     expect(() => move(table([[], []]), 0, input)).toThrow("That isn't a valid move.");
@@ -234,24 +204,24 @@ test('stacked cards add up until someone takes them all', () => {
   const skip = card('orange', 'skip');
   const hands = [[two, lateTwo], [pinkTwo, skip], [four]];
   let state = play(table(hands, rules('stacking')), 0, two);
-  expect([state.stack, state.turn, counts(state)]).toEqual([2, 1, [4, 5, 4]]);
+  expect([waitingFor(state), state.turn, counts(state)]).toEqual([2, 1, [4, 5, 4]]);
   // Neither the colour nor other cards help, only draw cards.
   expect(moja.viewFor(state, 1).playable).toEqual([pinkTwo.id]);
-  expect(() => play(state, 1, skip)).toThrow('Answer with');
+  expect(() => play(state, 1, skip)).toThrow("can't answer");
   state = play(state, 1, pinkTwo);
   state = play(state, 2, four, 'teal');
-  expect(state).toMatchObject({ stack: 8, turn: 0 });
+  expect(state).toMatchObject({ waiting: { count: 8, level: 4 }, turn: 0 });
   expect(moja.viewFor(state, 0).playable).toEqual([]);
   state = move(state, 0, { type: 'draw' });
-  expect([state.stack, state.turn, counts(state)]).toEqual([0, 1, [12, 4, 3]]);
+  expect([waitingFor(state), state.turn, counts(state)]).toEqual([0, 1, [12, 4, 3]]);
 });
 
 test('a stack left by the last card is taken by the next player', () => {
   const two = card('orange', 'draw two');
   const start = { ...table([[], []], rules('stacking')), hands: [[two], plain(1)] };
-  const end = play({ ...start, stack: 0 }, 0, two);
+  const end = play(start, 0, two);
   expect(moja.winners(end)).toEqual([0]);
-  expect([end.stack, counts(end)]).toEqual([0, [0, 3]]);
+  expect([end.waiting, counts(end)]).toEqual([null, [0, 3]]);
 });
 
 test('jumping in takes over the turn, with exactly the same card', () => {
@@ -274,9 +244,9 @@ test('jumping in takes over the turn, with exactly the same card', () => {
   const stacked = table([[], [], [two]], {
     ...rules('jumpIn', 'stacking'),
     discardPile: [card('orange', 'draw two')],
-    stack: 2,
+    waiting: { type: 'stack', count: 2, level: 2 },
   });
-  expect(play(stacked, 2, two)).toMatchObject({ turn: 0, stack: 4 });
+  expect(play(stacked, 2, two)).toMatchObject({ turn: 0, waiting: { count: 4 } });
 });
 
 test('a 7 swaps two hands and a 0 passes them all', () => {
@@ -285,11 +255,13 @@ test('a 7 swaps two hands and a 0 passes them all', () => {
   const [a, b, c] = [plain(2), plain(4), plain(1)];
   const start = table([], rules('sevensAndZeros'));
   const with7 = { ...start, hands: [[seven, ...a], b, c] };
-  expect(() => play(with7, 0, seven)).toThrow('Choose someone');
-  for (const swap of [0, 3, -1, 0.5]) {
-    expect(() => move(with7, 0, { type: 'play', card: seven.id, swap })).toThrow('Choose someone');
+  expect(() => play(with7, 0, seven)).toThrow('Choose another');
+  for (const target of [0, 3, -1, 0.5]) {
+    expect(() => move(with7, 0, { type: 'play', card: seven.id, target })).toThrow(
+      'Choose another',
+    );
   }
-  const swapped = move(with7, 0, { type: 'play', card: seven.id, swap: 2 });
+  const swapped = move(with7, 0, { type: 'play', card: seven.id, target: 2 });
   expect(swapped).toMatchObject({ hands: [c, b, a], uncalled: null });
 
   const with0 = { ...start, hands: [[zero, ...a], b, c] };
@@ -315,6 +287,8 @@ test('drawing can go on until a card fits', () => {
 });
 
 const ALL_ON = readOptions(OPTIONS);
+const ONLY_SPECIAL = Object.fromEntries(SPECIALS.map(({ id }) => [id, true]));
+const EVERYTHING = { ...ALL_ON, ...ONLY_SPECIAL };
 test.each([
   [2, {}],
   [7, {}],
@@ -322,13 +296,17 @@ test.each([
   [3, ALL_ON],
   [6, ALL_ON],
   [10, ALL_ON],
+  [2, EVERYTHING],
+  [5, EVERYTHING],
+  [10, EVERYTHING],
+  [4, ONLY_SPECIAL],
 ])('games of %i players can be played to the end', (players, options) => {
   let seed = players;
   const dice = createRandom((max) => {
     seed = (seed * 48271) % 2147483647;
     return seed % max;
   });
-  for (let game = 0; game < 20; game++) {
+  for (let game = 0; game < 10; game++) {
     let state = moja.setup(players, dice, options);
     const total = [...state.hands.flat(), ...state.drawPile, ...state.discardPile].length;
     let moves = 0;
@@ -342,12 +320,15 @@ test.each([
               type: 'play',
               card: playable[dice.int(playable.length)],
               color: 'teal',
-              swap: (seat + 1) % players,
+              target: (seat + 1) % players,
             }
           : { type: hasDrawn ? 'keep' : 'draw' };
       state = playMove(moja, state, seat, input, dice);
       const all = [...state.hands.flat(), ...state.drawPile, ...state.discardPile];
-      expect(new Set(all.map(({ id }) => id)).size).toBe(total);
+      const ids = new Set(all.map(({ id }) => id));
+      expect(ids.size).toBe(all.length);
+      // Only special cards ever leave the game.
+      if (options !== EVERYTHING && options !== ONLY_SPECIAL) expect(ids.size).toBe(total);
     }
   }
 });

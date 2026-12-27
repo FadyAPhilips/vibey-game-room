@@ -1,17 +1,24 @@
 import type { Card, Color, Face } from './index.ts';
+import { SPECIALS, type Special } from './specials.ts';
 
 export const COLORS = ['orange', 'pink', 'teal', 'purple'] as const;
 export const NUMBERS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 export const ACTIONS = ['skip', 'reverse', 'draw two'] as const;
 export const WILDS = ['wild', 'wild draw four'] as const;
 
-const FACES: readonly Face[] = [...NUMBERS, ...ACTIONS, ...WILDS];
+const FACES: readonly Face[] = [
+  ...NUMBERS,
+  ...ACTIONS,
+  ...WILDS,
+  ...SPECIALS.map(({ face }) => face),
+];
+const SPECIAL_COPIES = 2;
 
 export const isNumber = ({ face }: Card) => (NUMBERS as readonly Face[]).includes(face);
 export const isWild = ({ color }: Card) => color === null;
 
-/** One deck has 108 cards. */
-export function createCards(decks: number): Card[] {
+/** One deck has 108 cards, and there are 2 of every special card in the game. */
+export function createCards(decks: number, specials: Special[] = []): Card[] {
   const kinds: Omit<Card, 'id'>[] = [];
   for (let deck = 0; deck < decks; deck++) {
     for (const color of COLORS) {
@@ -24,6 +31,9 @@ export function createCards(decks: number): Card[] {
       for (let i = 0; i < 4; i++) kinds.push({ color: null, face });
     }
   }
+  for (const face of specials) {
+    for (let i = 0; i < SPECIAL_COPIES; i++) kinds.push({ color: null, face });
+  }
   return kinds.map((kind, id) => ({ id, ...kind }));
 }
 
@@ -31,9 +41,17 @@ export function createCards(decks: number): Card[] {
 export const matches = (card: Card, top: Card, color: Color) =>
   isWild(card) || card.color === color || card.face === top.face;
 
-/** Whether a card can be put on a waiting stack: equal or higher, whatever the colour. */
-export const answers = (card: Card, top: Card) =>
-  card.face === 'wild draw four' || (card.face === 'draw two' && top.face === 'draw two');
+/** How many cards the next player gets from it, which is also how high it counts in a stack. */
+export const DRAWS: Partial<Record<Face, number>> = {
+  'draw two': 2,
+  'wild draw four': 4,
+  'reverse +4': 4,
+  '+8': 8,
+};
+
+/** What a card does when played on the last one: a mirror becomes a copy of it. */
+export const actsAs = (card: Card, last: Card): Card =>
+  card.face === 'mirror' ? { ...last, id: card.id } : card;
 
 /** Such as "teal 7" or "wild draw four". */
 export const nameOf = ({ color, face }: Card) => (color ? `${color} ${face}` : face);

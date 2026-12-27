@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Card, State } from '../games/moja/src/index.ts';
-import { editMatch, press, startMatch, startTable } from './players.ts';
+import { editMatch, openTable, press, startMatch, startTable } from './players.ts';
 
 const hand = (page: Page) => page.getByRole('region', { name: 'Your cards' });
 const inHand = (page: Page, name: string) =>
@@ -43,6 +43,7 @@ test('two players match cards, draw, choose a colour and finish', async ({ brows
       [purple1, teal2],
     ];
     state.discardPile = [top];
+    state.acting = top;
     state.color = 'orange';
     state.drawPile.push(drawn);
   });
@@ -79,6 +80,8 @@ test('two players match cards, draw, choose a colour and finish', async ({ brows
 
 test('three players stack, jump in, swap hands and catch each other', async ({ browser }) => {
   const { pages, link } = await startTable(browser, 'moja', ['Ana', 'Ben', 'Cleo']);
+  // The match has to have started before it can be changed.
+  await expect(hand(pages[0] as Page).getByRole('listitem')).toHaveCount(7);
   const seats: Page[] = [];
   const names: string[] = [];
   const id = (n: number, color: Card['color'], face: Card['face']): Card => ({
@@ -93,6 +96,7 @@ test('three players stack, jump in, swap hands and catch each other', async ({ b
       [id(7, 'teal', '9'), id(8, 'teal', '8'), id(9, 'teal', '7')],
     ];
     state.discardPile = [id(10, 'orange', '4')];
+    state.acting = id(10, 'orange', '4');
     state.color = 'orange';
   });
   for (const page of pages) {
@@ -115,6 +119,7 @@ test('three players stack, jump in, swap hands and catch each other', async ({ b
   await editMatch<State>(link, (state) => {
     state.hands[2] = [id(7, 'teal', '9'), id(11, 'orange', '4')];
     state.discardPile.push(id(12, 'orange', '4'));
+    state.acting = id(12, 'orange', '4');
     state.color = 'orange';
   });
   for (const page of seats) await page.reload();
@@ -124,7 +129,50 @@ test('three players stack, jump in, swap hands and catch each other', async ({ b
   await news(a, 'called “Moja!”');
 
   await inHand(a, 'orange 7').click();
-  await a.getByRole('group', { name: 'Swap hands with' }).getByText(`${names[2]} (1)`).click();
+  await a.getByRole('group', { name: 'Choose a player' }).getByText(`${names[2]} (1)`).click();
   await expect(hand(a).getByRole('listitem')).toHaveCount(1);
   await expect(hand(c).getByRole('listitem')).toHaveCount(2);
+});
+
+test('the host adds special cards, which explain themselves when played', async ({ browser }) => {
+  const { pages, link } = await openTable(browser, 'moja', ['Ana', 'Ben', 'Cleo'], async (host) => {
+    await expect(host.getByRole('heading', { name: 'Special cards' })).toBeVisible();
+    for (const name of ['Super skip', 'Mirror', 'Colour roulette']) {
+      const option = host.getByRole('switch', { name, exact: true });
+      await option.click();
+      await expect(option).toBeChecked();
+    }
+  });
+  await press(pages[0] as Page, 'Start match');
+  await expect(hand(pages[0] as Page).getByRole('listitem')).toHaveCount(7);
+  const special = (n: number, face: Card['face']): Card => ({ id: 2000 + n, color: null, face });
+  await editMatch<State>(link, (state) => {
+    if (state.specials.length !== 3) throw new Error('The special cards are not in the game.');
+    state.hands = [
+      [special(1, 'super skip'), special(2, 'wild'), special(3, 'wild'), special(4, 'wild')],
+      [special(5, 'wild'), special(6, 'wild')],
+      [special(7, 'mirror'), special(8, 'colour roulette'), special(9, 'wild')],
+    ];
+  });
+  const seats: Page[] = [];
+  const names: string[] = [];
+  for (const [i, page] of pages.entries()) {
+    await page.reload();
+    await expect(hand(page).getByRole('listitem').first()).toBeVisible();
+    const seat = [4, 2, 3].indexOf(await hand(page).getByRole('listitem').count());
+    seats[seat] = page;
+    names[seat] = ['Ana', 'Ben', 'Cleo'][i] as string;
+  }
+  const [a, , c] = seats as [Page, Page, Page];
+
+  await inHand(a, 'super skip').click();
+  await expect(hand(a).getByText('Choose who goes next.')).toBeVisible();
+  await press(a, `${names[2]} (3)`);
+  await press(a, 'pink');
+  await news(c, 'You go next.');
+
+  await inHand(c, 'colour roulette').click();
+  await press(c, 'teal');
+  await a.getByRole('button', { name: 'Draw until teal' }).click();
+  await news(c, `${names[0]} took`);
 });

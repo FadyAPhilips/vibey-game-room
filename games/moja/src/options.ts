@@ -1,6 +1,7 @@
 import type { GameOption, Options } from '@vibey/engine';
+import { SPECIAL_OPTIONS } from './specials.ts';
 
-/** All on at first, because this is how our group plays. */
+/** The house rules are on at first, because this is how our group plays. */
 export const OPTIONS: GameOption[] = [
   {
     id: 'stacking',
@@ -32,6 +33,7 @@ export const OPTIONS: GameOption[] = [
     description: 'Drawing goes on until you get a card you can play.',
     default: true,
   },
+  ...SPECIAL_OPTIONS,
 ];
 
 export interface HouseRules {

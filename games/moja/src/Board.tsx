@@ -2,31 +2,41 @@ import type { BoardProps } from '@vibey/engine';
 import { useState } from 'react';
 import { CardFace, ColorSymbol } from './art.tsx';
 import './board.css';
-import { COLORS, isWild, nameOf, sorted } from './cards.ts';
-import { type Card, type Move, type News, needsSwap, type View } from './index.ts';
+import { actsAs, COLORS, isWild, nameOf, sorted } from './cards.ts';
+import { type Card, choicesFor, type Move, type News, type View, type Waiting } from './index.ts';
+import { aboutSpecial } from './specials.ts';
 
 export function Board({ view, seat, players, status, canAct, play }: BoardProps<View, Move>) {
-  /** The card that is waiting for a colour or a player to swap with. */
+  /** The card that is waiting for a player or a colour to be chosen. */
   const [pendingId, setPendingId] = useState<number | null>(null);
+  const [target, setTarget] = useState<number | null>(null);
   const isOver = view.allHands !== null;
   const isMyTurn = canAct && view.turn === seat;
   const playable = canAct ? view.playable : [];
   const pending = view.hand.find((card) => card.id === pendingId && playable.includes(card.id));
 
+  const needs = (card: Card) => choicesFor(view.rules, card, view.acting, view.hand.length);
+
+  function open(id: number | null) {
+    setPendingId(id);
+    // With 2 players there is only one to choose.
+    setTarget(players.length === 2 ? 1 - seat : null);
+  }
   function send(move: Move) {
-    setPendingId(null);
+    open(null);
     play(move);
   }
   function choose(card: Card) {
-    const others = players.flatMap((_, player) => (player === seat ? [] : [player]));
-    const swaps = needsSwap(view.rules, card, view.hand.length);
-    if (isWild(card) || (swaps && others.length > 1)) {
-      setPendingId(card.id === pendingId ? null : card.id);
+    const { color, target: needsTarget } = needs(card);
+    if (color || (needsTarget && players.length > 2)) {
+      open(card.id === pendingId ? null : card.id);
     } else {
-      const swap = swaps ? (others[0] as number) : null;
-      send({ type: 'play', card: card.id, color: null, swap });
+      const only = needsTarget ? 1 - seat : null;
+      send({ type: 'play', card: card.id, color: null, target: only });
     }
   }
+  const choice = pending && needs(pending);
+  const asksPlayer = choice?.target && target === null;
 
   const nameFor = (player: number) => (player === seat ? 'You' : (players[player] ?? 'Someone'));
   return (
@@ -46,9 +56,9 @@ export function Board({ view, seat, players, status, canAct, play }: BoardProps<
           onClick={() => send({ type: 'draw' })}
         >
           <span className="moja-card moja-back" aria-hidden="true">
-            {view.stack > 0 ? `+${view.stack}` : 'moja'}
+            {view.waiting?.type === 'stack' ? `+${view.waiting.count}` : 'moja'}
           </span>
-          <span>{view.stack > 0 ? `Take ${view.stack} cards` : 'Draw a card'}</span>
+          <span>{view.waiting ? takeLabel(view.waiting) : 'Draw a card'}</span>
           <small>{view.drawLeft} left</small>
         </button>
         <div className="moja-top">
@@ -59,6 +69,7 @@ export function Board({ view, seat, players, status, canAct, play }: BoardProps<
             <ColorSymbol color={view.color} />
             {view.color}
           </span>
+          {view.acting.face !== view.top.face && <small>Copy of {nameOf(view.acting)}</small>}
         </div>
       </section>
 
@@ -92,39 +103,37 @@ export function Board({ view, seat, players, status, canAct, play }: BoardProps<
             </button>
           )}
         </div>
-        {pending && isWild(pending) && (
+        {pending && (
           <fieldset className="moja-choose">
-            <legend>Choose a colour</legend>
-            {COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                className={`moja-${color}`}
-                onClick={() => send({ type: 'play', card: pending.id, color, swap: null })}
-              >
-                <ColorSymbol color={color} />
-                {color}
-              </button>
-            ))}
-          </fieldset>
-        )}
-        {pending && !isWild(pending) && (
-          <fieldset className="moja-choose">
-            <legend>Swap hands with</legend>
-            {players.map((name, player) =>
-              player === seat ? null : (
-                <button
-                  // biome-ignore lint/suspicious/noArrayIndexKey: players are known by their seat
-                  key={player}
-                  type="button"
-                  onClick={() =>
-                    send({ type: 'play', card: pending.id, color: null, swap: player })
-                  }
-                >
-                  {name} ({view.counts[player]})
-                </button>
-              ),
-            )}
+            <legend>{asksPlayer ? 'Choose a player' : 'Choose a colour'}</legend>
+            <p>{aboutCard(pending, view)}</p>
+            {asksPlayer
+              ? players.map((name, player) =>
+                  player === seat ? null : (
+                    <button
+                      // biome-ignore lint/suspicious/noArrayIndexKey: players are known by their seat
+                      key={player}
+                      type="button"
+                      onClick={() => {
+                        if (choice.color) setTarget(player);
+                        else send({ type: 'play', card: pending.id, color: null, target: player });
+                      }}
+                    >
+                      {name} ({view.counts[player]})
+                    </button>
+                  ),
+                )
+              : COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className={`moja-${color}`}
+                    onClick={() => send({ type: 'play', card: pending.id, color, target })}
+                  >
+                    <ColorSymbol color={color} />
+                    {color}
+                  </button>
+                ))}
           </fieldset>
         )}
         <ul className="moja-hand">
@@ -218,12 +227,22 @@ function LeftOver({ view, seat, players }: { view: View; seat: number; players: 
   );
 }
 
-function hintFor({ hasDrawn, playable, stack }: View) {
+/** What the card they are about to play will do, where that isn't obvious. */
+function aboutCard(card: Card, { acting }: View) {
+  const { face } = actsAs(card, acting);
+  const about = face === '7' ? 'Swap hands with them.' : aboutSpecial(face)?.description;
+  return card.face === 'mirror' ? `A copy of ${nameOf(acting)}. ${about ?? ''}` : about;
+}
+
+const takeLabel = (waiting: Waiting) =>
+  waiting.type === 'stack' ? `Take ${waiting.count} cards` : `Draw until ${waiting.color}`;
+
+function hintFor({ hasDrawn, playable, waiting }: View) {
   if (hasDrawn) return 'You can play the card you drew, or keep it.';
-  if (stack > 0) {
+  if (waiting) {
     return playable.length > 0
-      ? `Answer with a draw card, or take ${stack}.`
-      : `You can't answer. Take ${stack} cards.`;
+      ? 'Answer with one of your cards, or draw.'
+      : "You can't answer this, so you have to draw.";
   }
   return playable.length > 0 ? 'Play a card, or draw one.' : 'Nothing matches. Draw a card.';
 }
@@ -234,6 +253,7 @@ function describe(news: News, nameFor: (seat: number) => string) {
   const who = nameFor(news.seat);
   /** For the middle of a sentence. */
   const whom = (seat: number) => (nameFor(seat) === 'You' ? 'you' : nameFor(seat));
+  const goes = (seat: number) => (nameFor(seat) === 'You' ? 'go' : 'goes');
   switch (news.type) {
     case 'keep':
       return `${who} kept the card.`;
@@ -247,12 +267,23 @@ function describe(news: News, nameFor: (seat: number) => string) {
       if (news.count === 0) return `${who} passed: no cards are left to draw.`;
       return `${who} drew ${news.count === 1 ? 'a card' : cardCount(news.count)}.`;
   }
-  const { card, color, jumpedIn, missed, swapped, passed, stack } = news;
+  const { card, color, jumpedIn, missed, swapped, passed, waiting } = news;
   const verb = jumpedIn ? 'jumped in with' : 'played';
-  const parts = [`${who} ${verb} ${nameOf(card)}${isWild(card) ? ` and chose ${color}` : ''}.`];
+  const as = news.copied ?? card;
+  const copy = news.copied ? `, a copy of ${nameOf(news.copied)}` : '';
+  const chose = isWild(as) ? ` and chose ${color}` : '';
+  const parts = [`${who} ${verb} ${nameOf(card)}${copy}${chose}.`];
   if (swapped !== null) parts.push(`${who} swapped hands with ${whom(swapped)}.`);
   if (passed) parts.push('Every hand moved along.');
-  if (stack > 0) parts.push(`${stack} cards are waiting.`);
+  if (news.dealt) parts.push('All cards were dealt again.');
+  if (news.dropped > 0) parts.push(`${who} got rid of ${cardCount(news.dropped)}.`);
+  if (news.sentTo !== null) parts.push(`${nameFor(news.sentTo)} ${goes(news.sentTo)} next.`);
+  if (news.drew.length > 0) {
+    const each = news.drew.map(({ seat, count }) => `${whom(seat)} ${count}`);
+    parts.push(`Cards drawn: ${each.join(', ')}.`);
+  }
+  if (waiting?.type === 'stack') parts.push(`${waiting.count} cards are waiting.`);
+  if (waiting?.type === 'roulette') parts.push(`The next player draws until ${waiting.color}.`);
   if (missed) {
     const victim = nameFor(missed.seat);
     const isMe = victim === 'You';

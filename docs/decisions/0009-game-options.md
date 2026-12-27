@@ -5,6 +5,7 @@
 ## Decision
 
 - Each game lists its own options: switches, whole numbers with a smallest and largest value, and lists to choose from. The room shows whatever the game lists, so a new game gets a setup screen without extra work.
+- Options can be grouped under a heading.
 - The options are saved with the room, so they stay the same for the next match.
 - Only the host can change them, and not during a match. The server checks every value, and changes one option at a time so that two quick changes both count.
 - Everyone in the room sees the options before the match starts, and can read them during it.

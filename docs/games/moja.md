@@ -3,7 +3,7 @@
 Our own version of the classic colour-and-number shedding game. We use our own name, artwork and wording, never the original's. "Moja" is Swahili for "one", and it is also what you call when you are down to one card.
 
 **Players:** 2 to 10
-**Status:** the basic game is playable: one round, with calling, catching and the four main house rules
+**Status:** the basic game is playable: one round, with calling, catching, the four main house rules and the special cards
 
 Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
@@ -103,6 +103,7 @@ The host sets each of these before starting. The first four are how our group pl
 | Jump-in            | Lobby option, on by default        | 1                |
 | Sevens and zeros   | Lobby option, on by default        | 1                |
 | Draw until you can | Lobby option, on by default        | 1                |
+| Special cards      | Lobby option each, off by default  | 1                |
 | Match length       | Lobby option, one round by default | 1                |
 | Turn timer         | Lobby option, off by default       | 1                |
 
@@ -112,6 +113,32 @@ The host sets each of these before starting. The first four are how our group pl
 - **Draw until you can:** if you draw, you keep drawing until you get a card you can play. You may then play or keep it _(proposed)_. This does not apply to taking a stack.
 
 Rules of our own, such as a chaos mode, can come once the classic game works.
+
+## Special cards
+
+The host adds these one by one, in their own section of the setup screen. The effects are our group's; how they work in detail is _(proposed)_.
+
+| Card                  | Effect                                                                                                                                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Half hand             | Drop half the cards in your hand, rounded down. They are picked at random                                                                                                                                                     |
+| +8                    | The next player draws 8 and misses their turn                                                                                                                                                                                 |
+| Super +4              | Everyone else draws 4. Nobody misses a turn                                                                                                                                                                                   |
+| Super skip            | Choose who goes next. Everyone before them is skipped                                                                                                                                                                         |
+| Super reverse         | Turns play around. If a stack or a roulette is waiting for you, it goes to the player before you instead, who can send it back with another one. This works without stacking too. Skips happen at once, so can't be sent back |
+| Communism             | All hands are collected, shuffled and dealt out evenly. Any cards left over go to the players after you first                                                                                                                 |
+| Deny Moja             | Everyone else with only 1 card draws 6                                                                                                                                                                                        |
+| Bleach                | Choose a colour, and discard all your cards of that colour. If that is your whole hand, you win                                                                                                                               |
+| Colour roulette       | Choose a colour. The next player draws until they get it, and misses their turn                                                                                                                                               |
+| Super colour roulette | Choose a colour. Everyone else, one after another, draws until they get it. Nobody misses a turn                                                                                                                              |
+| Mirror                | Becomes a copy of the last played card, effects included. It keeps that card's colour, or you choose one if it had none                                                                                                       |
+| Reverse +4            | Turns play around, so the player behind you is next: they draw 4 and miss their turn                                                                                                                                          |
+
+- There are 2 of each in the game, however many decks are used.
+- They have no colour and can be played on anything. Whoever plays one chooses the next colour. For bleach and the roulettes it is the same colour as for the effect.
+- Once played, a special card does not come back when the discards are shuffled again. Without this, simulated games with all the cards often never ended, because hands only grew. Even so, a game with all 12 takes about three times as many turns.
+- With stacking on, +8 counts as 8 and reverse +4 as 4. A mirror can answer a draw card by copying it. The other special cards can't be stacked.
+- Nobody can jump in with a special card.
+- A last card wins at once, before its effect.
 
 ## What the engine needs first
 
@@ -127,9 +154,10 @@ Several rounds, the timer and the options fit the engine as it is. Late clicks a
 3. A plain board: hand, piles, other players, choosing a colour. First playable version (done)
 4. Calling and catching (done)
 5. Stacking, jump-in, sevens and zeros, and draw until you can (done)
-6. Turn timer and matches to points
-7. Carrying on when someone leaves
-8. Artwork, animations, sounds and a phone layout, with up to 10 players and very large hands
+6. Special cards (done)
+7. Turn timer and matches to points
+8. Carrying on when someone leaves
+9. Artwork, animations, sounds and a phone layout, with up to 10 players and very large hands
 
 ## Open questions
 
