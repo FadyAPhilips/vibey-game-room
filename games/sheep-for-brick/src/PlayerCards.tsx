@@ -53,7 +53,7 @@ export function PlayerCards({
               />
               <strong>
                 {players[player]}
-                {player === seat && ' (you)'}
+                {player === seat && <span className="sfb-you"> (you)</span>}
               </strong>
               {view.king === player && (
                 <Stat

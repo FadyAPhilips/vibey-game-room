@@ -1,6 +1,6 @@
 import { gamesWithLog, previews } from '@vibey/catalog/ui';
 import type { ClientToServer, RoomView, ServerToClient } from '@vibey/protocol';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import { messageFrom, rooms } from '../api.ts';
@@ -77,6 +77,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
   const [isOut, setIsOut] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   // Small screens have no room for the log beside the board.
   const [showLog, setShowLog] = useState(() => window.matchMedia('(min-width: 75rem)').matches);
@@ -199,47 +200,76 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
     </section>
   );
 
+  // On small screens these are in a menu, which gets out of the way of what they open.
+  const closeMenu = () => menu.current?.hidePopover();
+  const buttons = (
+    <>
+      {match && gamesWithLog.includes(room.gameId) && (
+        <button
+          type="button"
+          aria-pressed={showLog}
+          onClick={() => {
+            closeMenu();
+            setShowLog(!showLog);
+          }}
+        >
+          Log
+        </button>
+      )}
+      <button
+        type="button"
+        aria-pressed={hasSound}
+        onClick={() => {
+          setMuted(hasSound);
+          setHasSound(!hasSound);
+        }}
+      >
+        Sound
+      </button>
+      <button type="button" onClick={invite}>
+        <span aria-live="polite">{copied ? 'Link copied' : 'Invite'}</span>
+      </button>
+      {match && setup && (
+        <button type="button" popoverTarget="room-rules" onClick={closeMenu}>
+          Rules
+        </button>
+      )}
+      {match && (
+        <button type="button" popoverTarget="room-players" onClick={closeMenu}>
+          Players {count}
+        </button>
+      )}
+      {isHost && match && !match.ended && !match.paused && (
+        <button
+          type="button"
+          disabled={busy || !connected}
+          onClick={() => {
+            closeMenu();
+            run(() => rooms.pause(code));
+          }}
+        >
+          Pause game
+        </button>
+      )}
+    </>
+  );
+
   return (
-    <div className="room">
+    <div className={match ? 'room playing' : 'room'}>
       <TopBar back={{ to: `/games/${room.gameId}`, label: 'Game menu' }} title={game?.name}>
         {!connected && <span role="status">Connecting…</span>}
         {match && <Countdown match={match} />}
-        {match && gamesWithLog.includes(room.gameId) && (
-          <button type="button" aria-pressed={showLog} onClick={() => setShowLog(!showLog)}>
-            Log
-          </button>
-        )}
-        <button
-          type="button"
-          aria-pressed={hasSound}
-          onClick={() => {
-            setMuted(hasSound);
-            setHasSound(!hasSound);
-          }}
-        >
-          Sound
-        </button>
-        <button type="button" onClick={invite}>
-          <span aria-live="polite">{copied ? 'Link copied' : 'Invite'}</span>
-        </button>
-        {match && setup && (
-          <button type="button" popoverTarget="room-rules">
-            Rules
-          </button>
-        )}
-        {match && (
-          <button type="button" popoverTarget="room-players">
-            Players {count}
-          </button>
-        )}
-        {isHost && match && !match.ended && !match.paused && (
-          <button
-            type="button"
-            disabled={busy || !connected}
-            onClick={() => run(() => rooms.pause(code))}
-          >
-            Pause game
-          </button>
+        {match ? (
+          <>
+            <button type="button" className="menu-button" popoverTarget="room-menu">
+              Menu
+            </button>
+            <div id="room-menu" ref={menu} className="menu dropdown" popover="auto">
+              {buttons}
+            </div>
+          </>
+        ) : (
+          buttons
         )}
       </TopBar>
       {error && <p role="alert">{error}</p>}

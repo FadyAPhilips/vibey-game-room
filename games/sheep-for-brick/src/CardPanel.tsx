@@ -57,7 +57,7 @@ export function HeldCards({
     <section aria-label="Your development cards" className="sfb-development">
       <h3>Development cards</h3>
       <div className="sfb-held">
-        {kinds.length === 0 && <p>None yet</p>}
+        {kinds.length === 0 && <p>No development cards yet</p>}
         {kinds.map(({ card, count }) => (
           <button
             key={card}

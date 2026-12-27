@@ -13,7 +13,7 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 ## 2. Accounts and launcher
 
 - [x] Email and password login
-- [ ] Create the Discord application and test Discord login (the code is in place)
+- [x] Create the Discord application and test Discord login
 - [x] Discord login opens the account with the same verified email
 - [x] Launcher page listing the available games
 
@@ -39,7 +39,7 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 - [x] Package the site and release it from GitHub ([releases](releases.md))
 - [x] First release to Fly.io and Neon
 - [x] Email verification, password reset and stronger passwords ([0014](decisions/0014-verified-emails.md))
-- [ ] Choose an email service and add it to the online version
+- [x] Send emails from the online version, with Gmail for now
 - [ ] Clean up abandoned rooms
 - [x] Rate limits on login and room creation
 - [ ] Database backups
@@ -121,4 +121,5 @@ The draft rules are in the [spec](games/moja.md).
 
 ## Later
 
-- [ ] Friends list, match history, spectators, mobile layout
+- [x] Phone layout, upright and on its side
+- [ ] Friends list, match history, spectators
