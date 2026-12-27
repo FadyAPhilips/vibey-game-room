@@ -1,5 +1,13 @@
 import type { Animal } from '@vibey/avatars';
-import type { Creation, RoomLists, RoomView } from '@vibey/protocol';
+import type {
+  Creation,
+  FriendsView,
+  MatchHistory,
+  Person,
+  Profile,
+  RoomLists,
+  RoomView,
+} from '@vibey/protocol';
 
 export class ApiError extends Error {}
 
@@ -26,6 +34,25 @@ export const messageFrom = (error: unknown) =>
 
 export const players = {
   setPicture: (picture: Animal) => request('/players/picture', { picture }),
+  profile: (id: string) => request<Profile>(`/players/${encodeURIComponent(id)}`),
+  /** A page of matches, from before the time the last one shown ended. */
+  matches: (id: string, before?: string) =>
+    request<MatchHistory>(
+      `/players/${encodeURIComponent(id)}/matches${before ? `?before=${encodeURIComponent(before)}` : ''}`,
+    ),
+};
+
+export const friends = {
+  view: () => request<FriendsView>('/friends'),
+  byLink: (code: string) => request<Person>(`/friends/link/${encodeURIComponent(code)}`),
+  replaceLink: () => request('/friends/link', {}),
+  /** Also accepts, if they had asked first. */
+  request: (playerId: string) => request('/friends/request', { playerId }),
+  requestByLink: (code: string) => request('/friends/request', { code }),
+  /** Also declines a request, or takes one back. */
+  remove: (playerId: string) => request('/friends/remove', { playerId }),
+  invite: (playerId: string, code: string) => request('/friends/invite', { playerId, code }),
+  dismiss: (code: string) => request('/friends/dismiss', { code }),
 };
 
 export const creations = {

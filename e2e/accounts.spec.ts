@@ -5,6 +5,7 @@ test('a player confirms their email, then replaces a forgotten password', async 
   const { page, email } = await signUp(browser, 'Ana', '/games/tic-tac-toe');
   // The link brought them back to the page they came for.
   await expect(page).toHaveURL(/\/games\/tic-tac-toe$/);
+  await page.getByRole('link', { name: 'Ana' }).click();
   await press(page, 'Sign out');
 
   await press(page, 'Forgot your password?');
@@ -23,7 +24,7 @@ test('a player confirms their email, then replaces a forgotten password', async 
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('a-brand-new-password');
   await press(page, 'Sign in');
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Friends', exact: true })).toBeVisible();
 });
 
 test('links that no longer work say so', async ({ page }) => {

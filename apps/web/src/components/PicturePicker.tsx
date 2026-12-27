@@ -5,14 +5,7 @@ import { messageFrom, players } from '../api.ts';
 import { auth } from '../auth.ts';
 
 /** A button that opens the pictures a player can choose from. */
-export function PicturePicker({
-  current,
-  name,
-}: {
-  current: Animal;
-  /** Shown with the picture, where nothing else says whose it is. */
-  name?: string;
-}) {
+export function PicturePicker({ current }: { current: Animal }) {
   const id = useId();
   const { refetch } = auth.useSession();
   const menu = useRef<HTMLDivElement>(null);
@@ -35,14 +28,8 @@ export function PicturePicker({
 
   return (
     <>
-      <button
-        type="button"
-        className="quiet picture"
-        popoverTarget={id}
-        aria-label={name && `${name}: change picture`}
-      >
-        {name && <Avatar animal={current} />}
-        {name ?? 'Change picture'}
+      <button type="button" className="quiet" popoverTarget={id}>
+        Change picture
       </button>
       <div ref={menu} id={id} className="dropdown" popover="auto">
         <h2>Choose your picture</h2>

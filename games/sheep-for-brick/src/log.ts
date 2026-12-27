@@ -1,6 +1,7 @@
 import type { Card } from './cards.ts';
 import type { Hand, Piece, State } from './index.ts';
 import type { Hex, Resource } from './map.ts';
+import { countEvent } from './stats.ts';
 import type { Goods } from './trade.ts';
 
 export type LogEvent =
@@ -39,6 +40,7 @@ export type LogEntry = LogEvent & { id: number };
 const MAX_ENTRIES = 200;
 
 export function addToLog(state: State, event: LogEvent) {
+  countEvent(state, event);
   const log = state.log ?? [];
   state.log = [...log, { ...event, id: (log.at(-1)?.id ?? 0) + 1 }].slice(-MAX_ENTRIES);
 }

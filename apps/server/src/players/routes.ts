@@ -1,13 +1,9 @@
-import { isAnimal } from '@vibey/avatars';
-import { eq } from 'drizzle-orm';
-import type { Database } from '../db/index.ts';
-import { user } from '../db/schema.ts';
 import { type GetUserId, playerApp, Refusal, readBody } from '../http.ts';
+import type { PlayerStore } from './store.ts';
 
-/** What players can change about themselves. */
 export function playerRoutes(
-  db: Database,
-  /** Shows the change in every room the player has open. */
+  store: PlayerStore,
+  /** Shows a new picture in every room the player has open. */
   onChange: (userId: string) => void,
   getUserId: GetUserId,
   appUrl: string,
@@ -16,11 +12,18 @@ export function playerRoutes(
 
   app.post('/picture', async (c) => {
     const { picture } = await readBody(c);
-    if (!isAnimal(picture)) throw new Refusal(400, "That picture doesn't exist.");
-    const userId = c.get('userId');
-    await db.update(user).set({ image: picture, updatedAt: new Date() }).where(eq(user.id, userId));
-    onChange(userId);
+    await store.setPicture(c.get('userId'), picture);
+    onChange(c.get('userId'));
     return c.json({ ok: true });
+  });
+
+  app.get('/:id', async (c) => c.json(await store.profile(c.get('userId'), c.req.param('id'))));
+
+  app.get('/:id/matches', async (c) => {
+    const query = c.req.query('before');
+    const before = query === undefined ? undefined : new Date(query);
+    if (before && Number.isNaN(before.getTime())) throw new Refusal(400, 'Invalid request.');
+    return c.json(await store.history(c.get('userId'), c.req.param('id'), before));
   });
 
   return app;

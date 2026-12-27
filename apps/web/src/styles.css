@@ -240,8 +240,117 @@ h1.brand {
   margin-right: 0.6rem;
   vertical-align: middle;
 }
-.picture .avatar {
-  margin-right: 0.4rem;
+.me {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.badge {
+  display: inline-block;
+  min-width: 1.4rem;
+  margin-left: 0.35rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 1rem;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+}
+.profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.profile > :nth-child(2) {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.profile h1 {
+  margin: 0;
+}
+.profile > .avatar,
+.person .avatar {
+  width: 5rem;
+  height: 5rem;
+  margin: 0;
+}
+.person {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding-top: 8vh;
+  text-align: center;
+}
+.person :is(h1, p) {
+  margin: 0;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+.stats div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.5rem;
+  background: var(--felt-light);
+}
+.stats dt {
+  font-size: 0.85rem;
+}
+.stats dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.history li {
+  line-height: 1.5;
+}
+.outcome {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.outcome.won {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink);
+}
+.outcome.unfinished {
+  opacity: 0.75;
+}
+/* On top of any page, below the top bar. */
+.invitations {
+  position: fixed;
+  top: 4rem;
+  right: 0.8rem;
+  z-index: 5;
+  display: grid;
+  gap: 0.5rem;
+  width: min(22rem, 100vw - 1.6rem);
+}
+.invitations > div {
+  padding: 0.9rem;
+  border: 2px solid var(--accent);
+  border-radius: 0.75rem;
+  background: var(--felt);
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 45%);
+}
+.invitations p {
+  display: flex;
+  align-items: center;
+  margin: 0 0 0.6rem;
+}
+.actions input[readonly] {
+  flex: 1 1 14rem;
+  min-width: 0;
 }
 .pictures {
   display: grid;
@@ -462,6 +571,16 @@ main .strip {
   .room.playing > .topbar {
     flex-wrap: nowrap;
     padding: 0.25rem 0.5rem;
+  }
+  .topbar .me span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .topbar .me .avatar {
+    margin: 0;
   }
   .topbar h1 {
     overflow: hidden;

@@ -42,6 +42,7 @@ import {
   targetsFor,
 } from './robber.ts';
 import { moveRogue } from './rogue.ts';
+import { newTally, STATS, statsFor, type Tally } from './stats.ts';
 import { countdownsFor, forcedMove, randomCards } from './timer.ts';
 import {
   addTokens,
@@ -127,6 +128,8 @@ export interface State extends Table {
   /** Oldest first. Holds secrets, so players only get it through logFor. */
   log?: LogEntry[];
   cards?: Cards;
+  /** What each seat did, for their profile. Older saved matches don't have them. */
+  tallies?: Tally[];
   /** The results still to come with fairer dice. Secret. */
   diceDeck?: Dice[];
   /** How many turns have ended. */
@@ -390,9 +393,10 @@ export const sheepForBrick: Game<State, Move, View> = {
   minPlayers: PLAYERS.min,
   maxPlayers: PLAYERS.max,
   playersFor,
-  version: 6,
+  version: 7,
   options: OPTIONS,
   creations: CUSTOM_MAPS as CreationKind,
+  stats: [...STATS],
 
   setup(playerCount, random, options) {
     const plan = mapFrom(options);
@@ -423,6 +427,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       rules,
       tokens: Array.from({ length: playerCount }, () => 0),
       turnsTaken: 0,
+      tallies: Array.from({ length: playerCount }, newTally),
       turnSeconds: Number(options.turnSeconds),
     };
     cardsIn(state, random, plan.deck);
@@ -614,6 +619,7 @@ export const sheepForBrick: Game<State, Move, View> = {
 
   winners,
   scores: (state) => state.hands.map((_, seat) => pointsOf(state, seat)),
+  statsFor,
 
   countdowns: (state) => (winners(state) ? [] : countdownsFor(state)),
 

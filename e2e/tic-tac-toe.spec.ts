@@ -91,5 +91,6 @@ test('a player changes their picture, in a room and from the menu', async ({ bro
   await choose('Change picture', 'penguin');
   await choose('Change picture', 'koala');
   await ana.goto('/');
-  await choose('Ana: change picture', 'frog');
+  await ana.getByRole('link', { name: 'Ana' }).click();
+  await choose('Change picture', 'frog');
 });
