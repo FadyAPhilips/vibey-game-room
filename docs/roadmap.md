@@ -14,7 +14,7 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 
 - [x] Email and password login
 - [ ] Create the Discord application and test Discord login (the code is in place)
-- [ ] Let signed-in players link Discord to their account
+- [x] Discord login opens the account with the same verified email
 - [x] Launcher page listing the available games
 
 ## 3. Rooms
@@ -37,8 +37,9 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 ## 5. First online release
 
 - [x] Package the site and release it from GitHub ([releases](releases.md))
-- [ ] First release to Fly.io and Neon
-- [ ] Choose an email provider; add verification and password reset
+- [x] First release to Fly.io and Neon
+- [x] Email verification, password reset and stronger passwords ([0014](decisions/0014-verified-emails.md))
+- [ ] Choose an email service and add it to the online version
 - [ ] Clean up abandoned rooms
 - [x] Rate limits on login and room creation
 - [ ] Database backups
@@ -115,7 +116,7 @@ The draft rules are in the [spec](games/moja.md).
 - [x] House rules: stacking, jump-in, sevens and zeros, draw until you can
 - [x] Special cards, which the host can add to a game
 - [ ] Turn timer and matches to points
-- [ ] Carry on when someone leaves ([0014](decisions/0014-leaving-a-match.md))
+- [ ] Carry on when someone leaves ([0015](decisions/0015-leaving-a-match.md))
 - [ ] Artwork, animations, sounds and a phone layout
 
 ## Later

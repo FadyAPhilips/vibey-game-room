@@ -7,4 +7,5 @@ export const testConfig: Config = {
   port: 0,
   appUrl: 'http://localhost:5173',
   authSecret: 'only-used-by-automated-tests-0123456789',
+  isLeaked: async (password) => password === 'password123456',
 };

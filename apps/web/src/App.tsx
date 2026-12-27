@@ -1,17 +1,26 @@
-import { Outlet, Route, Routes } from 'react-router';
+import { useState } from 'react';
+import { Outlet, Route, Routes, useLocation } from 'react-router';
 import { auth } from './auth.ts';
 import { TopBar } from './components/TopBar.tsx';
 import { Creations } from './pages/Creations.tsx';
 import { EditCreation } from './pages/EditCreation.tsx';
 import { GameMenu } from './pages/GameMenu.tsx';
 import { Launcher } from './pages/Launcher.tsx';
+import { ResetPassword } from './pages/ResetPassword.tsx';
 import { Room } from './pages/Room.tsx';
 import { SignIn } from './pages/SignIn.tsx';
 
 export function App() {
   const { data: session, isPending, error, refetch } = auth.useSession();
+  const { pathname } = useLocation();
+  // Only the first time. Later checks happen behind the page, which would lose what it was showing.
+  const [isReady, setIsReady] = useState(false);
+  if (!isPending && !isReady) setIsReady(true);
 
-  if (isPending) return <p className="notice">Loading…</p>;
+  // The link in an email opens this, signed in or not.
+  if (pathname === '/reset-password') return <ResetPassword />;
+
+  if (!isReady) return <p className="notice">Loading…</p>;
   if (error) {
     return (
       <div className="notice" role="alert">

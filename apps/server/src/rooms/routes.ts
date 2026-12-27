@@ -1,4 +1,4 @@
-import { flag, type GetUserId, limitPerPlayer, playerApp, readBody, text } from '../http.ts';
+import { flag, type GetUserId, limitEach, playerApp, readBody, text } from '../http.ts';
 import type { RoomStore } from './store.ts';
 
 const MINUTE = 60_000;
@@ -10,7 +10,7 @@ export function roomRoutes(
   appUrl: string,
 ) {
   const app = playerApp(getUserId, appUrl);
-  const limitNewRooms = limitPerPlayer(
+  const limitNewRooms = limitEach(
     20,
     10 * MINUTE,
     "You've opened a lot of rooms. Try again in a few minutes.",

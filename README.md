@@ -16,7 +16,7 @@ npm run db:migrate  # creates or updates its tables
 npm run dev
 ```
 
-Open http://localhost:5173 and create an account. Accounts exist only in your local database.
+Open http://localhost:5173 and create an account. The link to confirm your email is printed in the terminal. Accounts exist only in your local database.
 
 After pulling changes, run `npm install` and `npm run db:migrate` again.
 
