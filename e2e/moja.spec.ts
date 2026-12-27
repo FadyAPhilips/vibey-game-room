@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Card, State } from '../games/moja/src/index.ts';
-import { editMatch, openTable, press, startMatch, startTable } from './players.ts';
+import { editMatch, openTable, press, setTimeLeft, startMatch, startTable } from './players.ts';
 
 const hand = (page: Page) => page.getByRole('region', { name: 'Your cards' });
 const inHand = (page: Page, name: string) =>
@@ -195,4 +195,24 @@ test('the host adds special cards, which explain themselves when played', async 
   await press(c, 'teal');
   await a.getByRole('button', { name: 'Draw until teal' }).click();
   await news(c, `${names[0]} took`);
+});
+
+test('someone who runs out of time draws, and the next turn gets the full time', async ({
+  browser,
+}) => {
+  const { pages, link } = await openTable(browser, 'moja', ['Ana', 'Ben']);
+  const [ana, ben] = pages as [Page, Page];
+  await ana.getByRole('combobox', { name: 'Turn timer' }).selectOption('30 seconds');
+  await press(ana, 'Start match');
+  for (const page of pages) await expect(page.getByRole('timer')).toHaveText(/^0:(30|2\d)$/);
+
+  await setTimeLeft(link, 1500);
+  await ben.reload();
+  for (const page of pages) {
+    await news(page, 'ran out of time.');
+    await expect(page.getByRole('timer')).toHaveText(/^0:(30|2\d)$/);
+  }
+  const counts = await Promise.all(pages.map((page) => hand(page).getByRole('listitem').count()));
+  expect(Math.min(...counts)).toBe(7);
+  expect(Math.max(...counts)).toBeGreaterThan(7);
 });

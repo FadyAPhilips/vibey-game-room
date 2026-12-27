@@ -265,6 +265,8 @@ function describe(news: News, nameFor: (seat: number) => string) {
       return `${who} kept the card.`;
     case 'call':
       return `${who} called “Moja!”`;
+    case 'timeout':
+      return `${who} ran out of time.`;
     case 'leave':
       return `${who} left. Their cards are back in the draw pile.`;
     case 'catch':
