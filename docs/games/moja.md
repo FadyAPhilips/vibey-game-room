@@ -1,6 +1,6 @@
-# One Left
+# Moja
 
-Our own version of the classic colour-and-number shedding game. We use our own name, artwork and wording, never the original's. The name "One Left" is _(proposed)_: it is also what you call when you are down to one card.
+Our own version of the classic colour-and-number shedding game. We use our own name, artwork and wording, never the original's. "Moja" is Swahili for "one", and it is also what you call when you are down to one card.
 
 **Players:** 2 to 10
 **Status:** idea
@@ -52,13 +52,15 @@ On your turn, do one of these:
 - **Play a card** that matches the top card by colour, number or symbol, or any wild card.
 - **Draw one card.** If it can be played, you may play it at once or keep it. Either way your turn is over. You may draw even if you could have played.
 
-Colours for wild cards are chosen as part of playing the card, so nobody waits for a second step.
+A wild draw four can be played at any time, even if you have a card of the current colour. There is no bluffing or challenging.
+
+Colours for wild cards, and whom to swap with, are chosen as part of playing the card, so nobody waits for a second step.
 
 When the draw pile runs out, the discard pile except its top card is shuffled to make a new one. If there are still not enough cards, players take what there is. If there are none, drawing just ends the turn _(proposed)_.
 
-### Calling "One left!"
+### Calling "Moja!"
 
-- When you play your second-to-last card, you must call "One left!". You can press the button just before playing that card, or after it until someone catches you.
+- When you play your second-to-last card, you must call "Moja!". You can press the button just before playing that card, or after it until someone catches you.
 - Anyone else can catch you if you have not called. You then take 2 cards.
 - It is too late to catch you once the next player has played or drawn. That includes someone jumping in.
 - If a call and a catch come at nearly the same moment, the one that reaches the server first counts.
@@ -68,6 +70,10 @@ When the draw pile runs out, the discard pile except its top card is shuffled to
 ### Out of turn
 
 Calling, catching and, with that house rule on, jumping in.
+
+### Leaving
+
+If someone leaves or is removed, the others carry on ([0012](../decisions/0012-leaving-a-match.md)). _(The rest is proposed.)_ Their cards are shuffled into the draw pile. If it was their turn, it passes to the next player, along with any stack waiting for them. If only one player is left, that player wins.
 
 ### Turn timer
 
@@ -80,7 +86,7 @@ Off by default. The host can choose 15 seconds, 30 seconds or 1 minute _(propose
 | The top card, the current colour and the direction         | The cards in their hand |
 | How many cards each player holds                           | Which cards they drew   |
 | How many cards are left to draw, and the size of any stack |                         |
-| Who has called "One left!"                                 |                         |
+| Who has called "Moja!"                                     |                         |
 
 - Nobody sees the order of the draw pile.
 - After a swap, each player sees only their new hand.
@@ -89,27 +95,28 @@ Off by default. The host can choose 15 seconds, 30 seconds or 1 minute _(propose
 
 ## House rules
 
-Each is set by the host before starting. The defaults are _(proposed)_.
+The host sets each of these before starting. The first four are how our group plays, so they start switched on.
 
 | Rule               | Always on or lobby option          | Added in version |
 | ------------------ | ---------------------------------- | ---------------- |
+| Stacking           | Lobby option, on by default        | 1                |
+| Jump-in            | Lobby option, on by default        | 1                |
+| Sevens and zeros   | Lobby option, on by default        | 1                |
+| Draw until you can | Lobby option, on by default        | 1                |
 | Match length       | Lobby option, one round by default | 1                |
 | Turn timer         | Lobby option, off by default       | 1                |
-| Stacking           | Lobby option, off by default       | 1                |
-| Jump-in            | Lobby option, off by default       | 1                |
-| Sevens and zeros   | Lobby option, off by default       | 1                |
-| Draw until you can | Lobby option, off by default       | 1                |
-| Wild draw four     | Lobby option, any time by default  | 1                |
 
-- **Stacking:** answer a draw card with another and pass the total on. The first player who can't or won't takes it all and misses their turn. The host picks same kind only (two on two, four on four), or any draw card on any other. A draw two must still match the current colour, unless it goes on another draw two _(proposed)_.
-- **Jump-in:** if you hold exactly the top card, the same colour and the same number or symbol, you can play it out of turn. Play carries on from you. Wild cards can't be used _(proposed)_. If a stack is waiting, only a draw two can jump in, and it adds to the stack _(proposed)_. If two people jump in, the first to reach the server counts.
+- **Stacking:** answer a draw card with an equal or higher one and pass the total on. A draw two can be answered with a draw two of any colour or a wild draw four, and a wild draw four only with another. The first player who can't or won't takes it all and misses their turn.
+- **Jump-in:** if you hold exactly the top card, the same colour and the same number or symbol, you can play it out of turn. Play carries on from you. Wild cards can't be used _(proposed)_. If a stack is waiting with a draw two on top, the same draw two can jump in and adds to it _(proposed)_. If two people jump in, the first to reach the server counts.
 - **Sevens and zeros:** playing a 7 swaps your hand with a player you choose. Playing a 0 passes every hand one seat in the direction of play. Going out on either wins before anything moves _(proposed)_.
-- **Draw until you can:** if you draw, you keep drawing until you get a card you can play. You may then play or keep it _(proposed)_.
-- **Wild draw four:** either any time, or only when you have no card of the current colour. In the second case the game enforces it, so there is no bluffing. The original's bluff and challenge is left out for now, as it would make every wild draw four wait for an answer _(proposed)_.
+- **Draw until you can:** if you draw, you keep drawing until you get a card you can play. You may then play or keep it _(proposed)_. This does not apply to taking a stack.
+
+Rules of our own, such as a chaos mode, can come once the classic game works.
 
 ## What the engine needs first
 
 - **Whose turn it is, separately from who may act.** Calling, catching and jumping in are open to everyone. If the game lists only those who can really do so as active, everyone sees who holds a matching card or forgot to call. If it lists everyone, the room says "You can act now" all the time and never "Your turn". So a game needs a way to say whose turn it is.
+- **Carrying on when someone leaves.** At the moment the server ends the match.
 
 Several rounds, the timer and the options fit the engine as it is. Late clicks are handled in the rules: a jump-in or catch says which discard it was aimed at, and is refused if the table has moved on.
 
@@ -120,15 +127,10 @@ Several rounds, the timer and the options fit the engine as it is. Late clicks a
 3. A plain board: hand, piles, other players, choosing a colour. First playable version
 4. Calling and catching
 5. House rules, turn timer and matches to points
-6. Artwork, animations, sounds and a phone layout, with up to 10 players and very large hands
+6. Carrying on when someone leaves
+7. Artwork, animations, sounds and a phone layout, with up to 10 players and very large hands
 
 ## Open questions
 
 - Are the lines marked _(proposed)_ right?
-- Which house rules does our group actually play, and should any be on by default?
-- Do we want rules of our own, as in Sheep for Brick? Some ideas:
-  - **Chaos mode:** every time play has gone round the table, the current colour changes at random.
-  - **The Rogue:** now and then, a random player's hand gains or loses a random card.
-  - **Mercy:** anyone who reaches 25 cards is out of the round, which ends long games.
 - What should the cards look like?
-- If someone leaves, the match ends for everyone ([0008](../decisions/0008-matches.md)). Is that still right with 10 players, or should the others carry on without them?

@@ -103,15 +103,17 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [x] King of the hill: hold a clear lead for a full round to win
 - [ ] Our own take on the classic expansions, such as ships between islands
 
-## 7. Second game: One Left
+## 7. Second game: Moja
 
-The draft rules are in the [spec](games/one-left.md).
+The draft rules are in the [spec](games/moja.md).
 
-- [ ] Agree the name, the house rules and the lines marked as proposed in the spec
+- [x] Choose our own name and house rules
+- [ ] Agree the lines marked as proposed in the spec
 - [ ] Let a game say whose turn it is, separately from who may act
 - [ ] Rules and a plain board: the first playable version
-- [ ] Calling "One left!" and catching
+- [ ] Calling "Moja!" and catching
 - [ ] House rules, turn timer and matches to points
+- [ ] Carry on when someone leaves ([0012](decisions/0012-leaving-a-match.md))
 - [ ] Artwork, animations, sounds and a phone layout
 
 ## Later
