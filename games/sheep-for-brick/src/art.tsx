@@ -26,17 +26,20 @@ export function ResourceArt({ resource }: { resource: Good }) {
   );
 }
 
-export const PLAYER_COLORS = [
-  { name: 'red', fill: '#d62839' },
-  { name: 'blue', fill: '#1d5fd1' },
-  { name: 'white', fill: '#ffffff' },
-  { name: 'purple', fill: '#7a2fb5' },
-  { name: 'orange', fill: '#ff8c1a' },
-  { name: 'pink', fill: '#ff6ec7' },
-  { name: 'black', fill: '#3a3a3a' },
-  { name: 'turquoise', fill: '#2ee6d6' },
+const PLAYER_COLORS = [
+  '#d8202f', // red
+  '#ffdc1f', // yellow
+  '#0fa050', // green
+  '#1d5fd1', // blue
+  '#17161a', // black
+  '#ffffff', // white
+  '#ff7f11', // orange
+  '#b92bc4', // purple, on the pink side so it isn't taken for blue
 ];
-export const colorOf = (seat: number) => PLAYER_COLORS[seat]?.fill ?? '#000';
+const BLACK = 4;
+export const colorOf = (seat: number) => PLAYER_COLORS[seat] ?? '#000';
+/** What a player's pieces are outlined with. Black pieces need a light line to show their shape. */
+export const outlineOf = (seat: number) => (seat === BLACK ? '#e9e0cf' : '#3a2a1e');
 
 export function Icon({ resource }: { resource: Good }) {
   return (

@@ -1,5 +1,5 @@
 import { type CSSProperties, useId, useMemo } from 'react';
-import { colorOf, ResourceArt } from './art.tsx';
+import { colorOf, outlineOf, ResourceArt } from './art.tsx';
 import type { Piece, View } from './index.ts';
 import type { LogEntry } from './log.ts';
 import { type Corner, centreOf, layOut } from './map.ts';
@@ -276,7 +276,7 @@ export function Island({
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: an edge's number is its identity
               <g key={edge} className="sfb-road">
-                <line {...line} stroke="#3a2a1e" strokeWidth=".2" />
+                <line {...line} stroke={outlineOf(seat)} strokeWidth=".2" />
                 <line {...line} stroke={colorOf(seat)} strokeWidth=".145" />
               </g>
             );
