@@ -35,6 +35,8 @@ button,
   color: var(--ink);
   font-weight: 600;
   cursor: pointer;
+  /* Tapping twice quickly must not zoom in. */
+  touch-action: manipulation;
 }
 button:disabled {
   opacity: 0.6;
@@ -418,12 +420,69 @@ main .strip {
   background: var(--ink);
   translate: 1.25rem;
 }
+/* The room's buttons sit side by side in the top bar, or behind a menu button on small screens. */
+.menu {
+  display: contents;
+}
+.menu-button {
+  display: none;
+}
 @media (max-width: 56rem) {
   .lobby {
     grid-template-columns: minmax(0, 1fr);
   }
-  .room {
+  .room:not(.playing) {
     height: auto;
     min-height: 100dvh;
+  }
+  .menu-button {
+    display: block;
+  }
+  .menu:not(:popover-open) {
+    display: none;
+  }
+  .menu:popover-open {
+    display: grid;
+    gap: 0.5rem;
+    width: 12rem;
+  }
+  .room .menu button {
+    min-height: 2.75rem;
+    background: var(--felt-light);
+  }
+}
+@media (max-width: 40rem) {
+  main {
+    padding: 1rem;
+  }
+  .topbar {
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+  }
+  .room.playing > .topbar {
+    flex-wrap: nowrap;
+    padding: 0.25rem 0.5rem;
+  }
+  .topbar h1 {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .countdown {
+    padding: 0.15rem 0.5rem;
+    font-size: 1.1rem;
+  }
+  .sign-in {
+    padding-top: 6vh;
+  }
+  .setup .choice {
+    flex: 1 1 100%;
+    justify-items: stretch;
+    max-width: none;
+  }
+}
+@media (max-width: 60rem) and (max-height: 30rem) {
+  .room.playing > .topbar {
+    padding: 0.15rem 0.5rem;
   }
 }

@@ -168,4 +168,20 @@ span.sfb-place {
   .sfb-editor {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* So that the canvas is on the screen together with what to draw. */
+  .sfb-editor button:has(.sfb-swatch) {
+    gap: 0.3rem;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.85rem;
+  }
+  .sfb-swatch {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  /* A larger area to tap than what is shown. */
+  .sfb-place::after {
+    content: "";
+    position: absolute;
+    inset: -30%;
+  }
 }
