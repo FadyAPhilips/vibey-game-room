@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { limitPerPlayer } from '../src/http.ts';
+import { limitEach } from '../src/http.ts';
 import { createServer } from '../src/server.ts';
 import { listen } from './helpers.ts';
 import { testConfig } from './test-config.ts';
@@ -60,8 +60,8 @@ test('limits login attempts from one address, but not from others', async () => 
   expect(await attempt('203.0.113.2')).toBe(401);
 });
 
-test('limits what one player can do within a while', () => {
-  const limit = limitPerPlayer(2, 1000, 'Slow down.');
+test('limits what each person can do within a while', () => {
+  const limit = limitEach(2, 1000, 'Slow down.');
   limit('a', 0);
   limit('a', 500);
   expect(() => limit('a', 900)).toThrow('Slow down.');

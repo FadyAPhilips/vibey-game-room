@@ -102,6 +102,12 @@ button.quiet {
   display: grid;
   gap: 1rem;
 }
+.sign-in p {
+  margin: 0;
+}
+.sign-in small {
+  opacity: 0.8;
+}
 .sign-in label {
   display: grid;
   gap: 0.3rem;

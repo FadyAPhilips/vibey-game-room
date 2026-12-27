@@ -52,8 +52,18 @@ jobs:
         run: flyctl status --app "$APP" > /dev/null || flyctl apps create "$APP" --org personal
       - if: steps.setup.outputs.ready
         name: Set the server's secrets
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
         run: |
-          printf 'DATABASE_URL=%s\n' "$DATABASE_URL" | flyctl secrets import --stage --app "$APP"
+          for name in DATABASE_URL SMTP_HOST SMTP_USER SMTP_PASSWORD EMAIL_FROM DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET; do
+            value=$(tr -d '[:space:]' <<< "${!name}")
+            if [ -n "$value" ]; then printf '%s=%s\n' "$name" "$value"; fi
+          done | flyctl secrets import --stage --app "$APP"
           # Made once and kept, because changing it signs everyone out.
           names=$(flyctl secrets list --app "$APP")
           if ! grep -q AUTH_SECRET <<< "$names"; then

@@ -59,7 +59,9 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
     }),
   );
   app.get('/api/health', (c) => c.json({ ok: true }));
-  app.get('/api/login-options', (c) => c.json({ discord: Boolean(config.discord) }));
+  app.get('/api/login-options', (c) =>
+    c.json({ discord: Boolean(config.discord), email: Boolean(config.sendMail) }),
+  );
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
   app.route('/api/rooms', roomRoutes(store, live.publish, getUserId, config.appUrl));
 

@@ -28,18 +28,18 @@ export function flag(value: unknown) {
   return value;
 }
 
-/** Refuses a player who does something more than `max` times within `windowMs`. */
-export function limitPerPlayer(max: number, windowMs: number, message: string) {
+/** Refuses someone who does something more than `max` times within `windowMs`. */
+export function limitEach(max: number, windowMs: number, message: string) {
   const recent = new Map<string, number[]>();
-  return (userId: string, now = Date.now()) => {
+  return (who: string, now = Date.now()) => {
     for (const [id, times] of recent) {
       const kept = times.filter((time) => now - time < windowMs);
       if (kept.length > 0) recent.set(id, kept);
       else recent.delete(id);
     }
-    const times = recent.get(userId) ?? [];
+    const times = recent.get(who) ?? [];
     if (times.length >= max) throw new Refusal(429, message);
-    recent.set(userId, [...times, now]);
+    recent.set(who, [...times, now]);
   };
 }
 

@@ -26,4 +26,22 @@ Never put these values in a file, a chat or an issue. The first release creates 
 - App names are shared by everyone on Fly.io. To use another, change it in `fly.toml` (twice), `checks.yml` and here.
 - To change the database, change `DATABASE_URL` on GitHub and re-run the latest run.
 - To undo a release, revert the commit on `main`. Database updates are not undone.
-- For Discord login, add the redirect `https://vibey-game-room.fly.dev/api/auth/callback/discord` in the Discord portal, and set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` as secrets of the Fly.io app.
+
+## Optional secrets
+
+Add these to GitHub like the others, then re-run the latest run on `main`. To remove one later, also delete it from the Fly.io app's secrets.
+
+**Emails.** Without them, emails are not verified and passwords cannot be recovered.
+
+| Name            | Value                                                                      |
+| --------------- | -------------------------------------------------------------------------- |
+| `SMTP_HOST`     | The email service's SMTP server, which must accept secure mail on port 465 |
+| `SMTP_USER`     | The username it gives you                                                  |
+| `SMTP_PASSWORD` | The password or key it gives you                                           |
+| `EMAIL_FROM`    | The address emails come from. Leave it out if it is the same as the user   |
+
+**Discord login.**
+
+1. Create an application in the [Discord developer portal](https://discord.com/developers/applications).
+2. Under OAuth2, add the redirect `https://vibey-game-room.fly.dev/api/auth/callback/discord`.
+3. Add its client ID as `DISCORD_CLIENT_ID` and its client secret as `DISCORD_CLIENT_SECRET`.

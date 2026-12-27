@@ -1,17 +1,35 @@
+import { readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { type Browser, expect, type Page } from '@playwright/test';
 import { openDatabase } from '../apps/server/src/db/index.ts';
-import { DATABASE_URL } from './settings.ts';
+import { DATABASE_URL, MAIL_FOLDER } from './settings.ts';
+
+/** Opens the link in the email that was just sent. */
+export async function followEmail(page: Page, email: string) {
+  const file = join(MAIL_FOLDER, email);
+  let link: string | undefined;
+  await expect(async () => {
+    link = (await readFile(file, 'utf8')).match(/http\S+/)?.[0];
+    expect(link).toBeTruthy();
+  }).toPass({ intervals: [50] });
+  await rm(file);
+  await page.goto(link as string);
+}
 
 /** Opens a page as a new player, in a browser session of their own. */
-async function signUp(browser: Browser, name: string, path: string) {
+export async function signUp(browser: Browser, name: string, path: string) {
   const page = await (await browser.newContext()).newPage();
   await page.goto(path);
   await page.getByRole('button', { name: 'Create a new account' }).click();
   await page.getByLabel('Display name').fill(name);
-  await page.getByLabel('Email').fill(`${name}-${crypto.randomUUID()}@example.com`);
+  const email = `${name}-${crypto.randomUUID()}@example.com`.toLowerCase();
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('correct-horse-battery');
   await page.getByRole('button', { name: 'Create account' }).click();
-  return page;
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await followEmail(page, email);
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeHidden();
+  return { page, email };
 }
 
 export const press = (page: Page, name: string) =>
@@ -27,7 +45,7 @@ export async function openTable(
   const pages: Page[] = [];
   let link = '';
   for (const name of names) {
-    const page = await signUp(browser, name, link || `/games/${gameId}`);
+    const { page } = await signUp(browser, name, link || `/games/${gameId}`);
     pages.push(page);
     await press(page, link ? 'Join room' : 'Create a room');
     // The address of the room is also its invite link.
