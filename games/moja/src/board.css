@@ -146,6 +146,9 @@
 .moja-players .moja-turn {
   border-color: var(--accent);
 }
+.moja-players .moja-gone {
+  opacity: 0.55;
+}
 
 .moja-table {
   display: flex;

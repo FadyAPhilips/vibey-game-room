@@ -13,6 +13,18 @@ const news = (page: Page, text: string) =>
       .filter({ hasText: text }),
   ).toBeVisible();
 
+async function leave(page: Page, warning: string) {
+  let message = '';
+  page.once('dialog', (dialog) => {
+    message = dialog.message();
+    return dialog.accept();
+  });
+  await page.getByRole('button', { name: /^Players / }).click();
+  await press(page, 'Leave room');
+  await page.waitForURL('**/games/moja');
+  expect(message).toContain(warning);
+}
+
 test('two players match cards, draw, choose a colour and finish', async ({ browser }) => {
   const { first, second, link } = await startMatch(browser, 'moja');
   for (const page of [first, second]) {
@@ -132,6 +144,14 @@ test('three players stack, jump in, swap hands and catch each other', async ({ b
   await a.getByRole('group', { name: 'Choose a player' }).getByText(`${names[2]} (1)`).click();
   await expect(hand(a).getByRole('listitem')).toHaveCount(1);
   await expect(hand(c).getByRole('listitem')).toHaveCount(2);
+
+  // The others carry on without someone who leaves, until only one is left.
+  await leave(b, 'The others carry on');
+  await news(a, `${names[1]} left.`);
+  await expect(a.getByRole('region', { name: 'Players' })).toContainText(`${names[1]}Left`);
+  await expect(c.getByRole('status').filter({ hasText: 'Your turn' })).toBeVisible();
+  await leave(a, 'This ends the match');
+  await expect(c.getByRole('dialog')).toContainText('You won!');
 });
 
 test('the host adds special cards, which explain themselves when played', async ({ browser }) => {

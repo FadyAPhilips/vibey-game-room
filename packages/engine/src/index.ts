@@ -87,6 +87,12 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
   parseMove(input: unknown): Move | undefined;
   /** Returns the new state without changing the old one. Throws IllegalMove if the rules forbid it. */
   applyMove(state: State, seat: number, move: Move, random: Random): State;
+  /**
+   * For games that carry on when someone leaves: takes this seat out of the game, without changing
+   * the old state. The others keep their seat numbers. Once one player is left, they win. Without
+   * it, the match ends when someone leaves.
+   */
+  leave?(state: State, seat: number, random: Random): State;
   /** What this seat is allowed to see. Anything hidden from them must be left out. */
   viewFor(state: State, seat: number): View;
   /** Null until the game is over. Several winners share the win; none means a draw. */
