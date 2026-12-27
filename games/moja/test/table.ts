@@ -12,6 +12,7 @@ export const plain = (count: number) => Array.from({ length: count }, () => card
 export function table(hands: Card[][], changes: Partial<State> = {}): State {
   return {
     hands: hands.map((hand) => [...hand, ...plain(3)]),
+    left: [],
     drawPile: plain(20),
     discardPile: [card('orange', '5')],
     acting: card('orange', '5'),

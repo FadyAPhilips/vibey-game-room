@@ -2,6 +2,7 @@ import { Avatar } from '@vibey/avatars/ui';
 import type { RoomView } from '@vibey/protocol';
 import { useNavigate } from 'react-router';
 import { rooms } from '../api.ts';
+import { findGame } from '../games.ts';
 import { PicturePicker } from './PicturePicker.tsx';
 
 /** Who is in the room, and what the host and players can change about it. */
@@ -19,6 +20,8 @@ export function RoomPlayers({
   const navigate = useNavigate();
   const { code } = room;
   const isHost = room.hostId === userId;
+  // During a match, everyone in the room is still playing it.
+  const carriesOn = findGame(room.gameId)?.leave !== undefined && room.players.length > 2;
   return (
     <>
       <ul className="rows">
@@ -49,7 +52,11 @@ export function RoomPlayers({
                   aria-label={`Remove ${player.name}`}
                   disabled={busy}
                   onClick={() => {
-                    const ending = room.playing ? ' This ends the match.' : '';
+                    const ending = !room.playing
+                      ? ''
+                      : carriesOn
+                        ? ' The match carries on without them.'
+                        : ' This ends the match.';
                     if (
                       window.confirm(
                         `Remove ${player.name}? They won't be able to rejoin.${ending}`,
@@ -88,7 +95,11 @@ export function RoomPlayers({
         onClick={() => {
           if (
             room.playing &&
-            !window.confirm('Leave the room? This ends the match for everyone.')
+            !window.confirm(
+              carriesOn
+                ? "Leave the room? The others carry on, and you can't return to this match."
+                : 'Leave the room? This ends the match for everyone.',
+            )
           ) {
             return;
           }

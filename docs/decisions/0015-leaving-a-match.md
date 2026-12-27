@@ -16,6 +16,7 @@
 
 ## Consequences
 
-- The engine needs a way to tell a game that a seat has left, and the server has to use it for leaving and for being removed.
-- Resuming a paused match must wait only for the players still in it.
+- A game carries on if it has a `leave` function, which the server uses for leaving and for being removed.
+- Someone who left still has a seat number, so the server checks who is in the room before showing them the match or letting them act.
+- Resuming a paused match waits only for the players still in it.
 - Closing the tab still does not count as leaving.

@@ -11,6 +11,11 @@ export function Board({ view, seat, players, status, canAct, play }: BoardProps<
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
   const isOver = view.allHands !== null;
+  const others = players
+    .map((_, player) => player)
+    .filter((player) => player !== seat && !view.left.includes(player));
+  /** Who a card is meant for when there is no choice. */
+  const only = others.length === 1 ? (others[0] ?? null) : null;
   const isMyTurn = canAct && view.turn === seat;
   const playable = canAct ? view.playable : [];
   const pending = view.hand.find((card) => card.id === pendingId && playable.includes(card.id));
@@ -19,8 +24,7 @@ export function Board({ view, seat, players, status, canAct, play }: BoardProps<
 
   function open(id: number | null) {
     setPendingId(id);
-    // With 2 players there is only one to choose.
-    setTarget(players.length === 2 ? 1 - seat : null);
+    setTarget(null);
   }
   function send(move: Move) {
     open(null);
@@ -28,15 +32,16 @@ export function Board({ view, seat, players, status, canAct, play }: BoardProps<
   }
   function choose(card: Card) {
     const { color, target: needsTarget } = needs(card);
-    if (color || (needsTarget && players.length > 2)) {
+    if (color || (needsTarget && only === null)) {
       open(card.id === pendingId ? null : card.id);
     } else {
-      const only = needsTarget ? 1 - seat : null;
-      send({ type: 'play', card: card.id, color: null, target: only });
+      send({ type: 'play', card: card.id, color: null, target: needsTarget ? only : null });
     }
   }
   const choice = pending && needs(pending);
-  const asksPlayer = choice?.target && target === null;
+  // Whoever was chosen may have left since.
+  const chosen = target !== null && others.includes(target) ? target : only;
+  const asksPlayer = choice?.target && chosen === null;
 
   const nameFor = (player: number) => (player === seat ? 'You' : (players[player] ?? 'Someone'));
   return (
@@ -108,27 +113,24 @@ export function Board({ view, seat, players, status, canAct, play }: BoardProps<
             <legend>{asksPlayer ? 'Choose a player' : 'Choose a colour'}</legend>
             <p>{aboutCard(pending, view)}</p>
             {asksPlayer
-              ? players.map((name, player) =>
-                  player === seat ? null : (
-                    <button
-                      // biome-ignore lint/suspicious/noArrayIndexKey: players are known by their seat
-                      key={player}
-                      type="button"
-                      onClick={() => {
-                        if (choice.color) setTarget(player);
-                        else send({ type: 'play', card: pending.id, color: null, target: player });
-                      }}
-                    >
-                      {name} ({view.counts[player]})
-                    </button>
-                  ),
-                )
+              ? others.map((player) => (
+                  <button
+                    key={player}
+                    type="button"
+                    onClick={() => {
+                      if (choice.color) setTarget(player);
+                      else send({ type: 'play', card: pending.id, color: null, target: player });
+                    }}
+                  >
+                    {players[player]} ({view.counts[player]})
+                  </button>
+                ))
               : COLORS.map((color) => (
                   <button
                     key={color}
                     type="button"
                     className={`moja-${color}`}
-                    onClick={() => send({ type: 'play', card: pending.id, color, target })}
+                    onClick={() => send({ type: 'play', card: pending.id, color, target: chosen })}
                   >
                     <ColorSymbol color={color} />
                     {color}
@@ -177,17 +179,21 @@ function Players({
 }) {
   const order = players.map((_, i) => (seat + i) % players.length);
   const isOver = view.allHands !== null;
+  function playerClass(player: number) {
+    if (view.left.includes(player)) return 'moja-gone';
+    return !isOver && player === view.turn ? 'moja-turn' : undefined;
+  }
   return (
     <section aria-label="Players" className="moja-players">
       <ul>
         {order.map((player) => (
-          <li key={player} className={!isOver && player === view.turn ? 'moja-turn' : undefined}>
+          <li key={player} className={playerClass(player)}>
             <strong>
               {players[player]}
               {player === seat && ' (you)'}
             </strong>
             <span>
-              {view.counts[player]} {view.counts[player] === 1 ? 'card' : 'cards'}
+              {view.left.includes(player) ? 'Left' : cardCount(view.counts[player] ?? 0)}
               {view.called.includes(player) && ' · Moja!'}
             </span>
             {onCatch && view.canCatch === player && (
@@ -259,6 +265,8 @@ function describe(news: News, nameFor: (seat: number) => string) {
       return `${who} kept the card.`;
     case 'call':
       return `${who} called “Moja!”`;
+    case 'leave':
+      return `${who} left. Their cards are back in the draw pile.`;
     case 'catch':
       return `${who} caught ${whom(news.victim)} not calling: ${cardCount(news.took)} extra.`;
     case 'take':

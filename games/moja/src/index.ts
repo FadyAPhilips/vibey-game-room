@@ -64,13 +64,18 @@ export type News = { id: number; seat: number } & (
   | { type: 'keep' }
   | { type: 'call' }
   | { type: 'catch'; victim: number; took: number }
+  /** Left the match. */
+  | { type: 'leave' }
 );
 
 export interface State {
   rules: HouseRules;
   /** The special cards in this game. */
   specials: Special[];
+  /** By seat. Empty for someone who left. */
   hands: Card[][];
+  /** Seats that left the match. */
+  left: number[];
   /** The next card to draw is the last one. */
   drawPile: Card[];
   /** The top card is the last one. */
@@ -114,6 +119,8 @@ export interface View {
   hasDrawn: boolean;
   /** How many cards each seat holds. */
   counts: number[];
+  /** Seats that left the match. */
+  left: number[];
   top: Card;
   /** What the top card counts as. Only differs for a mirror. */
   acting: Card;
@@ -141,8 +148,22 @@ const TWO_DECKS_FROM = 7;
 const topOf = ({ discardPile }: State) => discardPile.at(-1) as Card;
 const handOf = (state: State, seat: number) => state.hands[seat] as Card[];
 
-function seatAfter({ hands, turn, direction }: State, steps = 1) {
-  return (turn + direction * steps + hands.length * steps) % hands.length;
+/** Everyone still in the match, by seat. */
+const seatsIn = ({ hands, left }: State) =>
+  hands.map((_, seat) => seat).filter((seat) => !left.includes(seat));
+
+/** Everyone else still in the match, in the order they play after this turn. */
+function othersAfter({ hands, left, turn, direction }: State) {
+  return hands
+    .slice(1)
+    .map((_, i) => (turn + direction * (i + 1) + hands.length) % hands.length)
+    .filter((seat) => !left.includes(seat));
+}
+
+/** Who plays this many turns later. With 2 players, that can be the same player again. */
+function seatAfter(state: State, steps = 1) {
+  const order = [state.turn, ...othersAfter(state)];
+  return order[steps % order.length] as number;
 }
 
 /** Takes cards from the draw pile, as far as there are any, and returns them. */
@@ -201,9 +222,11 @@ function playableIn(state: State, seat: number): number[] {
     .map((card) => card.id);
 }
 
-function winners({ hands }: State) {
-  const winner = hands.findIndex((hand) => hand.length === 0);
-  return winner < 0 ? null : [winner];
+function winners(state: State) {
+  const seats = seatsIn(state);
+  if (seats.length === 1) return seats;
+  const winner = seats.find((seat) => handOf(state, seat).length === 0);
+  return winner === undefined ? null : [winner];
 }
 
 type NewsItem = News extends infer Item ? (Item extends News ? Omit<Item, 'id'> : never) : never;
@@ -246,7 +269,7 @@ function play(state: State, seat: number, move: Move & { type: 'play' }, random:
   const color = acting.color ?? move.color;
   if (!color) throw new IllegalMove('Choose a colour.');
   const target = choices.target ? move.target : null;
-  if (choices.target && (target === null || target === seat || !hands[target])) {
+  if (choices.target && (target === null || target === seat || !seatsIn(state).includes(target))) {
     throw new IllegalMove('Choose another player.');
   }
 
@@ -304,7 +327,7 @@ function passTrouble(state: State, face: Face, isLast: boolean, played: Played, 
   const { waiting } = state;
   const isSkip =
     // With 2 players, a reverse works like a skip.
-    face === 'skip' || (turnsAround && !isReflected && state.hands.length === 2);
+    face === 'skip' || (turnsAround && !isReflected && seatsIn(state).length === 2);
   if (waiting?.type === 'stack' && (isLast || !canBeAnswered)) {
     const victim = seatAfter(state);
     const took = draw(state, victim, waiting.count, random).length;
@@ -323,7 +346,7 @@ function applyEffect(
 ) {
   const { hands, rules, color } = state;
   const { seat } = played;
-  const others = hands.slice(1).map((_, i) => seatAfter(state, i + 1));
+  const others = othersAfter(state);
   const hand = handOf(state, seat);
   /** Under the top card, as if they had been played before it. */
   const drop = (cards: Card[]) => {
@@ -341,10 +364,11 @@ function applyEffect(
       break;
     case '0': {
       if (!rules.sevensAndZeros) return;
-      const { direction } = state;
-      state.hands = hands.map((_, i) =>
-        handOf(state, (i - direction + hands.length) % hands.length),
-      );
+      const order = [seat, ...others];
+      state.hands = hands.with(seat, handOf(state, order.at(-1) as number));
+      others.forEach((to, i) => {
+        state.hands[to] = hands[order[i] as number] as Card[];
+      });
       played.passed = true;
       break;
     }
@@ -437,6 +461,20 @@ function catchPlayer(state: State, seat: number, victim: number, random: Random)
   report(state, { type: 'catch', seat, victim, took });
 }
 
+function leave(state: State, seat: number, random: Random) {
+  if (state.turn === seat) {
+    // Whatever was waiting for them now waits for the next player.
+    state.turn = seatAfter(state);
+    state.drawn = null;
+  }
+  state.left.push(seat);
+  state.drawPile = random.shuffle([...state.drawPile, ...handOf(state, seat)]);
+  state.hands[seat] = [];
+  state.called = state.called.filter((other) => other !== seat);
+  if (state.uncalled === seat) state.uncalled = null;
+  report(state, { type: 'leave', seat });
+}
+
 export const moja: Game<State, Move, View> = {
   id: 'moja',
   name: 'Moja',
@@ -455,6 +493,7 @@ export const moja: Game<State, Move, View> = {
       rules: houseRulesFrom(options),
       specials,
       hands,
+      left: [],
       drawPile: pile,
       discardPile: [first],
       acting: first,
@@ -469,7 +508,7 @@ export const moja: Game<State, Move, View> = {
     };
   },
   // Anyone may call, catch or try to jump in, so this gives nothing away.
-  active: (state) => (winners(state) ? [] : state.hands.map((_, seat) => seat)),
+  active: (state) => (winners(state) ? [] : seatsIn(state)),
   turn: (state) => [state.turn],
   parseMove(input) {
     const {
@@ -500,6 +539,11 @@ export const moja: Game<State, Move, View> = {
     }
     return state;
   },
+  leave(old, seat, random) {
+    const state = structuredClone(old);
+    leave(state, seat, random);
+    return state;
+  },
   viewFor: (state, seat) => ({
     rules: state.rules,
     hand: handOf(state, seat),
@@ -507,6 +551,7 @@ export const moja: Game<State, Move, View> = {
     // Others must not learn that the card can be played, beyond seeing that the turn goes on.
     hasDrawn: state.turn === seat && state.drawn !== null,
     counts: state.hands.map((hand) => hand.length),
+    left: state.left,
     top: topOf(state),
     acting: state.acting,
     color: state.color,

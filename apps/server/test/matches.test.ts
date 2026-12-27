@@ -41,6 +41,16 @@ const interrupting = {
   id: 'interrupting',
   turn: ({ done }) => [done.indexOf(false)],
 } satisfies typeof highCard as Game;
+/** Whoever leaves keeps their card, and the last one left wins. */
+const lasting = {
+  ...timed('lasting', 60),
+  leave: (state, seat) => ({ ...(state as object), done: doneOf(state).with(seat, true) }),
+  winners: (state) => {
+    const seats = doneOf(state).flatMap((isDone, seat) => (isDone ? [] : [seat]));
+    return seats.length === 1 ? seats : null;
+  },
+} satisfies Game as Game;
+const doneOf = (state: unknown) => (state as { done: boolean[] }).done;
 const trio = { ...highCard, id: 'trio', maxPlayers: 3 };
 const start = () =>
   createServer(testConfig, {
@@ -50,6 +60,7 @@ const start = () =>
       trio,
       optional,
       interrupting,
+      lasting,
       timed('quick', 0.3),
       timed('slow', 60),
     ],
@@ -209,6 +220,42 @@ test('leaving or being removed ends the match, and the rest can start another', 
   expect((await host.post(`/${code}/start`)).status).toBe(200);
   await host.post(`/${code}/remove`, { playerId: cat.id });
   expect((await matchOf(host, code)).leftBy).not.toBeNull();
+});
+
+test('some games carry on when someone leaves, without letting them follow or act', async () => {
+  const { code, host, seated, move } = await startMatch('lasting', 4);
+  const [ben, cat, dan] = seated.filter((player) => player !== host) as [Player, Player, Player];
+  const benScreen = await ben.watch(code);
+  await ben.post(`/${code}/leave`);
+  await vi.waitFor(() => expect(benScreen.removed).toBe(true));
+  const carriedOn = await matchOf(host, code);
+  expect(carriedOn).toMatchObject({ ended: false, leftBy: null, winners: null });
+  expect(carriedOn.players).toHaveLength(4);
+  expect(carriedOn.active).not.toContain(seated.indexOf(ben));
+  expect(await matchOf(ben, code)).toBeUndefined();
+  expect((await move(seated.indexOf(ben), { swap: false })).status).toBe(403);
+  expect((await ben.post(`/${code}/join`)).status).toBe(409);
+
+  // Leaving a paused match doesn't start the clock, and resuming waits only for the others.
+  const screens = await Promise.all([host, cat].map((player) => player.watch(code)));
+  await host.post(`/${code}/pause`);
+  expect((await ben.post(`/${code}/end`)).status).toBe(403);
+  expect((await host.post(`/${code}/resume`)).status).toBe(409);
+  await host.post(`/${code}/remove`, { playerId: dan.id });
+  const { timeLeft, paused } = await matchOf(host, code);
+  expect(paused).toBe(true);
+  await new Promise((done) => setTimeout(done, 50));
+  expect((await matchOf(host, code)).timeLeft).toBe(timeLeft);
+  expect((await host.post(`/${code}/resume`)).status).toBe(200);
+
+  // The last one left wins, even if the host leaves.
+  await host.post(`/${code}/leave`);
+  expect(await matchOf(cat, code)).toMatchObject({
+    ended: true,
+    winners: [seated.indexOf(cat)],
+    leftBy: null,
+  });
+  for (const screen of screens) screen.close();
 });
 
 test('a match continues after a server restart', async () => {
