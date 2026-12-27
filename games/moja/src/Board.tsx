@@ -6,6 +6,7 @@ import './board.css';
 import { actsAs, COLORS, isWild, nameOf, sorted } from './cards.ts';
 import { type Card, choicesFor, type Move, type News, type View, type Waiting } from './index.ts';
 import { asVariables, Players, placeOf } from './Players.tsx';
+import { useSounds } from './sounds.ts';
 import { aboutSpecial } from './specials.ts';
 
 export function Board({
@@ -16,7 +17,9 @@ export function Board({
   status,
   canAct,
   play,
+  playSound,
 }: BoardProps<View, Move>) {
+  useSounds(view.news, seat, playSound);
   /** The card that is waiting for a player or a colour to be chosen. */
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
