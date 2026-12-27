@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Icon } from './art.tsx';
+import { DevelopmentFace } from './CardFace.tsx';
 import { type Card, canPlayCard, plentyFrom } from './cards.ts';
 import type { Hand, Move, View } from './index.ts';
 import { RESOURCES } from './map.ts';
@@ -13,6 +14,30 @@ export const CARDS: Record<Card, { name: string; effect: string }> = {
   plenty: { name: 'Year of plenty', effect: 'Take any 2 resources from the bank.' },
   monopoly: { name: 'Monopoly', effect: 'Take all of one resource from everyone.' },
 };
+
+/** Cards of one kind in a player's hand, as a stack of at most three with their number. */
+export function Kind({
+  count,
+  name,
+  children,
+}: {
+  count: number;
+  name: string;
+  children: ReactNode;
+}) {
+  const behind = Math.min(Math.max(count, 1), 3) - 1;
+  return (
+    <span className="sfb-kind" style={{ '--behind': behind } as CSSProperties}>
+      {[2, 1, 0].slice(2 - behind).map((back) => (
+        <span key={back} className="sfb-card" style={{ '--back': back } as CSSProperties}>
+          {children}
+        </span>
+      ))}
+      <strong>{count}</strong>
+      <span className="sfb-label">{name}</span>
+    </span>
+  );
+}
 
 /** The player's own development cards. Choosing one opens its details. */
 export function HeldCards({
@@ -29,7 +54,7 @@ export function HeldCards({
     return count > 0 ? [{ card, count }] : [];
   });
   return (
-    <section aria-label="Your development cards">
+    <section aria-label="Your development cards" className="sfb-development">
       <h3>Development cards</h3>
       <div className="sfb-held">
         {kinds.length === 0 && <p>None yet</p>}
@@ -41,8 +66,9 @@ export function HeldCards({
             aria-pressed={open === card}
             onClick={() => onOpen(card)}
           >
-            <strong>{count}</strong>
-            <span>{CARDS[card].name}</span>
+            <Kind count={count} name={CARDS[card].name}>
+              <DevelopmentFace card={card} />
+            </Kind>
           </button>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import type { Animal } from '@vibey/avatars';
 import type { GameOption, Options } from './options.ts';
 
 export * from './options.ts';
@@ -134,6 +135,8 @@ export interface BoardProps<View = unknown, Move = unknown> {
   seat: number;
   /** Everyone's names, by seat. */
   players: string[];
+  /** Everyone's profile pictures, by seat. `Avatar` in @vibey/avatars draws them. */
+  pictures: Animal[];
   /** What is going on, such as "Your turn". The board shows it as a heading with role status. */
   status: string;
   /** Whether this player may act now. */

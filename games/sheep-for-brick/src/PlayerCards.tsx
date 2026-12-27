@@ -1,3 +1,5 @@
+import type { Animal } from '@vibey/avatars';
+import { Avatar } from '@vibey/avatars/ui';
 import type { ReactNode } from 'react';
 import { colorOf } from './art.tsx';
 import type { View } from './index.ts';
@@ -21,11 +23,13 @@ export function PlayerCards({
   view,
   seat,
   players,
+  pictures,
   freshRoll,
 }: {
   view: View;
   seat: number;
   players: string[];
+  pictures: Animal[];
   /** A roll that just happened, to show what everyone got. */
   freshRoll: (LogEntry & { type: 'roll' }) | null;
 }) {
@@ -42,8 +46,11 @@ export function PlayerCards({
         return (
           <li key={player} className={player === view.turn ? 'sfb-turn' : undefined}>
             <div className="sfb-name">
-              {/* A profile picture can go here later. */}
-              <span className="sfb-avatar" style={{ background: colorOf(player) }} />
+              <Avatar
+                animal={pictures[player] ?? 'sheep'}
+                color={colorOf(player)}
+                className="sfb-avatar"
+              />
               <strong>
                 {players[player]}
                 {player === seat && ' (you)'}

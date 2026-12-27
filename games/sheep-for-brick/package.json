@@ -10,6 +10,7 @@
     "./editor": "./src/MapEditor.tsx"
   },
   "dependencies": {
+    "@vibey/avatars": "*",
     "@vibey/engine": "*",
     "react": "^19.3.1"
   }

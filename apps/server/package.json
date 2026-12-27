@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",
+    "@vibey/avatars": "*",
     "@vibey/catalog": "*",
     "@vibey/engine": "*",
     "@vibey/protocol": "*",

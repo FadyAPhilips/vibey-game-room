@@ -22,6 +22,7 @@ export function Match({
       view={match.view}
       seat={match.seat}
       players={match.players.map((player) => player.name)}
+      pictures={match.players.map((player) => player.picture)}
       status={statusOf(match)}
       showLog={showLog}
       canAct={!disabled && match.active.includes(match.seat)}

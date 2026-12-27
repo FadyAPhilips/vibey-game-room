@@ -1,6 +1,8 @@
+import { Avatar } from '@vibey/avatars/ui';
 import type { RoomView } from '@vibey/protocol';
 import { useNavigate } from 'react-router';
 import { rooms } from '../api.ts';
+import { PicturePicker } from './PicturePicker.tsx';
 
 /** Who is in the room, and what the host and players can change about it. */
 export function RoomPlayers({
@@ -23,10 +25,12 @@ export function RoomPlayers({
         {room.players.map((player) => (
           <li key={player.id}>
             <span>
+              <Avatar animal={player.picture} />
               {player.name}
               {player.id === userId && ' (you)'}
               {player.id === room.hostId && <strong> · Host</strong>}
             </span>
+            {player.id === userId && <PicturePicker current={player.picture} />}
             <small>{player.online ? 'Here' : 'Away'}</small>
             {isHost && player.id !== userId && (
               <>

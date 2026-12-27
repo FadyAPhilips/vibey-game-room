@@ -1,7 +1,7 @@
 import type { EditorProps } from '@vibey/engine';
 import { type PointerEvent, useDeferredValue, useMemo, useState } from 'react';
 import './map-editor.css';
-import { Icon, TERRAIN_COLORS } from './art.tsx';
+import { Icon } from './art.tsx';
 import {
   CANVAS,
   CUSTOM_MAPS,
@@ -25,13 +25,16 @@ import {
   type Resource,
   SIDES,
 } from './map.ts';
+import { HexPicture } from './scenery.tsx';
 
 type Terrain = LandHex['terrain'] | 'water';
 const TERRAINS: Terrain[] = ['any', ...RESOURCES, 'desert', 'water'];
-const COLORS: Record<Terrain, string> = { ...TERRAIN_COLORS, any: '#8fb8a0', water: '#4b9dc6' };
+const COLORS: Partial<Record<Terrain, string>> = { any: '#c3b994', water: '#58b3c9' };
 const nameOf = (terrain: Terrain) => (terrain === 'any' ? 'any resource' : terrain);
-const isResource = (terrain: Terrain): terrain is Resource =>
-  RESOURCES.includes(terrain as Resource);
+
+/** What a hex looks like. Water and hexes of any resource are plain, so the rest stands out. */
+const Picture = ({ terrain }: { terrain: Terrain }) =>
+  terrain === 'any' || terrain === 'water' ? null : <HexPicture terrain={terrain} />;
 
 const TABS = {
   land: {
@@ -161,7 +164,7 @@ export function MapEditor({ data: map, disabled, onChange }: EditorProps<CustomM
                 onClick={() => setTerrain(option)}
               >
                 <span className="sfb-swatch" style={{ background: COLORS[option] }}>
-                  {isResource(option) && <Icon resource={option} />}
+                  <Picture terrain={option} />
                 </span>
                 {nameOf(option)}
               </button>
@@ -224,9 +227,15 @@ export function MapEditor({ data: map, disabled, onChange }: EditorProps<CustomM
                 }}
                 onClick={() => paint(i)}
               >
-                {isResource(shown) && <Icon resource={shown} />}
+                <Picture terrain={shown} />
                 {hex?.token && (
-                  <span className={hex.token === 6 || hex.token === 8 ? 'sfb-red-number' : ''}>
+                  <span
+                    className={
+                      hex.token === 6 || hex.token === 8
+                        ? 'sfb-number sfb-red-number'
+                        : 'sfb-number'
+                    }
+                  >
                     {hex.token}
                   </span>
                 )}

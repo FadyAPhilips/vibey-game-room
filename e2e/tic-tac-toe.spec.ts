@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { press, startMatch } from './players.ts';
+import { openTable, press, startMatch } from './players.ts';
 
 const square = (page: Page, cell: number, mark: string) =>
   page.getByRole('button', {
@@ -72,4 +72,24 @@ test('a game is paused, left, found again, resumed and ended', async ({ browser 
   await press(ana, 'Close room');
   await expect(ana).toHaveURL(/\/games\/tic-tac-toe$/);
   await expect(ben.getByRole('heading', { name: "You're no longer in this room" })).toBeVisible();
+});
+
+test('a player changes their picture, in a room and from the menu', async ({ browser }) => {
+  const { pages } = await openTable(browser, 'tic-tac-toe', ['Ana']);
+  const ana = pages[0] as Page;
+  const choose = async (opener: string, animal: string) => {
+    const option = ana.getByRole('button', { name: animal, exact: true });
+    await press(ana, opener);
+    await option.click();
+    // The menu closes once it's saved.
+    await expect(option).toBeHidden();
+    await press(ana, opener);
+    await expect(option).toHaveAttribute('aria-pressed', 'true');
+    await ana.keyboard.press('Escape');
+    await expect(option).toBeHidden();
+  };
+  await choose('Change picture', 'penguin');
+  await choose('Change picture', 'koala');
+  await ana.goto('/');
+  await choose('Ana: change picture', 'frog');
 });

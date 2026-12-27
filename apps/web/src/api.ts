@@ -1,3 +1,4 @@
+import type { Animal } from '@vibey/avatars';
 import type { Creation, RoomLists, RoomView } from '@vibey/protocol';
 
 export class ApiError extends Error {}
@@ -22,6 +23,10 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 
 export const messageFrom = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Something went wrong. Try again.';
+
+export const players = {
+  setPicture: (picture: Animal) => request('/players/picture', { picture }),
+};
 
 export const creations = {
   list: (gameId: string) => request<Creation[]>(`/creations?game=${encodeURIComponent(gameId)}`),

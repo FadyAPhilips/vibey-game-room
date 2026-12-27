@@ -1,3 +1,4 @@
+import { Avatar } from '@vibey/avatars/ui';
 import type { MatchView } from '@vibey/protocol';
 import { useEffect, useRef } from 'react';
 import { GAME_OVER, playSound, WON } from '../sound.ts';
@@ -55,6 +56,7 @@ export function MatchEnd({
           {order.map((player) => (
             <li key={players[player]?.id}>
               <span>
+                <Avatar animal={players[player]?.picture ?? 'sheep'} />
                 {isFirst(player) ? '🏆 ' : ''}
                 {players[player]?.name}
                 {player === seat && ' (you)'}
