@@ -116,7 +116,7 @@ Rules of our own, such as a chaos mode, can come once the classic game works.
 
 ## Special cards
 
-The host adds these one by one, in their own section of the setup screen. The effects are our group's; how they work in detail is _(proposed)_.
+The host adds these one by one, in their own section of the setup screen.
 
 | Card                  | Effect                                                                                                                                                                                                                        |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
