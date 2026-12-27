@@ -707,83 +707,224 @@
   clip-path: inset(50%);
 }
 
-/* On small screens the page scrolls, with the players in a row above the board. */
+/* On small screens the game fills the screen: players on top, then the board, then the cards. */
 @media (max-width: 56rem) {
   .sfb {
-    grid-template: "players" auto "sea" auto "bar" auto "log" auto / minmax(0, 1fr);
+    grid-template: "players" auto "sea" minmax(15rem, 1fr) "bar" auto / minmax(0, 1fr);
   }
   .sfb-sea {
-    display: block;
-    place-items: normal;
-    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    place-items: stretch;
+    container-type: normal;
   }
-  /* Wide maps scroll sideways, so that every place to build can be tapped. */
+  /* Large maps scroll, so that every place to build can be tapped. */
   .sfb-sea .sfb-scroll {
-    display: block;
-    overflow-x: auto;
+    display: grid;
+    flex: 1;
+    place-items: safe center;
+    min-height: 0;
+    overflow: auto;
+    container-type: size;
   }
   .sfb-sea .sfb-island {
-    width: max(100%, var(--least));
+    width: max(min(100cqw, 100cqh * var(--ratio)), var(--least));
   }
-  /* The roll button is below the board, so the dice stay on the screen instead. */
-  .sfb-rolling {
-    position: fixed;
-  }
-  .sfb-status,
-  .sfb-panel {
-    position: static;
-    width: auto;
-    max-width: none;
-    max-height: none;
-    border-radius: 0;
-  }
-  .sfb-players {
-    display: flex;
-    overflow-x: auto;
-  }
-  .sfb-players li {
-    flex: none;
-    width: 12.5rem;
-  }
-  .sfb-log {
-    width: auto;
-    max-height: 20rem;
-  }
-  .sfb-hand,
-  .sfb-held {
-    flex-wrap: wrap;
-    row-gap: 0.8rem;
-  }
-  .sfb-hand {
-    gap: 0.45rem;
-  }
-  .sfb-bar {
-    --width: 2.9rem;
-    --step: 0.2rem;
-    flex-wrap: wrap;
-  }
-  .sfb-held {
-    --width: 4rem;
+  /* A larger area to tap than what is shown. */
+  .sfb-spot::after {
+    content: "";
+    position: absolute;
+    inset: -35%;
+    border-radius: 50%;
   }
   /* Hexes are small here, so only the main things in each scene stay. */
   .sfb-island .sfb-detail {
     display: none;
   }
+
+  .sfb-status {
+    position: static;
+    order: -1;
+    grid-template-columns: 1fr auto;
+    gap: 0.1rem 0.5rem;
+    align-items: center;
+    max-width: none;
+    min-height: 3.4rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 0;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+  .sfb-status h2 {
+    font-size: 1rem;
+  }
+  .sfb-status p {
+    grid-column: 1 / -1;
+    padding: 0;
+    border: 0;
+  }
+  /* There is room for one of them. */
+  .sfb-status p + .sfb-latest {
+    display: none;
+  }
+  .sfb-die {
+    width: 1.4rem;
+    height: 1.4rem;
+    margin-right: 0.15rem;
+  }
+  .sfb-panel {
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    width: 100%;
+    max-height: 100%;
+    border-width: 2px 0 0;
+    border-radius: 0.8rem 0.8rem 0 0;
+  }
+  .sfb-log {
+    grid-area: sea;
+    z-index: 2;
+    align-self: end;
+    width: auto;
+    max-height: 70%;
+    border-top: 2px solid var(--accent);
+  }
+
+  .sfb-players {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(5.4rem, 1fr);
+    gap: 0.3rem;
+    overflow: auto hidden;
+  }
+  .sfb .sfb-players {
+    padding: 0.3rem;
+  }
+  .sfb-players li {
+    gap: 0.2rem;
+    padding: 0.25rem 0.35rem;
+  }
+  .sfb-stat {
+    gap: 0.1rem;
+    font-size: 0.75rem;
+  }
+  .sfb-stats {
+    flex-wrap: wrap;
+    justify-content: start;
+    gap: 0 0.4rem;
+  }
+  .sfb-you {
+    display: none;
+  }
+  .sfb-name {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0 0.3rem;
+    font-size: 0.8rem;
+  }
+  .sfb-name strong {
+    grid-area: 1 / 2 / auto / -1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .sfb-name .sfb-stat {
+    grid-row: 2;
+  }
+  .sfb-avatar {
+    grid-row: 1 / 3;
+    width: 2rem;
+    height: 2rem;
+  }
+  .sfb-stat svg {
+    width: 0.85rem;
+    height: 0.85rem;
+  }
+
+  .sfb-bar {
+    --width: clamp(2.2rem, 9.5vw, 4rem);
+    --step: 0px;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.4rem 0.5rem 0.5rem;
+  }
+  /* What they hold is clear without these, but screen readers still say them. */
+  .sfb-bar h3 {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .sfb-hand,
+  .sfb-held {
+    gap: 0.4rem;
+  }
+  .sfb-card,
+  .sfb-held .sfb-card {
+    padding: 0.15rem 0.15rem 0.9rem;
+    border-width: 1.5px;
+    rotate: none;
+  }
+  .sfb-label,
+  .sfb-held .sfb-label {
+    height: 0.95rem;
+    padding: 0;
+    font-size: 0.6rem;
+  }
+  .sfb-held .sfb-card {
+    padding-bottom: 1.3rem;
+  }
+  .sfb-held .sfb-label {
+    height: 1.35rem;
+    font-size: 0.5rem;
+  }
+  .sfb-kind strong {
+    top: -0.35rem;
+    right: -0.3rem;
+    min-width: 1.2rem;
+    height: 1.2rem;
+    border-width: 1px;
+    font-size: 0.75rem;
+  }
+  .sfb-held p {
+    font-size: 0.75rem;
+  }
   .sfb .sfb-actions {
     width: 100%;
   }
   .sfb-actions > div {
-    grid-template: none;
-    grid-template-columns: 1fr 1fr;
-    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    min-height: 0;
   }
   .sfb-actions button {
     min-height: 2.75rem;
+    padding: 0.15rem 0.3rem;
+    font-size: 0.8rem;
   }
-  .sfb-actions :is(.sfb-trade, .sfb-main) {
-    grid-area: auto;
+  .sfb-actions .sfb-icon {
+    width: 1rem;
+    height: 1rem;
   }
-  .sfb-actions .sfb-main {
-    grid-column: 1 / -1;
+}
+/* A phone on its side: the board on the left, everything else on the right. */
+@media (max-width: 60rem) and (max-height: 30rem) and (orientation: landscape) {
+  .sfb-sea .sfb-status {
+    min-height: 0;
+  }
+  .sfb {
+    grid-template: "sea players" auto "sea bar" minmax(0, 1fr) / minmax(0, 1fr) 21rem;
+  }
+  .sfb-bar {
+    --width: 2.2rem;
+    align-content: start;
+    overflow-y: auto;
+    border-top: 0;
+  }
+}
+/* Where there is little height, the board gets as much of it as possible. */
+@media (max-width: 60rem) and (max-height: 38rem) {
+  .sfb .sfb-actions button {
+    min-height: 2.5rem;
+    font-size: 0.72rem;
   }
 }
