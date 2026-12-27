@@ -118,7 +118,8 @@ The draft rules are in the [spec](games/moja.md).
 - [x] Turn timer
 - [ ] Matches to points
 - [x] Carry on when someone leaves ([0015](decisions/0015-leaving-a-match.md))
-- [ ] Artwork, animations, sounds and a phone layout
+- [x] Artwork, animations and a phone layout
+- [ ] Card sounds
 
 ## Later
 

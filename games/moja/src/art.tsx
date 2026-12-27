@@ -49,34 +49,55 @@ export function CardFace({ card }: { card: Card }) {
   const { color, face } = card;
   const picture = PICTURES[face];
   const special = aboutSpecial(face);
-  const text = SHORT[face] ?? (isWild(card) ? '' : face);
+  const sign = picture ? (
+    <svg viewBox="0 0 10 10" className="moja-picture" aria-hidden="true">
+      <path d={picture} />
+    </svg>
+  ) : (
+    (SHORT[face] ?? (isWild(card) ? '★' : face))
+  );
   return (
     <span
       className={`moja-card moja-${color ?? 'wild'} ${special ? 'moja-special' : ''}`}
       title={special?.description}
     >
       <span className="moja-words">{nameOf(card)}</span>
-      <span className="moja-corner" aria-hidden="true">
-        {color ? (
+      {color && (
+        <span className="moja-mark" aria-hidden="true">
           <ColorSymbol color={color} />
-        ) : (
-          COLORS.map((c) => <ColorSymbol key={c} color={c} />)
-        )}
+        </span>
+      )}
+      {/* Enough to recognise a card that is mostly covered by the next one. */}
+      <span className="moja-corner" aria-hidden="true">
+        <span className={color ? undefined : 'moja-all'}>
+          {(color ? [color] : COLORS).map((c) => (
+            <ColorSymbol key={c} color={c} />
+          ))}
+        </span>
+        {sign}
       </span>
       <span className="moja-face" aria-hidden="true">
-        {picture ? (
-          <svg viewBox="0 0 10 10" className="moja-picture" aria-hidden="true">
-            <path d={picture} />
-          </svg>
-        ) : (
-          text || '★'
-        )}
+        {sign}
       </span>
       {special && (
         <span className="moja-label" aria-hidden="true">
           {special.name}
         </span>
       )}
+    </span>
+  );
+}
+
+/** Two arrows around the piles, showing which way turns go. */
+export function Direction({ direction }: { direction: 1 | -1 }) {
+  return (
+    <span className={direction === 1 ? 'moja-way' : 'moja-way moja-back-way'}>
+      <span className="moja-words">
+        Turns go {direction === 1 ? 'clockwise' : 'anticlockwise'}.
+      </span>
+      <svg viewBox="-50 -50 100 100" aria-hidden="true">
+        <path d="M-45 8A46 46 0 0 1 30-34M22-42 31-33 20-28M45-8A46 46 0 0 1-30 34M-22 42-31 33-20 28" />
+      </svg>
     </span>
   );
 }
