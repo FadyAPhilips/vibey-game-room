@@ -66,6 +66,8 @@ export type News = { id: number; seat: number } & (
   | { type: 'catch'; victim: number; took: number }
   /** Left the match. */
   | { type: 'leave' }
+  /** Ran out of time. */
+  | { type: 'timeout' }
 );
 
 export interface State {
@@ -85,6 +87,10 @@ export interface State {
   /** The colour to match. Differs from the top card's when that is wild. */
   color: Color;
   turn: number;
+  /** How many turns have ended, so that each has a countdown of its own. */
+  turnsTaken: number;
+  /** How long a turn may last. Zero without a turn timer. */
+  turnSeconds: number;
   /** 1 is clockwise. */
   direction: 1 | -1;
   /** The card this player just drew and may still play. Only its id. */
@@ -430,9 +436,14 @@ function drawCards(state: State, seat: number, random: Random) {
 }
 
 function endTurn(state: State, next = seatAfter(state)) {
-  state.turn = next;
-  state.drawn = null;
+  passTurn(state, next);
   forgetCalls(state);
+}
+
+function passTurn(state: State, next: number) {
+  state.turn = next;
+  state.turnsTaken++;
+  state.drawn = null;
 }
 
 /** Once someone plays or draws, it is too late to catch anyone, and calls count only for one card. */
@@ -462,11 +473,8 @@ function catchPlayer(state: State, seat: number, victim: number, random: Random)
 }
 
 function leave(state: State, seat: number, random: Random) {
-  if (state.turn === seat) {
-    // Whatever was waiting for them now waits for the next player.
-    state.turn = seatAfter(state);
-    state.drawn = null;
-  }
+  // Whatever was waiting for them now waits for the next player.
+  if (state.turn === seat) passTurn(state, seatAfter(state));
   state.left.push(seat);
   state.drawPile = random.shuffle([...state.drawPile, ...handOf(state, seat)]);
   state.hands[seat] = [];
@@ -499,6 +507,8 @@ export const moja: Game<State, Move, View> = {
       acting: first,
       color: first.color as Color,
       turn: 0,
+      turnsTaken: 0,
+      turnSeconds: Number(options.turnSeconds ?? 0),
       direction: 1,
       drawn: null,
       waiting: null,
@@ -567,4 +577,17 @@ export const moja: Game<State, Move, View> = {
     allHands: winners(state) ? state.hands : null,
   }),
   winners,
+  countdowns: (state) =>
+    state.turnSeconds && !winners(state)
+      ? [{ id: `turn-${state.turnsTaken}`, seconds: state.turnSeconds }]
+      : [],
+  timeUp(old, random) {
+    const state = structuredClone(old);
+    const { turn, turnsTaken } = state;
+    report(state, { type: 'timeout', seat: turn });
+    if (state.drawn === null) drawCards(state, turn, random);
+    // They keep a card they could have played.
+    if (state.turnsTaken === turnsTaken) endTurn(state);
+    return state;
+  },
 };

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openTable, press, startTable } from './players.ts';
+import type { State } from '../games/moja/src/index.ts';
+import { editMatch, openTable, press, startTable } from './players.ts';
 
 const UPRIGHT = { width: 360, height: 600 };
 const ON_ITS_SIDE = { width: 740, height: 340 };
@@ -76,4 +77,26 @@ test('on a phone, the setup room is not too wide', async ({ browser }) => {
   await page.setViewportSize(UPRIGHT);
   await expect(page.getByRole('heading', { name: 'Game setup' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(UPRIGHT.width);
+});
+
+test('on a phone, Moja fits the screen, however many cards someone has', async ({ browser }) => {
+  const { pages, link } = await startTable(browser, 'moja', ['Ana', 'Ben', 'Cleo']);
+  const cards = (page: Page) =>
+    page.getByRole('region', { name: 'Your cards' }).getByRole('listitem');
+  await expect(cards(pages[0] as Page)).toHaveCount(7);
+  await editMatch<State>(link, (state) => {
+    for (const hand of state.hands) hand.push(...state.drawPile.splice(-18));
+  });
+  for (const page of pages) {
+    await page.reload();
+    await expect(cards(page)).toHaveCount(25);
+    for (const size of [UPRIGHT, ON_ITS_SIDE]) {
+      await page.setViewportSize(size);
+      await expectNoScrolling(page);
+      for (const name of [/^Draw a card/, 'Moja!']) {
+        await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+      }
+      await expect(cards(page).first().getByRole('button')).toBeInViewport({ ratio: 1 });
+    }
+  }
 });

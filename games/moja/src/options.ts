@@ -33,6 +33,19 @@ export const OPTIONS: GameOption[] = [
     description: 'Drawing goes on until you get a card you can play.',
     default: true,
   },
+  {
+    id: 'turnSeconds',
+    type: 'choice',
+    name: 'Turn timer',
+    description: 'When time runs out, you draw or take what is waiting, and your turn ends.',
+    default: 0,
+    choices: [
+      { value: 0, label: 'Off' },
+      { value: 15, label: '15 seconds' },
+      { value: 30, label: '30 seconds' },
+      { value: 60, label: '1 minute' },
+    ],
+  },
   ...SPECIAL_OPTIONS,
 ];
 

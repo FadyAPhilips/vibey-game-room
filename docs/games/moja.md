@@ -82,7 +82,7 @@ If someone leaves or is removed, the others carry on ([0015](../decisions/0015-l
 
 ### Turn timer
 
-Off by default. The host can choose 15 seconds, 30 seconds or 1 minute _(proposed)_. When time runs out, you draw a card, or take the whole stack if one is waiting for you, and your turn ends. If you had already drawn, you keep the card. Being caught or calling does not restart the time.
+Off by default. The host can choose 15 seconds, 30 seconds or 1 minute _(proposed)_. When time runs out, you draw as usual, or take whatever is waiting for you, and your turn ends. You keep the card you drew, even if you could play it. Each turn starts with the full time. Calling, catching and drawing do not restart it.
 
 ## Hidden information
 

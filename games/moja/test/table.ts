@@ -18,6 +18,8 @@ export function table(hands: Card[][], changes: Partial<State> = {}): State {
     acting: card('orange', '5'),
     color: 'orange',
     turn: 0,
+    turnsTaken: 0,
+    turnSeconds: 0,
     direction: 1,
     drawn: null,
     waiting: null,

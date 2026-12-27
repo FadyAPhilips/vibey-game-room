@@ -1,12 +1,22 @@
+import { Avatar } from '@vibey/avatars/ui';
 import type { BoardProps } from '@vibey/engine';
 import { useState } from 'react';
-import { CardFace, ColorSymbol } from './art.tsx';
+import { CardFace, ColorSymbol, Direction } from './art.tsx';
 import './board.css';
 import { actsAs, COLORS, isWild, nameOf, sorted } from './cards.ts';
 import { type Card, choicesFor, type Move, type News, type View, type Waiting } from './index.ts';
+import { asVariables, Players, placeOf } from './Players.tsx';
 import { aboutSpecial } from './specials.ts';
 
-export function Board({ view, seat, players, status, canAct, play }: BoardProps<View, Move>) {
+export function Board({
+  view,
+  seat,
+  players,
+  pictures,
+  status,
+  canAct,
+  play,
+}: BoardProps<View, Move>) {
   /** The card that is waiting for a player or a colour to be chosen. */
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
@@ -41,55 +51,73 @@ export function Board({ view, seat, players, status, canAct, play }: BoardProps<
   const choice = pending && needs(pending);
   // Whoever was chosen may have left since.
   const chosen = target !== null && others.includes(target) ? target : only;
+  const isNext = !isOver && view.next === seat;
+  const waitingHint = playable.length > 0 ? 'You can jump in!' : isNext && "You're next.";
   const asksPlayer = choice?.target && chosen === null;
 
+  const playedBy = view.news.findLast((news) => news.type === 'play')?.seat ?? seat;
   const nameFor = (player: number) => (player === seat ? 'You' : (players[player] ?? 'Someone'));
   return (
     <div className="moja">
-      <Players
-        view={view}
-        seat={seat}
-        players={players}
-        onCatch={canAct ? (player) => send({ type: 'catch', seat: player }) : undefined}
-      />
+      <div className="moja-room">
+        <Players
+          view={view}
+          seat={seat}
+          players={players}
+          pictures={pictures}
+          onCatch={canAct ? (player) => send({ type: 'catch', seat: player }) : undefined}
+        />
+        <section aria-label="Table" className={`moja-table moja-${view.color}`}>
+          {!isOver && <Direction direction={view.direction} />}
+          <button
+            type="button"
+            className="moja-draw"
+            disabled={!isMyTurn || view.hasDrawn}
+            onClick={() => send({ type: 'draw' })}
+          >
+            <span className="moja-pile">
+              <span className="moja-card moja-back" aria-hidden="true">
+                <span>{view.waiting?.type === 'stack' ? `+${view.waiting.count}` : 'moja'}</span>
+              </span>
+            </span>
+            <span>{view.waiting ? takeLabel(view.waiting) : 'Draw a card'}</span>
+            <small>{view.drawLeft} left</small>
+          </button>
+          <div className="moja-top">
+            <span className="moja-words">Top card: </span>
+            {/* A new card comes from whoever played it. */}
+            <span className="moja-pile">
+              <span
+                key={view.top.id}
+                className="moja-played"
+                style={asVariables(placeOf(playedBy, seat, players.length))}
+              >
+                <CardFace card={view.top} />
+              </span>
+            </span>
+            <span className="moja-color">
+              <span className="moja-words">Colour to match: </span>
+              <ColorSymbol color={view.color} />
+              {view.color}
+            </span>
+            {view.acting.face !== view.top.face && <small>Copy of {nameOf(view.acting)}</small>}
+          </div>
+        </section>
+        <ul aria-label="Latest moves" className="moja-news" aria-live="polite">
+          {view.news.length === 0 && <li>The cards are dealt.</li>}
+          {view.news.map((news) => (
+            <li key={news.id}>{describe(news, nameFor)}</li>
+          ))}
+        </ul>
+      </div>
 
-      <section aria-label="Table" className="moja-table">
-        <button
-          type="button"
-          className="moja-draw"
-          disabled={!isMyTurn || view.hasDrawn}
-          onClick={() => send({ type: 'draw' })}
-        >
-          <span className="moja-card moja-back" aria-hidden="true">
-            {view.waiting?.type === 'stack' ? `+${view.waiting.count}` : 'moja'}
-          </span>
-          <span>{view.waiting ? takeLabel(view.waiting) : 'Draw a card'}</span>
-          <small>{view.drawLeft} left</small>
-        </button>
-        <div className="moja-top">
-          <span className="moja-words">Top card: </span>
-          <CardFace card={view.top} />
-          <span className={`moja-color moja-${view.color}`}>
-            <span className="moja-words">Colour to match: </span>
-            <ColorSymbol color={view.color} />
-            {view.color}
-          </span>
-          {view.acting.face !== view.top.face && <small>Copy of {nameOf(view.acting)}</small>}
-        </div>
-      </section>
-
-      <ul aria-label="Latest moves" className="moja-news" aria-live="polite">
-        {view.news.length === 0 && <li>The cards are dealt.</li>}
-        {view.news.map((news) => (
-          <li key={news.id}>{describe(news, nameFor)}</li>
-        ))}
-      </ul>
-
-      <section aria-label="Your cards" className="moja-mine">
+      <section aria-label="Your cards" className={isMyTurn ? 'moja-mine moja-turn' : 'moja-mine'}>
         <div className="moja-bar">
-          <h2 role="status">{status}</h2>
-          {isMyTurn && <p>{hintFor(view)}</p>}
-          {!isMyTurn && playable.length > 0 && <p>You can jump in!</p>}
+          <Avatar animal={pictures[seat] ?? 'sheep'} className="moja-avatar" />
+          <div>
+            <h2 role="status">{status}</h2>
+            <p>{isMyTurn ? hintFor(view) : waitingHint}</p>
+          </div>
           {isMyTurn && view.hasDrawn && (
             <button type="button" onClick={() => send({ type: 'keep' })}>
               Keep it
@@ -164,56 +192,6 @@ function cardClass(isMyTurn: boolean, isPlayable: boolean) {
   return isPlayable ? 'moja-jump' : undefined;
 }
 
-/** Everyone in seat order, starting with this player. */
-function Players({
-  view,
-  seat,
-  players,
-  onCatch,
-}: {
-  view: View;
-  seat: number;
-  players: string[];
-  /** Left out while this player can't act. */
-  onCatch: ((player: number) => void) | undefined;
-}) {
-  const order = players.map((_, i) => (seat + i) % players.length);
-  const isOver = view.allHands !== null;
-  function playerClass(player: number) {
-    if (view.left.includes(player)) return 'moja-gone';
-    return !isOver && player === view.turn ? 'moja-turn' : undefined;
-  }
-  return (
-    <section aria-label="Players" className="moja-players">
-      <ul>
-        {order.map((player) => (
-          <li key={player} className={playerClass(player)}>
-            <strong>
-              {players[player]}
-              {player === seat && ' (you)'}
-            </strong>
-            <span>
-              {view.left.includes(player) ? 'Left' : cardCount(view.counts[player] ?? 0)}
-              {view.called.includes(player) && ' · Moja!'}
-            </span>
-            {onCatch && view.canCatch === player && (
-              <button type="button" onClick={() => onCatch(player)}>
-                Catch {players[player]}!
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {!isOver && (
-        <p>
-          <span aria-hidden="true">{view.direction === 1 ? '→' : '←'} </span>
-          Next: {view.next === seat ? 'you' : players[view.next]}
-        </p>
-      )}
-    </section>
-  );
-}
-
 /** What the others still held at the end. */
 function LeftOver({ view, seat, players }: { view: View; seat: number; players: string[] }) {
   return (
@@ -265,6 +243,8 @@ function describe(news: News, nameFor: (seat: number) => string) {
       return `${who} kept the card.`;
     case 'call':
       return `${who} called “Moja!”`;
+    case 'timeout':
+      return `${who} ran out of time.`;
     case 'leave':
       return `${who} left. Their cards are back in the draw pile.`;
     case 'catch':
