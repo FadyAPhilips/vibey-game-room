@@ -103,7 +103,17 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [x] King of the hill: hold a clear lead for a full round to win
 - [ ] Our own take on the classic expansions, such as ships between islands
 
+## 7. Second game: One Left
+
+The draft rules are in the [spec](games/one-left.md).
+
+- [ ] Agree the name, the house rules and the lines marked as proposed in the spec
+- [ ] Let a game say whose turn it is, separately from who may act
+- [ ] Rules and a plain board: the first playable version
+- [ ] Calling "One left!" and catching
+- [ ] House rules, turn timer and matches to points
+- [ ] Artwork, animations, sounds and a phone layout
+
 ## Later
 
-- [ ] Second game
 - [ ] Friends list, match history, spectators, mobile layout
