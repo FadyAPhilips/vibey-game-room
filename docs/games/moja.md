@@ -73,7 +73,7 @@ Calling, catching and, with that house rule on, jumping in.
 
 ### Leaving
 
-If someone leaves or is removed, the others carry on ([0013](../decisions/0013-leaving-a-match.md)). _(The rest is proposed.)_ Their cards are shuffled into the draw pile. If it was their turn, it passes to the next player, along with any stack waiting for them. If only one player is left, that player wins.
+If someone leaves or is removed, the others carry on ([0014](../decisions/0014-leaving-a-match.md)). _(The rest is proposed.)_ Their cards are shuffled into the draw pile. If it was their turn, it passes to the next player, along with any stack waiting for them. If only one player is left, that player wins.
 
 ### Turn timer
 

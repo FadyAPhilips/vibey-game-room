@@ -1,5 +1,7 @@
-import { flag, type GetUserId, playerApp, readBody, text } from '../http.ts';
+import { flag, type GetUserId, limitPerPlayer, playerApp, readBody, text } from '../http.ts';
 import type { RoomStore } from './store.ts';
+
+const MINUTE = 60_000;
 
 export function roomRoutes(
   store: RoomStore,
@@ -8,11 +10,17 @@ export function roomRoutes(
   appUrl: string,
 ) {
   const app = playerApp(getUserId, appUrl);
+  const limitNewRooms = limitPerPlayer(
+    20,
+    10 * MINUTE,
+    "You've opened a lot of rooms. Try again in a few minutes.",
+  );
 
   app.get('/', async (c) => c.json(await store.list(c.get('userId'), c.req.query('game'))));
 
   app.post('/', async (c) => {
     const body = await readBody(c);
+    limitNewRooms(c.get('userId'));
     const room = await store.create(c.get('userId'), text(body.gameId), flag(body.isPublic));
     return c.json(room, 201);
   });

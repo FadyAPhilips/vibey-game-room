@@ -1,4 +1,4 @@
-# 0013: Leaving a match without ending it
+# 0014: Leaving a match without ending it
 
 **Status:** Accepted, 2026-12-27
 

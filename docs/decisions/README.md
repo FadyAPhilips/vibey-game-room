@@ -16,6 +16,7 @@ One short file per decision. To change an accepted decision, add a new record an
 | [0010](0010-turn-timer.md)           | How the turn timer works                          | Accepted |
 | [0011](0011-player-creations.md)     | How players make things for a game                | Accepted |
 | [0012](0012-profile-pictures.md)     | Profile pictures are drawn animals                | Accepted |
-| [0013](0013-leaving-a-match.md)      | Leaving a match without ending it                 | Accepted |
+| [0013](0013-always-on.md)            | The online server is always on                    | Accepted |
+| [0014](0014-leaving-a-match.md)      | Leaving a match without ending it                 | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.

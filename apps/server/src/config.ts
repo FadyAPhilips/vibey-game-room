@@ -3,6 +3,13 @@ export interface Config {
   port: number;
   appUrl: string;
   authSecret: string;
+  /** The built web app, when this server should serve it too. */
+  webFolder?: string;
+  /**
+   * The header in which the host passes on each visitor's address. Turns on the login limits, which
+   * are counted by address.
+   */
+  addressHeader?: string;
   discord?: { clientId: string; clientSecret: string };
 }
 
@@ -19,6 +26,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.PORT ?? 3001),
     appUrl: required('APP_URL'),
     authSecret: required('AUTH_SECRET'),
+    webFolder: env.WEB_FOLDER || undefined,
+    addressHeader: env.ADDRESS_HEADER || undefined,
     discord: clientId && clientSecret ? { clientId, clientSecret } : undefined,
   };
 }

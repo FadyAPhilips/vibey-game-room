@@ -18,6 +18,18 @@ export function createAuth(config: Config, db: Database) {
       // See docs/decisions/0004-accounts.md.
       accountLinking: { disableImplicitLinking: true },
     },
+    // Kept in memory, which is enough for one server.
+    rateLimit: {
+      enabled: config.addressHeader !== undefined,
+      customRules: {
+        '/sign-in/email': { window: 60, max: 10 },
+        // People in one home share an address.
+        '/sign-up/email': { window: 60 * 60, max: 10 },
+      },
+    },
+    advanced: {
+      ipAddress: config.addressHeader ? { ipAddressHeaders: [config.addressHeader] } : {},
+    },
     telemetry: { enabled: false },
   });
 }
