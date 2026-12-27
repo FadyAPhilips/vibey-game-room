@@ -3,6 +3,7 @@ import type { Outcome } from '@vibey/protocol';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -28,6 +29,18 @@ export const user = pgTable('user', {
   image: text('image'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+const bytes = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/** The photo a player uploaded, if that is their picture. A new one gets a new id. */
+export const photo = pgTable('photo', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  id: text('id').notNull().unique(),
+  /** A small JPEG. */
+  data: bytes('data').notNull(),
 });
 
 export const session = pgTable(

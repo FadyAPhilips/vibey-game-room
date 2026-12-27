@@ -30,7 +30,7 @@ export function AddFriend() {
   const relation = relationTo(person.id);
   return (
     <div className="person">
-      <Avatar animal={person.picture} />
+      <Avatar picture={person.picture} />
       <h1>{person.name}</h1>
       {error && <p role="alert">{error}</p>}
       {relation === 'self' && <p>This is your own friend link. Send it to someone else.</p>}

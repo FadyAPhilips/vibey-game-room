@@ -11,13 +11,15 @@ import type {
 
 export class ApiError extends Error {}
 
+/** Sends a photo as it is, and anything else as JSON. */
 async function request<T>(path: string, body?: unknown): Promise<T> {
+  const isFile = body instanceof Blob;
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: body === undefined ? {} : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || isFile ? {} : { 'content-type': 'application/json' },
+      body: body === undefined || isFile ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError('Could not reach the game server.');
@@ -34,6 +36,7 @@ export const messageFrom = (error: unknown) =>
 
 export const players = {
   setPicture: (picture: Animal) => request('/players/picture', { picture }),
+  setPhoto: (photo: Blob) => request('/players/photo', photo),
   profile: (id: string) => request<Profile>(`/players/${encodeURIComponent(id)}`),
   /** A page of matches, from before the time the last one shown ended. */
   matches: (id: string, before?: string) =>

@@ -109,4 +109,5 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [ ] Second game
 - [x] Phone layout, upright and on its side
 - [x] Profiles with stats and match history, friends and room invitations ([0015](decisions/0015-profiles-and-friends.md))
+- [x] Profile pictures of the player's own ([0016](decisions/0016-uploaded-photos.md))
 - [ ] Spectators

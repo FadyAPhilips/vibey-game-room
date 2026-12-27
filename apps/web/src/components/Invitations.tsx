@@ -25,7 +25,7 @@ function Card({ code, gameId, from }: Invitation) {
   return (
     <div>
       <p>
-        <Avatar animal={from.picture} />
+        <Avatar picture={from.picture} />
         <span>
           <strong>{from.name}</strong> invited you to play {findGame(gameId)?.name ?? 'a game'}.
         </span>

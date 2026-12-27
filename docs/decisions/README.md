@@ -19,5 +19,6 @@ One short file per decision. To change an accepted decision, add a new record an
 | [0013](0013-always-on.md)            | The online server is always on                    | Accepted |
 | [0014](0014-verified-emails.md)      | Verified emails and stronger passwords            | Accepted |
 | [0015](0015-profiles-and-friends.md) | Profiles, friends and match history               | Accepted |
+| [0016](0016-uploaded-photos.md)      | Players can upload a profile picture              | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.

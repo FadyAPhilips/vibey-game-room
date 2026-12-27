@@ -57,6 +57,13 @@
       "when": 1798356180691,
       "tag": "0007_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798356765762,
+      "tag": "0008_photos",
+      "breakpoints": true
     }
   ]
 }

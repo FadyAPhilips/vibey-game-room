@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { animalOf } from '@vibey/avatars';
+import { pictureOf } from '@vibey/avatars';
 import {
   createRandom,
   type Game,
@@ -68,7 +68,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         views.set(code, view);
       }
       const online = presence.isOnline(code, row.userId);
-      const picture = animalOf({ id: row.userId, image: row.image });
+      const picture = pictureOf({ id: row.userId, image: row.image });
       view.players.push({ id: row.userId, name: row.name, picture, online });
     }
     return [...views.values()];
@@ -94,7 +94,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       .where(inArray(user.id, row.seats));
     const playerOf = (id: string) => {
       const found = users.find((user) => user.id === id);
-      return { id, name: found?.name ?? 'Someone', picture: animalOf(found ?? { id }) };
+      return { id, name: found?.name ?? 'Someone', picture: pictureOf(found ?? { id }) };
     };
     const winners = game.winners(row.state);
     const shared = {

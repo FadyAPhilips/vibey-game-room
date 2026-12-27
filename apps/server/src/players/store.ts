@@ -1,17 +1,22 @@
-import { isAnimal } from '@vibey/avatars';
+import { randomUUID } from 'node:crypto';
+import { isAnimal, type Picture, photoOf } from '@vibey/avatars';
 import type { Game } from '@vibey/engine';
 import type { GameRecord, HeadToHead, MatchHistory, Outcome, Profile } from '@vibey/protocol';
 import { and, desc, eq, inArray, lt, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { Database } from '../db/index.ts';
-import { result, resultPlayer, user } from '../db/schema.ts';
+import type { Database, Tx } from '../db/index.ts';
+import { photo, result, resultPlayer, user } from '../db/schema.ts';
 import type { FriendStore } from '../friends/store.ts';
 import { Refusal } from '../http.ts';
 import { PERSON, toPerson } from '../people.ts';
+import { isPhoto } from './photo.ts';
 
 const PAGE = 20;
 /** Winners come first in a list of players. */
 const RANK: Record<Outcome, number> = { won: 0, draw: 1, lost: 1, unfinished: 1 };
+
+const saveImage = (tx: Tx, userId: string, image: Picture) =>
+  tx.update(user).set({ image, updatedAt: new Date() }).where(eq(user.id, userId));
 
 export function createPlayerStore(db: Database, friends: FriendStore, games: Game[]) {
   /** Friends and people who have played together may see each other's matches. */
@@ -82,10 +87,29 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
   return {
     async setPicture(userId: string, picture: unknown) {
       if (!isAnimal(picture)) throw new Refusal(400, "That picture doesn't exist.");
-      await db
-        .update(user)
-        .set({ image: picture, updatedAt: new Date() })
-        .where(eq(user.id, userId));
+      await db.transaction(async (tx) => {
+        await tx.delete(photo).where(eq(photo.userId, userId));
+        await saveImage(tx, userId, picture);
+      });
+    },
+
+    /** Replaces the photo they had. */
+    async setPhoto(userId: string, data: Buffer) {
+      if (!isPhoto(data)) throw new Refusal(400, "That isn't a picture we can use.");
+      const id = randomUUID();
+      await db.transaction(async (tx) => {
+        await tx
+          .insert(photo)
+          .values({ userId, id, data })
+          .onConflictDoUpdate({ target: photo.userId, set: { id, data } });
+        await saveImage(tx, userId, photoOf(id));
+      });
+    },
+
+    async photo(id: string) {
+      const [found] = await db.select().from(photo).where(eq(photo.id, id));
+      if (!found) throw new Refusal(404, 'That picture no longer exists.');
+      return found.data;
     },
 
     /** Strangers get the same answer as for a player who doesn't exist. */

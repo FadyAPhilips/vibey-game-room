@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { press, signUp, startMatch } from './players.ts';
+import { openTable, press, signUp, startMatch } from './players.ts';
 
 const friendLink = async (page: Page) => {
   await page.goto('/friends');
@@ -61,4 +61,27 @@ test('a finished match shows on both profiles after the room is closed', async (
 
   await ben.goto('/friends');
   await expect(ben.getByRole('region', { name: 'Played with recently' })).toContainText('Ana');
+});
+
+test('a photo becomes the profile picture that others see', async ({ browser }) => {
+  const { pages } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben']);
+  const [ana, ben] = pages as [Page, Page];
+  await press(ana, 'Change picture');
+  const upload = ana.getByLabel('Upload a photo');
+  await upload.setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('no') });
+  await expect(ana.getByRole('alert')).toContainText("can't read that picture");
+  const buffer = await ana.screenshot();
+  await upload.setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer });
+  await expect(upload).toBeHidden();
+
+  const photo = ben.getByRole('region', { name: 'Players' }).locator('image');
+  await expect(photo).toHaveCount(1);
+  const address = await photo.getAttribute('href');
+  const size = await ben.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src ?? '';
+    await image.decode();
+    return [image.width, image.height];
+  }, address);
+  expect(size).toEqual([256, 256]);
 });

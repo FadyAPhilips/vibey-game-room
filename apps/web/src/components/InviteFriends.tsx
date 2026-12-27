@@ -20,7 +20,7 @@ export function InviteFriends({ room }: { room: RoomView }) {
         {others.map(({ id, name, picture }) => (
           <li key={id}>
             <span>
-              <Avatar animal={picture} />
+              <Avatar picture={picture} />
               {name}
             </span>
             {invited.includes(id) ? (

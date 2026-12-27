@@ -210,3 +210,46 @@ test('friends can be invited to a room, and hear about it at once', async () => 
   await ana.post(`/${code}/remove`, { playerId: ben.id });
   expect((await invite(ana, ben)).status).toBe(409);
 });
+
+/** The start of a JPEG that says it has this size, and some more bytes. */
+function jpeg(width: number, height: number, extra = 50) {
+  const comment = [0xff, 0xfe, 0, 4, 1, 2];
+  const size = [height >> 8, height & 255, width >> 8, width & 255];
+  const start = [0xff, 0xd8, ...comment, 0xff, 0xc2, 0, 17, 8, ...size];
+  return new Uint8Array([...start, ...Array(extra).fill(1)]);
+}
+
+test('a player can use a photo of their own, and only a small and real one', async () => {
+  const [ana, ben] = [await newPlayer(base, 'ana'), await newPlayer(base, 'ben')];
+  await befriend(ana, ben);
+  const pictureOf = async () => (await profileOf(ben, ana)).picture;
+  const load = (picture: string) => ben.players.get(picture.replace('photo:', 'photos/'));
+
+  expect((await ana.setPhoto(jpeg(256, 256))).status).toBe(200);
+  const first = await pictureOf();
+  const shown = await load(first);
+  expect(shown.headers.get('content-type')).toBe('image/jpeg');
+  expect(new Uint8Array(await shown.arrayBuffer())).toEqual(jpeg(256, 256));
+  const address = `${base}/api/players/${first.replace('photo:', 'photos/')}`;
+  expect((await fetch(address)).status).toBe(401);
+
+  const notPhotos = [
+    new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+    new Uint8Array(),
+    new Uint8Array([0xff, 0xd8, 0xff]),
+    // Tiny, but claims to be enormous.
+    jpeg(65_000, 65_000),
+    jpeg(256, 256, 200_000),
+  ];
+  for (const bad of notPhotos) expect((await ana.setPhoto(bad)).status).toBe(400);
+  expect(await pictureOf()).toBe(first);
+
+  // A new photo replaces the old one, and so does an animal.
+  await ana.setPhoto(jpeg(256, 256, 60));
+  const second = await pictureOf();
+  expect(second).not.toBe(first);
+  expect((await load(first)).status).toBe(404);
+  await ana.setPicture('owl');
+  expect(await pictureOf()).toBe('owl');
+  expect((await load(second)).status).toBe(404);
+});

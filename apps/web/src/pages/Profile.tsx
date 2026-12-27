@@ -44,7 +44,7 @@ export function Profile({ userId, image }: { userId: string; image: string | nul
   return (
     <>
       <header className="profile">
-        <Avatar animal={picture} />
+        <Avatar picture={picture} />
         <div>
           <h1>{name}</h1>
           {details && <small>Playing since {monthOf(details.joinedAt)}</small>}

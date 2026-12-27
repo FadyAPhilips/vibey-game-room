@@ -1,12 +1,12 @@
 /** Messages shared by the web app and the server. */
 
-import type { Animal } from '@vibey/avatars';
+import type { Picture } from '@vibey/avatars';
 
 export interface Person {
   id: string;
   name: string;
   /** The animal on their profile picture. */
-  picture: Animal;
+  picture: Picture;
 }
 
 export interface RoomPlayer extends Person {

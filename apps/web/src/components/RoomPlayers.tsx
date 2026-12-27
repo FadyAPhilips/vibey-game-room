@@ -26,7 +26,7 @@ export function RoomPlayers({
         {room.players.map((player) => (
           <li key={player.id}>
             <span>
-              <Avatar animal={player.picture} />
+              <Avatar picture={player.picture} />
               {/* In a new tab, so that they stay in the room. */}
               <Link to={`/players/${player.id}`} target="_blank">
                 {player.name}

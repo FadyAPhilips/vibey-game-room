@@ -128,7 +128,7 @@ function People({
         {people.map((person) => (
           <li key={person.id}>
             <span>
-              <Avatar animal={person.picture} />
+              <Avatar picture={person.picture} />
               {person.name}
             </span>
             {children(person)}

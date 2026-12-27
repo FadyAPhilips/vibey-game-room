@@ -1,4 +1,4 @@
-import { animalOf } from '@vibey/avatars';
+import { pictureOf } from '@vibey/avatars';
 import { Avatar } from '@vibey/avatars/ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -43,7 +43,7 @@ export function TopBar({
               )}
             </Link>
             <Link to={`/players/${session.user.id}`} className="me" title="Your profile">
-              <Avatar animal={animalOf(session.user)} />
+              <Avatar picture={pictureOf(session.user)} />
               <span>{session.user.name}</span>
             </Link>
           </>
