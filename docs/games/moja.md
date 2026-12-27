@@ -3,7 +3,7 @@
 Our own version of the classic colour-and-number shedding game. We use our own name, artwork and wording, never the original's. "Moja" is Swahili for "one", and it is also what you call when you are down to one card.
 
 **Players:** 2 to 10
-**Status:** the basic game is playable: one round, without calling "Moja!" and without the house rules
+**Status:** the basic game is playable: one round, with calling, catching and the four main house rules
 
 Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
@@ -118,17 +118,18 @@ Rules of our own, such as a chaos mode, can come once the classic game works.
 - **Whose turn it is, separately from who may act.** Calling, catching and jumping in are open to everyone. If the game lists only those who can really do so as active, everyone sees who holds a matching card or forgot to call. If it lists everyone, the room says "You can act now" all the time and never "Your turn". So a game needs a way to say whose turn it is. (Done)
 - **Carrying on when someone leaves.** At the moment the server ends the match.
 
-Several rounds, the timer and the options fit the engine as it is. Late clicks are handled in the rules: a jump-in or catch says which discard it was aimed at, and is refused if the table has moved on.
+Several rounds, the timer and the options fit the engine as it is. Late clicks are handled in the rules: a jump-in must match the card on top when it reaches the server, and a catch is refused once the next player has acted.
 
 ## Order of work
 
 1. Whose turn it is, in the engine and room (done)
 2. Rules and tests: dealing, playing, drawing, action cards and wilds (done)
 3. A plain board: hand, piles, other players, choosing a colour. First playable version (done)
-4. Calling and catching
-5. House rules, turn timer and matches to points
-6. Carrying on when someone leaves
-7. Artwork, animations, sounds and a phone layout, with up to 10 players and very large hands
+4. Calling and catching (done)
+5. Stacking, jump-in, sevens and zeros, and draw until you can (done)
+6. Turn timer and matches to points
+7. Carrying on when someone leaves
+8. Artwork, animations, sounds and a phone layout, with up to 10 players and very large hands
 
 ## Open questions
 

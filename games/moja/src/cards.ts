@@ -31,6 +31,10 @@ export function createCards(decks: number): Card[] {
 export const matches = (card: Card, top: Card, color: Color) =>
   isWild(card) || card.color === color || card.face === top.face;
 
+/** Whether a card can be put on a waiting stack: equal or higher, whatever the colour. */
+export const answers = (card: Card, top: Card) =>
+  card.face === 'wild draw four' || (card.face === 'draw two' && top.face === 'draw two');
+
 /** Such as "teal 7" or "wild draw four". */
 export const nameOf = ({ color, face }: Card) => (color ? `${color} ${face}` : face);
 

@@ -111,8 +111,9 @@ The draft rules are in the [spec](games/moja.md).
 - [ ] Agree the lines marked as proposed in the spec
 - [x] Let a game say whose turn it is, separately from who may act
 - [x] Rules and a plain board: the first playable version
-- [ ] Calling "Moja!" and catching
-- [ ] House rules, turn timer and matches to points
+- [x] Calling "Moja!" and catching
+- [x] House rules: stacking, jump-in, sevens and zeros, draw until you can
+- [ ] Turn timer and matches to points
 - [ ] Carry on when someone leaves ([0012](decisions/0012-leaving-a-match.md))
 - [ ] Artwork, animations, sounds and a phone layout
 
