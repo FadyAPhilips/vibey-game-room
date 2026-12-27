@@ -2,6 +2,7 @@ import type { Server as HttpServer } from 'node:http';
 import { createAdaptorServer } from '@hono/node-server';
 import { games as allGames } from '@vibey/catalog';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { Server as SocketServer } from 'socket.io';
 import { createAuth } from './auth.ts';
 import type { Config } from './config.ts';
@@ -13,9 +14,12 @@ import { createLiveRooms, type LiveServer } from './rooms/live.ts';
 import { Presence } from './rooms/presence.ts';
 import { roomRoutes } from './rooms/routes.ts';
 import { createRoomStore } from './rooms/store.ts';
+import { website } from './website.ts';
 
 /** How long players can be gone before the host role passes on or their match is paused. */
 const GRACE_MS = 60_000;
+/** Far more than the largest map needs. */
+const LARGEST_REQUEST = 256 * 1024;
 
 export function createServer(config: Config, { games = allGames, graceMs = GRACE_MS } = {}) {
   const db = openDatabase(config.databaseUrl);
@@ -47,6 +51,13 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
   const store = createRoomStore(db, presence, games);
   const live = createLiveRooms(io, store, presence, graceMs);
 
+  app.use(
+    '/api/*',
+    bodyLimit({
+      maxSize: LARGEST_REQUEST,
+      onError: (c) => c.json({ message: 'That is too large.' }, 413),
+    }),
+  );
   app.get('/api/health', (c) => c.json({ ok: true }));
   app.get('/api/login-options', (c) => c.json({ discord: Boolean(config.discord) }));
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
@@ -59,6 +70,7 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
 
   const creations = createCreationStore(db, games);
   app.route('/api/creations', creationRoutes(creations, getUserId, config.appUrl));
+  if (config.webFolder) app.route('/', website(config.webFolder));
 
   return {
     http,

@@ -36,12 +36,12 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 
 ## 5. First online release
 
-- [ ] Test Fly.io auto-stop with quiet open connections
-- [ ] Deploy to Fly.io and Neon
+- [x] Package the site and release it from GitHub ([releases](releases.md))
+- [ ] First release to Fly.io and Neon
 - [ ] Choose an email provider; add verification and password reset
-- [ ] Disconnect idle tabs, so they do not keep the server awake
 - [ ] Clean up abandoned rooms
-- [ ] Rate limits on login and room creation; database backups
+- [x] Rate limits on login and room creation
+- [ ] Database backups
 
 ## 6. First full game: Sheep for Brick
 

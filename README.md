@@ -46,5 +46,6 @@ GitHub runs the same checks on every pull request. If you change `apps/server/sr
 ## Documentation
 
 - [Roadmap and tasks](docs/roadmap.md)
+- [Releases](docs/releases.md): how the online version is set up and updated
 - [Decisions](docs/decisions/README.md): what we chose and why
 - [Game spec template](docs/games/TEMPLATE.md): copy this to start a new game

@@ -2,7 +2,7 @@ import { type Context, Hono } from 'hono';
 
 /** A refusal the player should see, with the HTTP status to send. */
 export class Refusal extends Error {
-  status: 400 | 403 | 404 | 409;
+  status: 400 | 403 | 404 | 409 | 429;
   constructor(status: Refusal['status'], message: string) {
     super(message);
     this.status = status;
@@ -26,6 +26,21 @@ export function text(value: unknown) {
 export function flag(value: unknown) {
   if (typeof value !== 'boolean') throw new Refusal(400, 'Invalid request.');
   return value;
+}
+
+/** Refuses a player who does something more than `max` times within `windowMs`. */
+export function limitPerPlayer(max: number, windowMs: number, message: string) {
+  const recent = new Map<string, number[]>();
+  return (userId: string, now = Date.now()) => {
+    for (const [id, times] of recent) {
+      const kept = times.filter((time) => now - time < windowMs);
+      if (kept.length > 0) recent.set(id, kept);
+      else recent.delete(id);
+    }
+    const times = recent.get(userId) ?? [];
+    if (times.length >= max) throw new Refusal(429, message);
+    recent.set(userId, [...times, now]);
+  };
 }
 
 /** Routes only for signed-in players. */

@@ -21,3 +21,47 @@ jobs:
       - run: npm run db:up
       - run: npm test
       - run: npm run test:browser
+
+  release:
+    needs: checks
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency: release
+    env:
+      APP: vibey-game-room
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - id: setup
+        name: Check that releases are set up
+        run: |
+          if [ -z "$FLY_API_TOKEN" ] || [ -z "$DATABASE_URL" ]; then
+            echo "::notice::Not released. Add the secrets described in docs/releases.md."
+            exit 0
+          fi
+          case "$DATABASE_URL" in
+            postgresql://*|postgres://*) echo "ready=yes" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::DATABASE_URL must start with postgresql://"; exit 1 ;;
+          esac
+      - if: steps.setup.outputs.ready
+        uses: actions/checkout@v4
+      - if: steps.setup.outputs.ready
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+      - if: steps.setup.outputs.ready
+        name: Create the app the first time
+        run: flyctl status --app "$APP" > /dev/null || flyctl apps create "$APP" --org personal
+      - if: steps.setup.outputs.ready
+        name: Set the server's secrets
+        run: |
+          printf 'DATABASE_URL=%s\n' "$DATABASE_URL" | flyctl secrets import --stage --app "$APP"
+          # Made once and kept, because changing it signs everyone out.
+          names=$(flyctl secrets list --app "$APP")
+          if ! grep -q AUTH_SECRET <<< "$names"; then
+            printf 'AUTH_SECRET=%s\n' "$(openssl rand -hex 32)" | flyctl secrets import --stage --app "$APP"
+          fi
+      - if: steps.setup.outputs.ready
+        name: Release
+        run: flyctl deploy --remote-only --ha=false
+      - if: steps.setup.outputs.ready
+        name: Check that it answers
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 5 --retry-all-errors "https://$APP.fly.dev/api/health"

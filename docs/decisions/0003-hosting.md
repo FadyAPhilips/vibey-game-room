@@ -1,6 +1,6 @@
 # 0003: Hosting
 
-**Status:** Accepted, 2026-12-24
+**Status:** Accepted, 2026-12-24. The server no longer stops when idle: see [0013](0013-always-on.md).
 
 ## Context
 
