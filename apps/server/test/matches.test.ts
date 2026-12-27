@@ -35,10 +35,24 @@ const timed = (id: string, seconds: number): Game =>
     timeUp: (state, random) =>
       highCard.applyMove(state, state.done.indexOf(false), { swap: false }, random),
   }) satisfies typeof highCard as Game;
+/** Everyone may act, but it is one player's turn. */
+const interrupting = {
+  ...highCard,
+  id: 'interrupting',
+  turn: ({ done }) => [done.indexOf(false)],
+} satisfies typeof highCard as Game;
 const trio = { ...highCard, id: 'trio', maxPlayers: 3 };
 const start = () =>
   createServer(testConfig, {
-    games: [ticTacToe, highCard, trio, optional, timed('quick', 0.3), timed('slow', 60)],
+    games: [
+      ticTacToe,
+      highCard,
+      trio,
+      optional,
+      interrupting,
+      timed('quick', 0.3),
+      timed('slow', 60),
+    ],
   });
 
 const server = start();
@@ -69,6 +83,19 @@ async function startMatch(gameId: string, count: number) {
     (seated[seat] as Player).post(`/${code}/move`, { matchId: match.id, move: input });
   return { code, host, matchId: match.id, seated: seated as [Player, Player], move };
 }
+
+test('a game can say whose turn it is while others may act too', async () => {
+  const { code, seated, move } = await startMatch('interrupting', 3);
+  expect(await matchOf(seated[1], code)).toMatchObject({ active: [0, 1, 2], turn: [0] });
+  await move(0, { swap: false });
+  expect(await matchOf(seated[0], code)).toMatchObject({ active: [1, 2], turn: [1] });
+  await move(2, { swap: false });
+  await move(1, { swap: false });
+  expect(await matchOf(seated[0], code)).toMatchObject({ active: [], turn: [] });
+
+  const usual = await startMatch('high-card', 2);
+  expect(await matchOf(usual.host, usual.code)).toMatchObject({ active: [0, 1], turn: [0, 1] });
+});
 
 test('two players finish a match, see it live, and play again', async () => {
   const { code, host, matchId, seated, move } = await startMatch('tic-tac-toe', 2);

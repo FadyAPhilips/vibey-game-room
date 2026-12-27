@@ -32,7 +32,7 @@ export function Match({
   );
 }
 
-export function statusOf({ players, seat, active, winners, leftBy, paused, ended }: MatchView) {
+export function statusOf({ players, seat, turn, winners, leftBy, paused, ended }: MatchView) {
   const nameAll = (seats: number[]) => seats.map((s) => players[s]?.name).join(', ');
   if (leftBy) return `Match ended: ${leftBy} left`;
   if (paused) return 'Game paused';
@@ -41,6 +41,6 @@ export function statusOf({ players, seat, active, winners, leftBy, paused, ended
   if (winners) return `${nameAll(winners)} won`;
   if (ended) return 'Match ended early';
   // Several players can act at once, for example to answer a trade.
-  if (active.includes(seat) && active.length > 1) return 'You can act now';
-  return active.includes(seat) ? 'Your turn' : `Waiting for ${nameAll(active)}`;
+  if (turn.includes(seat) && turn.length > 1) return 'You can act now';
+  return turn.includes(seat) ? 'Your turn' : `Waiting for ${nameAll(turn)}`;
 }

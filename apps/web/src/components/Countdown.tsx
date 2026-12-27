@@ -20,7 +20,7 @@ export function Countdown({ match }: { match: MatchView }) {
   }, [match]);
 
   const seconds = Math.ceil((left ?? 0) / 1000);
-  const isMine = match.active.includes(match.seat);
+  const isMine = match.turn.includes(match.seat);
   useEffect(() => {
     if (isMine && seconds > 0 && seconds <= TICKING_SECONDS) playSound(TICK);
   }, [isMine, seconds]);

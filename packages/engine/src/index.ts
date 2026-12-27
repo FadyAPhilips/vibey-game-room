@@ -78,6 +78,11 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
   setup(playerCount: number, random: Random, options: Options): State;
   /** Seats that may act now. More than one when players choose at the same time. */
   active(state: State): number[];
+  /**
+   * For games where players may also act out of turn: whose turn it is. Everyone sees this. Without
+   * it, whoever may act is taken to be on their turn.
+   */
+  turn?(state: State): number[];
   /** Turns whatever the browser sent into a move, or undefined if it is not one. */
   parseMove(input: unknown): Move | undefined;
   /** Returns the new state without changing the old one. Throws IllegalMove if the rules forbid it. */

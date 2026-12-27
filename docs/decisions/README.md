@@ -18,5 +18,6 @@ One short file per decision. To change an accepted decision, add a new record an
 | [0012](0012-profile-pictures.md)     | Profile pictures are drawn animals                | Accepted |
 | [0013](0013-always-on.md)            | The online server is always on                    | Accepted |
 | [0014](0014-verified-emails.md)      | Verified emails and stronger passwords            | Accepted |
+| [0015](0015-leaving-a-match.md)      | Leaving a match without ending it                 | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.
