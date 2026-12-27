@@ -3,7 +3,7 @@
 Our own version of the classic colour-and-number shedding game. We use our own name, artwork and wording, never the original's. "Moja" is Swahili for "one", and it is also what you call when you are down to one card.
 
 **Players:** 2 to 10
-**Status:** idea
+**Status:** the basic game is playable: one round, without calling "Moja!" and without the house rules
 
 Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
@@ -37,7 +37,7 @@ One deck has 108 cards. With 7 or more players, two decks are shuffled together,
 | Wild           | 4                                    | You choose the colour                                                |
 | Wild draw four | 4                                    | You choose the colour. The next player takes 4 and misses their turn |
 
-Each colour also has its own symbol, so nobody has to tell the colours apart to play _(proposed)_.
+The colours are orange, pink, teal and purple. Each also has its own symbol (star, heart, leaf and moon), so nobody has to tell the colours apart to play _(proposed)_.
 
 ## Setup
 
@@ -115,16 +115,16 @@ Rules of our own, such as a chaos mode, can come once the classic game works.
 
 ## What the engine needs first
 
-- **Whose turn it is, separately from who may act.** Calling, catching and jumping in are open to everyone. If the game lists only those who can really do so as active, everyone sees who holds a matching card or forgot to call. If it lists everyone, the room says "You can act now" all the time and never "Your turn". So a game needs a way to say whose turn it is.
+- **Whose turn it is, separately from who may act.** Calling, catching and jumping in are open to everyone. If the game lists only those who can really do so as active, everyone sees who holds a matching card or forgot to call. If it lists everyone, the room says "You can act now" all the time and never "Your turn". So a game needs a way to say whose turn it is. (Done)
 - **Carrying on when someone leaves.** At the moment the server ends the match.
 
 Several rounds, the timer and the options fit the engine as it is. Late clicks are handled in the rules: a jump-in or catch says which discard it was aimed at, and is refused if the table has moved on.
 
 ## Order of work
 
-1. Whose turn it is, in the engine and room
-2. Rules and tests: dealing, playing, drawing, action cards and wilds
-3. A plain board: hand, piles, other players, choosing a colour. First playable version
+1. Whose turn it is, in the engine and room (done)
+2. Rules and tests: dealing, playing, drawing, action cards and wilds (done)
+3. A plain board: hand, piles, other players, choosing a colour. First playable version (done)
 4. Calling and catching
 5. House rules, turn timer and matches to points
 6. Carrying on when someone leaves

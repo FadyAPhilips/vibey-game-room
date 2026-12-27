@@ -127,7 +127,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
 
   const { match: latest } = room;
   const gameName = findGame(room.gameId)?.name ?? '';
-  const isMyTurn = !isOut && latest !== undefined && latest.active.includes(latest.seat);
+  const isMyTurn = !isOut && latest !== undefined && latest.turn.includes(latest.seat);
   useEffect(() => {
     if (isMyTurn) playSound(YOUR_TURN);
     // Visible on the tab while they are doing something else.

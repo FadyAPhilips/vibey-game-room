@@ -1,0 +1,54 @@
+import { COLORS, isWild, nameOf } from './cards.ts';
+import type { Card, Color, Face } from './index.ts';
+
+/** Every colour has its own symbol, so nobody has to tell the colours apart. */
+const SYMBOLS: Record<Color, string> = {
+  orange:
+    'M5 .5 6.200 3.300 9 2.400 7.600 5 9 7.600 6.200 6.700 5 9.500 3.800 6.700 1 7.600 2.400 5 1 2.400 3.800 3.300z',
+  pink: 'M5 9C1.500 6.500.7 5 .7 3.500.7 1 3.900.4 5 2.700 6.100.4 9.300 1 9.300 3.500 9.300 5 8.500 6.500 5 9z',
+  teal: 'M1 9C.5 3.500 3.500 1 9 1c0 5.500-2.500 8.500-7 7.200L5.500 4.500',
+  purple: 'M6.500.8a4.300 4.300 0 1 0 2.800 6A3.700 3.700 0 0 1 6.500.8z',
+};
+
+export function ColorSymbol({ color }: { color: Color }) {
+  return (
+    <svg viewBox="0 0 10 10" className="moja-symbol" aria-hidden="true">
+      <path d={SYMBOLS[color]} />
+    </svg>
+  );
+}
+
+/** Two arrows for reverse, and a hopping one for skip. */
+const PICTURES: Partial<Record<Face, string>> = {
+  skip: 'M1 7.500C2 2.500 7 2 8.500 6.500M8.900 3.600 8.600 6.700 5.700 6M4.700 8.500h.6',
+  reverse: 'M1.500 3.500h7M6.500 1.500l2 2-2 2M8.500 7h-7M3.500 5l-2 2 2 2',
+};
+const SHORT: Partial<Record<Face, string>> = { 'draw two': '+2', 'wild draw four': '+4' };
+
+/** The front of a card. Its name is there for screen readers. */
+export function CardFace({ card }: { card: Card }) {
+  const { color, face } = card;
+  const picture = PICTURES[face];
+  const text = SHORT[face] ?? (isWild(card) ? '' : face);
+  return (
+    <span className={`moja-card moja-${color ?? 'wild'}`}>
+      <span className="moja-words">{nameOf(card)}</span>
+      <span className="moja-corner" aria-hidden="true">
+        {color ? (
+          <ColorSymbol color={color} />
+        ) : (
+          COLORS.map((c) => <ColorSymbol key={c} color={c} />)
+        )}
+      </span>
+      <span className="moja-face" aria-hidden="true">
+        {picture ? (
+          <svg viewBox="0 0 10 10" className="moja-picture" aria-hidden="true">
+            <path d={picture} />
+          </svg>
+        ) : (
+          text || '★'
+        )}
+      </span>
+    </span>
+  );
+}

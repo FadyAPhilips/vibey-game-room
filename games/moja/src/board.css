@@ -1,0 +1,248 @@
+.moja {
+  --moja-size: clamp(3.6rem, 9vmin, 5.2rem);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-height: 0;
+  padding: 0.8rem;
+}
+.moja :is(h2, p, ul) {
+  margin: 0;
+}
+.moja ul {
+  padding: 0;
+  list-style: none;
+}
+.moja-words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* White text is readable on all four. */
+.moja-orange {
+  --moja-color: #b9500b;
+}
+.moja-pink {
+  --moja-color: #c42a6b;
+}
+.moja-teal {
+  --moja-color: #0c7568;
+}
+.moja-purple {
+  --moja-color: #5b48c2;
+}
+.moja-wild,
+.moja-back {
+  --moja-color: #26221c;
+}
+
+.moja-card {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--moja-size);
+  aspect-ratio: 5 / 7;
+  border: calc(var(--moja-size) * 0.06) solid var(--card);
+  border-radius: calc(var(--moja-size) * 0.14);
+  background: var(--moja-color);
+  color: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+}
+.moja-face {
+  font-size: calc(var(--moja-size) * 0.52);
+  font-weight: 800;
+  line-height: 1;
+}
+.moja-corner {
+  position: absolute;
+  top: 6%;
+  left: 8%;
+  display: flex;
+  gap: 0.1em;
+  font-size: calc(var(--moja-size) * 0.2);
+}
+.moja-symbol {
+  display: block;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+}
+.moja-wild .moja-corner {
+  font-size: calc(var(--moja-size) * 0.17);
+}
+.moja-wild .moja-symbol:nth-child(1) {
+  color: #ff9a4d;
+}
+.moja-wild .moja-symbol:nth-child(2) {
+  color: #ff7fb0;
+}
+.moja-wild .moja-symbol:nth-child(3) {
+  color: #43d3bf;
+}
+.moja-wild .moja-symbol:nth-child(4) {
+  color: #a99bff;
+}
+.moja-picture {
+  display: block;
+  width: 1.1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.moja-back {
+  color: var(--accent);
+  font-size: calc(var(--moja-size) * 0.26);
+  font-weight: 800;
+}
+
+.moja-players {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+}
+.moja-players ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.moja-players li {
+  display: grid;
+  max-width: 11rem;
+  padding: 0.4rem 0.8rem;
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--felt-light);
+  text-align: center;
+}
+.moja-players strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.moja-players .moja-turn {
+  border-color: var(--accent);
+}
+
+.moja-table {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  --moja-size: clamp(4.5rem, 15vmin, 7.5rem);
+}
+.moja-draw,
+.moja-top {
+  display: grid;
+  align-self: center;
+  align-content: start;
+  min-height: calc(var(--moja-size) * 1.4 + 3.5rem);
+  justify-items: center;
+  gap: 0.3rem;
+}
+.moja-draw {
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+.moja-draw:disabled {
+  opacity: 1;
+}
+.moja-draw:hover:enabled .moja-card {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.moja-draw small {
+  font-weight: 400;
+}
+.moja-color {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 1rem;
+  background: var(--moja-color);
+  color: #fff;
+  font-weight: 700;
+}
+.moja-news {
+  min-height: 1.4em;
+  text-align: center;
+}
+
+.moja-mine {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 0.6rem;
+  min-height: 9rem;
+  overflow-y: auto;
+  padding: 0.8rem;
+  border-radius: 0.75rem;
+  background: var(--felt-light);
+}
+.moja-bar,
+.moja-choose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+.moja-bar h2 {
+  font-size: 1.2rem;
+}
+.moja-choose {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.moja-choose legend {
+  margin-bottom: 0.3rem;
+  font-weight: 700;
+}
+.moja-choose button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--moja-color);
+  color: #fff;
+}
+.moja-hand {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.moja-hand button {
+  display: block;
+  padding: 0;
+  border-radius: calc(var(--moja-size) * 0.14);
+  background: none;
+}
+.moja-hand button:disabled {
+  opacity: 1;
+}
+.moja-hand .moja-dim {
+  filter: brightness(0.55);
+}
+.moja-hand button:enabled:is(:hover, [aria-pressed="true"]) {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.moja-left {
+  display: grid;
+  gap: 0.6rem;
+  --moja-size: 2.4rem;
+}
+.moja-left li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}

@@ -96,10 +96,12 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       .where(inArray(user.id, row.seats));
     const nameOf = (id: string) => users.find((found) => found.id === id)?.name ?? 'Someone';
     const winners = game.winners(row.state);
+    const active = row.endedAt || row.pausedAt ? [] : game.active(row.state);
     const shared = {
       id: row.id,
       players: row.seats.map((id) => ({ id, name: nameOf(id) })),
-      active: row.endedAt || row.pausedAt ? [] : game.active(row.state),
+      active,
+      turn: active.length > 0 && game.turn ? game.turn(row.state) : active,
       winners,
       scores: (winners && game.scores?.(row.state)) ?? null,
       paused: !row.endedAt && row.pausedAt !== null,

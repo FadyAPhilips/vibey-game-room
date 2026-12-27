@@ -44,6 +44,8 @@ export interface MatchView {
   seat: number;
   /** Seats that may act now. Empty while paused and once the match has ended. */
   active: number[];
+  /** Seats whose turn it is. Usually the same, but some games let others act too. */
+  turn: number[];
   /** What the game shows this seat. Its shape depends on the game. */
   view: unknown;
   /** Winning seats, or an empty list for a draw. Null if the game was not played to the end. */
