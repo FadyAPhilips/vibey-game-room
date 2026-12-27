@@ -44,6 +44,7 @@ export async function newPlayer(base: string, name: string) {
     cookie,
     get: (path: string) => get(`/rooms${path}`),
     post: (path: string, body?: unknown) => post(`/rooms${path}`, body),
+    setPicture: (picture: unknown) => post('/players/picture', { picture }),
     /** For what the player has made, such as maps. */
     made: {
       get: (path = '') => get(`/creations${path}`),

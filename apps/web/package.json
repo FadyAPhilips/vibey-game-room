@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@vibey/avatars": "*",
     "@vibey/catalog": "*",
     "@vibey/engine": "*",
     "@vibey/protocol": "*",

@@ -1,8 +1,10 @@
-import { type CSSProperties, useMemo } from 'react';
-import { colorOf, ResourceArt, TERRAIN_COLORS } from './art.tsx';
+import { type CSSProperties, useId, useMemo } from 'react';
+import { colorOf, ResourceArt } from './art.tsx';
 import type { Piece, View } from './index.ts';
 import type { LogEntry } from './log.ts';
 import { type Corner, centreOf, layOut } from './map.ts';
+import { City, FIGURES, Settlement } from './pieces.tsx';
+import { Scene } from './scenery.tsx';
 
 // The map uses a whole-number grid. These turn it into regular hexes with sides of length 1.
 const X = Math.sqrt(3) / 2;
@@ -11,30 +13,20 @@ const toScreen = ({ x, y }: { x: number; y: number }) => ({ x: x * X, y: y * Y }
 
 const HEX = 'M0-1 .866-.5V.5L0 1-.866.5V-.5z';
 const MARGIN = 0.95;
+/** The shore, from the sea inwards: the width of each band around the land, and its class. */
+const SHORE = [
+  [1.18, 'sfb-shallow'],
+  [0.82, 'sfb-shallower'],
+  [0.56, 'sfb-surf'],
+  [0.38, 'sfb-beach'],
+] as const;
 
 /** The pieces that stand on a hex. Each has its own place there, so they can share one. */
 type HexPiece = 'robber' | 'rogue' | 'merchant';
-const HEX_PIECES: Record<HexPiece, { name: string; x: number; y: number; shape: string }> = {
-  robber: {
-    name: 'The robber',
-    x: 0.5,
-    y: 0.1,
-    shape: 'M-.2.35C-.2.1-.13 0-.08-.06a.17.17 0 1 1 .16 0C.13 0 .2.1.2.35z',
-  },
-  rogue: {
-    name: 'The Rogue',
-    x: -0.53,
-    y: 0.1,
-    shape:
-      'M-.2.35C-.2.1-.13 0-.1-.06L-.25-.09-.12-.15-.04-.36H.04L.12-.15.25-.09.1-.06C.13 0 .2.1.2.35z',
-  },
-  merchant: {
-    name: 'The Merchant',
-    x: 0.52,
-    y: -0.38,
-    shape:
-      'M-.07-.12-.13-.24H.13L.07-.12C.2-.04.24.06.22.14.2.22.12.22 0 .22S-.2.22-.22.14C-.24.06-.2-.04-.07-.12z',
-  },
+const HEX_PIECES: Record<HexPiece, { name: string; x: number; y: number }> = {
+  robber: { name: 'The robber', x: 0.53, y: 0.1 },
+  rogue: { name: 'The Rogue', x: -0.53, y: 0.1 },
+  merchant: { name: 'The Merchant', x: 0.5, y: -0.38 },
 };
 
 /** The map with everything on it. Places in `spots` become buttons. */
@@ -64,6 +56,7 @@ export function Island({
 }) {
   const { hexes, ports, robber, rogue, merchant, buildings, roads, roll, phase, rules } = view;
   const { corners, edges } = useMemo(() => layOut(hexes), [hexes]);
+  const hexShape = useId();
   const points = corners.map(toScreen);
   const at = (corner: number) => points[corner] as { x: number; y: number };
   const xs = points.map(({ x }) => x);
@@ -72,6 +65,13 @@ export function Island({
   const top = Math.min(...ys) - MARGIN;
   const width = Math.max(...xs) + MARGIN - left;
   const height = Math.max(...ys) + MARGIN - top;
+
+  const land = hexes
+    .map((hex) => {
+      const { x, y } = toScreen(centreOf(hex));
+      return `M${x} ${y - 1}l.866.5v1l-.866.5-.866-.5v-1z`;
+    })
+    .join('');
 
   const middleOf = (edge: number) => {
     const [a, b] = (edges[edge]?.ends ?? [0, 0]).map(at) as [
@@ -150,11 +150,17 @@ export function Island({
         }
       >
         <svg viewBox={`${left} ${top} ${width} ${height}`} role="img" aria-label="The island">
+          <clipPath id={hexShape}>
+            <path d={HEX} />
+          </clipPath>
+          {SHORE.map(([size, name]) => (
+            <path key={name} d={land} className={name} strokeWidth={size} />
+          ))}
           {ports.map(({ edge, resource }) => {
             const middle = middleOf(edge);
-            const land = toScreen(centreOf(hexes[edges[edge]?.hexes[0] ?? 0] ?? { q: 0, r: 0 }));
-            const x = middle.x + (middle.x - land.x) * 0.62;
-            const y = middle.y + (middle.y - land.y) * 0.62;
+            const inland = toScreen(centreOf(hexes[edges[edge]?.hexes[0] ?? 0] ?? { q: 0, r: 0 }));
+            const x = middle.x + (middle.x - inland.x) * 0.62;
+            const y = middle.y + (middle.y - inland.y) * 0.62;
             return (
               <g key={edge}>
                 {edges[edge]?.ends.map((end) => (
@@ -167,15 +173,18 @@ export function Island({
                     className="sfb-pier"
                   />
                 ))}
-                <circle cx={x} cy={y} r=".36" className="sfb-port" />
-                {resource && (
-                  <g transform={`translate(${x - 0.17} ${y - 0.29}) scale(.034)`}>
-                    <ResourceArt resource={resource} />
-                  </g>
-                )}
-                <text x={x} y={y + (resource ? 0.24 : 0.07)} className="sfb-port-rate">
-                  {resource ? '2:1' : '3:1'}
-                </text>
+                <g transform={`translate(${x} ${y})`} className="sfb-port">
+                  <path d="M-.36.2h.72q-.06.2-.2.2h-.32q-.14 0-.2-.2z" className="sfb-hull" />
+                  <path d="M-.32.15Q-.38-.2-.26-.4H.26Q.38-.2.32.15z" />
+                  {resource && (
+                    <g transform="translate(-.15 -.4) scale(.03)">
+                      <ResourceArt resource={resource} />
+                    </g>
+                  )}
+                  <text y={resource ? 0.1 : -0.04} className="sfb-port-rate">
+                    {resource ? '2:1' : '3:1'}
+                  </text>
+                </g>
               </g>
             );
           })}
@@ -185,11 +194,12 @@ export function Island({
             const isRed = token === 6 || token === 8;
             return (
               <g key={`${q},${r}`} transform={`translate(${x} ${y})`}>
-                <path
-                  d={HEX}
-                  fill={terrain === 'unknown' ? '#5d6f7a' : TERRAIN_COLORS[terrain]}
-                  className="sfb-hex"
-                />
+                <g clipPath={`url(#${hexShape})`}>
+                  <g transform="scale(.01)">
+                    <Scene terrain={terrain} />
+                  </g>
+                </g>
+                <path d={HEX} className="sfb-hex" />
                 {terrain === 'unknown' && (
                   <text y=".24" className="sfb-unknown">
                     ?
@@ -199,11 +209,6 @@ export function Island({
                   <g className="sfb-token">
                     <circle cy=".24" r=".31" />
                     <text y=".35">?</text>
-                  </g>
-                )}
-                {terrain !== 'desert' && terrain !== 'unknown' && (
-                  <g transform="translate(-.29 -.76) scale(.058)">
-                    <ResourceArt resource={terrain} />
                   </g>
                 )}
                 {token && (
@@ -244,14 +249,14 @@ export function Island({
           {standing.map(({ piece, hex }) => {
             const { x, y } = standsAt(piece, hex);
             return (
-              <path
+              <g
                 key={piece}
-                className={`sfb-${piece}`}
+                className={`sfb-figure sfb-${piece}`}
                 style={{ transform: `translate(${x}px, ${y}px)` }}
-                d={HEX_PIECES[piece].shape}
               >
                 <title>{HEX_PIECES[piece].name}</title>
-              </path>
+                <g transform="scale(.01)">{FIGURES[piece]}</g>
+              </g>
             );
           })}
 
@@ -271,8 +276,8 @@ export function Island({
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: an edge's number is its identity
               <g key={edge} className="sfb-road">
-                <line {...line} stroke="#1c1c1c" strokeWidth=".22" />
-                <line {...line} stroke={colorOf(seat)} strokeWidth=".14" />
+                <line {...line} stroke="#3a2a1e" strokeWidth=".2" />
+                <line {...line} stroke={colorOf(seat)} strokeWidth=".145" />
               </g>
             );
           })}
@@ -284,15 +289,15 @@ export function Island({
               // A city is a new piece, so it gets its own entrance.
               // biome-ignore lint/suspicious/noArrayIndexKey: a corner's number is its identity
               <g key={`${corner} ${building.isCity}`} transform={`translate(${x} ${y})`}>
-                <path
-                  className="sfb-building"
-                  fill={colorOf(building.seat)}
-                  d={
-                    building.isCity
-                      ? 'M-.3.22V-.06H-.04V-.2L.13-.37.3-.2V.22z'
-                      : 'M-.18.18V-.05L0-.23.18-.05V.18z'
-                  }
-                />
+                <g className="sfb-building">
+                  <g transform="scale(.0105)">
+                    {building.isCity ? (
+                      <City seat={building.seat} />
+                    ) : (
+                      <Settlement seat={building.seat} />
+                    )}
+                  </g>
+                </g>
               </g>
             );
           })}

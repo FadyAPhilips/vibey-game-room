@@ -84,13 +84,13 @@ The rules are in the [spec](games/sheep-for-brick.md).
 
 ### E. Graphics and animations
 
-- [ ] Choose a style
-- [ ] Richer hexes, sea, pieces and cards
+- [x] Choose a style: Storybook, where every hex is a small painted scene
+- [x] Richer hexes, sea, pieces and cards
 - [x] Animations for dice, cards from a roll, building and the robber
 - [x] Show who won, then go back to the setup room to play again
 - [x] Full-screen board, player cards, game log and a phone layout
-- [ ] Show your cards as a hand of cards
-- [ ] Profile pictures
+- [x] Show your cards as a hand of cards
+- [x] Profile pictures: a choice of twelve animals
 - [x] Sounds, with a mute button
 
 ### F. More ways to play

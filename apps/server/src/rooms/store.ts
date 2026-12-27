@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import { animalOf } from '@vibey/avatars';
 import {
   createRandom,
   type Game,
@@ -37,6 +38,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         room,
         userId: user.id,
         name: user.name,
+        image: user.image,
         matchId: match.id,
         pausedAt: match.pausedAt,
       })
@@ -71,7 +73,8 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         views.set(code, view);
       }
       const online = presence.isOnline(code, row.userId);
-      view.players.push({ id: row.userId, name: row.name, online });
+      const picture = animalOf({ id: row.userId, image: row.image });
+      view.players.push({ id: row.userId, name: row.name, picture, online });
     }
     return [...views.values()];
   }
@@ -91,21 +94,24 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     if (!game) return { timeLeft: null, viewFor: () => undefined };
 
     const users = await db
-      .select({ id: user.id, name: user.name })
+      .select({ id: user.id, name: user.name, image: user.image })
       .from(user)
       .where(inArray(user.id, row.seats));
-    const nameOf = (id: string) => users.find((found) => found.id === id)?.name ?? 'Someone';
+    const playerOf = (id: string) => {
+      const found = users.find((user) => user.id === id);
+      return { id, name: found?.name ?? 'Someone', picture: animalOf(found ?? { id }) };
+    };
     const winners = game.winners(row.state);
     const shared = {
       id: row.id,
-      players: row.seats.map((id) => ({ id, name: nameOf(id) })),
+      players: row.seats.map(playerOf),
       active: row.endedAt || row.pausedAt ? [] : game.active(row.state),
       winners,
       scores: (winners && game.scores?.(row.state)) ?? null,
       paused: !row.endedAt && row.pausedAt !== null,
       timeLeft: row.endedAt ? null : timeLeft(row.clock, Date.now()),
       ended: row.endedAt !== null,
-      leftBy: row.leftBy && nameOf(row.leftBy),
+      leftBy: row.leftBy && playerOf(row.leftBy).name,
     };
     return {
       timeLeft: shared.timeLeft,

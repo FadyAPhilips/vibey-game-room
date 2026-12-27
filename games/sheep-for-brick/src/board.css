@@ -1,3 +1,10 @@
+/* Water with small waves. */
+.sfb-sea,
+.sfb-preview {
+  --sea: #3f9fbd
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='110' fill='none' stroke='%237cc6d8' stroke-width='2.5' stroke-linecap='round' opacity='.6'%3E%3Cpath d='M14 22q7-6 14 0t14 0M92 48q7-6 14 0t14 0M36 88q7-6 14 0t14 0'/%3E%3C/svg%3E");
+}
+
 /* The board fills the space between the log and the players, with the player's own things below. */
 .sfb {
   display: grid;
@@ -21,7 +28,7 @@
   display: grid;
   place-items: center;
   container-type: size;
-  background: #3b8fb8;
+  background: var(--sea);
 }
 /* Only does something on small screens. */
 .sfb-scroll {
@@ -36,7 +43,7 @@
 .sfb-preview {
   max-width: 26rem;
   border-radius: 0.75rem;
-  background: #3b8fb8;
+  background: var(--sea);
 }
 .sfb-preview .sfb-island {
   width: 100%;
@@ -50,11 +57,33 @@
   font-weight: 700;
 }
 .sfb-hex {
-  stroke: #f4e7c1;
+  fill: none;
+  stroke: #f3dfae;
   stroke-width: 0.06;
 }
+/* Bands of water and sand around the land, each on top of the one before. */
+.sfb-shallow,
+.sfb-shallower,
+.sfb-surf,
+.sfb-beach {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  color: #58b3c9;
+}
+.sfb-shallower {
+  color: #7ccbd3;
+}
+.sfb-surf {
+  color: #b7e4dc;
+}
+.sfb-beach {
+  color: #f3dfae;
+}
 .sfb-token circle {
-  fill: #fffaf0;
+  fill: #fff6df;
+  stroke: #8a6337;
+  stroke-width: 0.03;
 }
 .sfb-token text {
   font-size: 0.3px;
@@ -80,39 +109,34 @@
   }
 }
 .sfb-pier {
-  stroke: #7a5a34;
-  stroke-width: 0.07;
+  stroke: #9a6d3c;
+  stroke-width: 0.08;
 }
-.sfb-port {
-  fill: #fffaf0;
-  stroke: #7a5a34;
-  stroke-width: 0.04;
+/* A ship, with what it trades on its sail. */
+.sfb-port > path {
+  fill: #fff6df;
+  stroke: #3a2a1e;
+  stroke-width: 0.03;
+  stroke-linejoin: round;
+}
+.sfb-port > .sfb-hull {
+  fill: #8f5a2f;
 }
 .sfb-port-rate {
   font-size: 0.2px;
   fill: #26221c;
 }
-.sfb-robber,
-.sfb-rogue,
-.sfb-merchant {
-  fill: #2b2b2b;
-  stroke: #fff;
-  stroke-width: 0.04;
+.sfb-figure {
   transition: transform 0.7s ease-in-out;
 }
-.sfb-rogue {
-  fill: #a3123a;
-}
-.sfb-merchant {
-  fill: #0b7a75;
+/* A light edge, so they stand out from every scene. */
+.sfb-figure path[fill] {
+  stroke: #fff6df;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
 }
 .sfb-road line {
   stroke-linecap: round;
-}
-.sfb-building {
-  stroke: #1c1c1c;
-  stroke-width: 0.05;
-  stroke-linejoin: round;
 }
 .sfb-spot {
   position: absolute;
@@ -473,10 +497,9 @@
   overflow-wrap: anywhere;
 }
 .sfb-avatar {
-  width: 1.7rem;
-  height: 1.7rem;
-  border: 2px solid #1c1c1c;
-  border-radius: 50%;
+  flex: none;
+  width: 2.7rem;
+  height: 2.7rem;
 }
 .sfb-stats {
   display: flex;
@@ -505,10 +528,10 @@
 .sfb-bar {
   grid-area: bar;
   display: flex;
-  flex-wrap: wrap;
   gap: 0.75rem 1.5rem;
   padding: 0.6rem 0.8rem;
-  background: #122d25;
+  border-top: 4px solid #8a6337;
+  background: linear-gradient(#6b4527, #54351d);
 }
 .sfb-bar section {
   display: grid;
@@ -519,55 +542,137 @@
   width: 1.3rem;
   height: 1.3rem;
 }
+/* Cards grow with the screen, so that they never push the board away or need a second row. */
+.sfb-bar {
+  --width: clamp(3.4rem, min(9.5vh, 5vw), 6rem);
+  --step: calc(var(--width) * 0.14);
+}
 .sfb-hand,
 .sfb-held {
   display: flex;
-  gap: 0.35rem;
+  gap: 0.8rem;
+  padding-top: 0.35rem;
 }
-.sfb-hand li,
-.sfb-held button {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  width: 3.4rem;
-  min-height: 4.7rem;
-  padding: 0.3rem 0.2rem;
-  border-radius: 0.4rem;
-  background: var(--card);
+/* Each kind is a small stack: the cards behind stick out on the left. */
+.sfb-kind {
+  position: relative;
+  display: block;
+  width: calc(var(--width) + var(--behind) * var(--step));
+  height: calc(var(--width) * 1.4);
+  padding: 0;
+  background: none;
   color: var(--ink);
-  font-size: 0.75rem;
   font-weight: 400;
 }
-.sfb-held button {
-  width: 4.4rem;
+.sfb-card {
+  position: absolute;
+  right: calc(var(--back) * var(--step));
+  bottom: 0;
+  overflow: hidden;
+  width: var(--width);
+  height: 100%;
+  padding: 0.3rem 0.3rem 1.35rem;
+  border: 2px solid #8a6337;
+  border-radius: 0.5rem;
+  background: #fff6df;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 40%);
+  transform-origin: bottom right;
+  rotate: calc(var(--back) * -4deg);
 }
-.sfb-held button[aria-pressed="true"] {
+.sfb-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.25rem;
+}
+.sfb-face.sfb-rare {
+  background: #6a558a;
+}
+.sfb-kind strong {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.5rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid #54351d;
+  border-radius: 1rem;
   background: var(--accent);
+  font-size: 0.95rem;
 }
-.sfb-hand strong,
-.sfb-held strong {
-  font-size: 1.15rem;
+.sfb-label {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: var(--width);
+  height: 1.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  text-transform: capitalize;
 }
-.sfb-hand .sfb-none {
-  opacity: 0.6;
+.sfb-none .sfb-card {
+  filter: saturate(0.25);
+  opacity: 0.45;
+}
+.sfb-none strong {
+  background: #b9c4bd;
+}
+/* Without room for all of them, they overlap. */
+.sfb-bar .sfb-development {
+  flex: 1;
+  min-width: 5rem;
+}
+.sfb-held button {
+  min-width: 1.6rem;
+  padding: 0;
+  background: none;
+}
+.sfb-held > :is(:hover, :focus-visible, [aria-pressed="true"]) {
+  z-index: 1;
+}
+.sfb-held .sfb-kind strong {
+  right: auto;
+  left: -0.4rem;
+}
+.sfb-held .sfb-card {
+  padding-bottom: 2rem;
+  border-color: #d9b25e;
+  background: #4b3a63;
+}
+.sfb-held .sfb-label {
+  height: 2.1rem;
+  padding-inline: 0.2rem;
+  color: #fff3d2;
+  font-size: 0.72rem;
+  text-transform: none;
+}
+.sfb-held [aria-pressed="true"] .sfb-card {
+  border-color: #fff;
+}
+.sfb-held :is(:hover, [aria-pressed="true"]) > .sfb-kind {
+  translate: 0 -0.3rem;
 }
 .sfb .sfb-actions {
   margin-left: auto;
 }
 .sfb-actions > div {
   display: grid;
-  grid-template-columns: repeat(3, auto) 8rem;
-  grid-auto-flow: column;
+  grid-template-columns: 6.6rem 8.8rem 7rem;
   grid-template-rows: 1fr 1fr;
   gap: 0.35rem;
-  min-height: 4.7rem;
+  min-height: 6rem;
 }
 .sfb-actions button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.3rem 0.7rem;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.15rem;
+  padding: 0.3rem 0.4rem;
   background: var(--card);
   font-size: 0.85rem;
 }
@@ -578,20 +683,18 @@
   background: var(--accent);
 }
 .sfb-actions .sfb-trade {
-  grid-row: 1 / 3;
-  justify-content: center;
-  padding-inline: 1.2rem;
+  grid-row: 1;
+  grid-column: 3;
 }
 .sfb-actions .sfb-main {
-  grid-row: 1 / 3;
-  grid-column: 4;
-  justify-content: center;
+  grid-row: 2;
+  grid-column: 3;
   background: var(--accent);
   font-size: 1rem;
 }
 .sfb-actions .sfb-icon {
-  width: 1.05rem;
-  height: 1.05rem;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 .sfb-cost {
   display: flex;
@@ -646,8 +749,25 @@
     width: auto;
     max-height: 20rem;
   }
+  .sfb-hand,
   .sfb-held {
     flex-wrap: wrap;
+    row-gap: 0.8rem;
+  }
+  .sfb-hand {
+    gap: 0.45rem;
+  }
+  .sfb-bar {
+    --width: 2.9rem;
+    --step: 0.2rem;
+    flex-wrap: wrap;
+  }
+  .sfb-held {
+    --width: 4rem;
+  }
+  /* Hexes are small here, so only the main things in each scene stay. */
+  .sfb-island .sfb-detail {
+    display: none;
   }
   .sfb .sfb-actions {
     width: 100%;

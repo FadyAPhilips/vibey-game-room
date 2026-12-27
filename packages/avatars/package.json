@@ -1,0 +1,13 @@
+{
+  "name": "@vibey/avatars",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui": "./src/Avatar.tsx"
+  },
+  "dependencies": {
+    "react": "^19.3.1"
+  }
+}

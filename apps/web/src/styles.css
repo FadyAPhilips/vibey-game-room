@@ -223,6 +223,38 @@ h1.brand {
 .dropdown .rows {
   margin-top: 0;
 }
+.dropdown h2 {
+  margin-top: 0;
+}
+.avatar {
+  width: 2.2rem;
+  height: 2.2rem;
+  margin-right: 0.6rem;
+  vertical-align: middle;
+}
+.picture .avatar {
+  margin-right: 0.4rem;
+}
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+}
+.pictures > * {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  text-transform: capitalize;
+}
+.pictures > [aria-pressed="false"] {
+  background: var(--felt-light);
+  color: inherit;
+}
+.pictures .avatar {
+  width: 4rem;
+  height: 4rem;
+  margin: 0;
+}
 /* Between the top bar and the board, for pausing and starting again. */
 .strip {
   display: flex;

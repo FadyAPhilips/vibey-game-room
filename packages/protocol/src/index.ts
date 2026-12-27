@@ -1,8 +1,12 @@
 /** Messages shared by the web app and the server. */
 
+import type { Animal } from '@vibey/avatars';
+
 export interface RoomPlayer {
   id: string;
   name: string;
+  /** The animal on their profile picture. */
+  picture: Animal;
   online: boolean;
 }
 
@@ -39,7 +43,7 @@ export interface RoomView {
 export interface MatchView {
   id: string;
   /** Everyone in the match, by seat. */
-  players: { id: string; name: string }[];
+  players: { id: string; name: string; picture: Animal }[];
   /** The seat of the player receiving this. */
   seat: number;
   /** Seats that may act now. Empty while paused and once the match has ended. */

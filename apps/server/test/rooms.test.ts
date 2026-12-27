@@ -158,3 +158,24 @@ test('the host can close a room for everyone', async () => {
   expect((await ben.get(`/${code}`)).status).toBe(404);
   expect(((await (await ana.get('')).json()) as RoomLists).mine).toEqual([]);
 });
+
+test('everyone in a room sees a new profile picture, and only the drawn ones are allowed', async () => {
+  const [ana, ben] = (await signUp('ana', 'ben')) as [Player, Player];
+  const code = await openRoom(ana);
+  await ben.post(`/${code}/join`);
+  const screens = await Promise.all([ana.watch(code), ben.watch(code)]);
+  const pictureOf = (room?: RoomView) =>
+    room?.players.find((player) => player.id === ben.id)?.picture;
+
+  for (const picture of ['owl', 'fox']) {
+    expect((await ben.setPicture(picture)).status).toBe(200);
+    for (const screen of screens) {
+      await vi.waitFor(() => expect(pictureOf(screen.latest)).toBe(picture));
+    }
+  }
+  for (const bad of ['dragon', 'https://example.com/photo.png', undefined]) {
+    expect((await ben.setPicture(bad)).status).toBe(400);
+  }
+  expect(pictureOf(await view(ana, code))).toBe('fox');
+  for (const screen of screens) screen.close();
+});

@@ -2,7 +2,8 @@ import type { BoardProps } from '@vibey/engine';
 import { type ReactNode, useState } from 'react';
 import { Icon } from './art.tsx';
 import './board.css';
-import { CardDetails, HeldCards, TakeForm } from './CardPanel.tsx';
+import { ResourceFace } from './CardFace.tsx';
+import { CardDetails, HeldCards, Kind, TakeForm } from './CardPanel.tsx';
 import { CARD_COST, type Card } from './cards.ts';
 import { DiceRoll } from './DiceRoll.tsx';
 import { lastRoll, useRoll, useSounds } from './feedback.ts';
@@ -20,7 +21,7 @@ type Props = BoardProps<View, Move>;
 const BUILDABLE: Piece[] = ['road', 'settlement', 'city'];
 
 export function Board(props: Props) {
-  const { seat, players, showLog, play, playSound } = props;
+  const { seat, players, pictures, showLog, play, playSound } = props;
   const { view, status, rolling } = useRoll(props.view, props.status);
   const canAct = props.canAct && !rolling;
   useSounds(view.log, seat, rolling !== null, playSound);
@@ -217,7 +218,13 @@ export function Board(props: Props) {
         </div>
         {panel()}
       </div>
-      <PlayerCards view={view} seat={seat} players={players} freshRoll={freshRoll} />
+      <PlayerCards
+        view={view}
+        seat={seat}
+        players={players}
+        pictures={pictures}
+        freshRoll={freshRoll}
+      />
 
       <div className="sfb-bar">
         <section aria-label="Your cards">
@@ -231,17 +238,17 @@ export function Board(props: Props) {
                   className={view.hand[resource] === 0 ? 'sfb-none' : undefined}
                   data-gain={gain ? `+${gain}` : undefined}
                 >
-                  <Icon resource={resource} />
-                  <strong>{view.hand[resource]}</strong>
-                  <span>{resource}</span>
+                  <Kind count={view.hand[resource]} name={resource}>
+                    <ResourceFace resource={resource} />
+                  </Kind>
                 </li>
               );
             })}
             {view.rules?.catchUp && (
               <li className={view.tokens?.[seat] ? undefined : 'sfb-none'}>
-                <Icon resource="token" />
-                <strong>{view.tokens?.[seat] ?? 0}</strong>
-                <span>tokens</span>
+                <Kind count={view.tokens?.[seat] ?? 0} name="tokens">
+                  <ResourceFace resource="token" />
+                </Kind>
               </li>
             )}
           </ul>
