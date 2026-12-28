@@ -1,0 +1,593 @@
+.trix {
+  --trix-size: clamp(3.4rem, 8.5vmin, 5rem);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.8rem;
+}
+.trix :is(h2, p, ul) {
+  margin: 0;
+}
+.trix ul {
+  padding: 0;
+  list-style: none;
+}
+.trix-words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.trix-about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.2rem;
+  justify-content: center;
+}
+.trix-rule {
+  margin-left: 0.5rem;
+}
+
+.trix-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--trix-size);
+  aspect-ratio: 5 / 7;
+  border: 1px solid #cfc5ac;
+  border-radius: calc(var(--trix-size) * 0.12);
+  background: var(--card);
+  color: #26221c;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 40%);
+  user-select: none;
+}
+.trix-card.trix-hearts,
+.trix-card.trix-diamonds {
+  color: #c2202b;
+}
+.trix-symbol {
+  display: block;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+}
+.trix-corner {
+  position: absolute;
+  top: 5%;
+  left: 7%;
+  display: grid;
+  justify-items: center;
+  font-size: calc(var(--trix-size) * 0.27);
+  font-weight: 800;
+  line-height: 1;
+}
+.trix-corner .trix-symbol {
+  font-size: 0.8em;
+}
+.trix-middle {
+  margin: 28% 0 0 18%;
+  font-size: calc(var(--trix-size) * 0.48);
+}
+.trix-ace {
+  font-size: calc(var(--trix-size) * 0.62);
+}
+.trix-court {
+  display: grid;
+  justify-items: center;
+  margin: 22% 0 0 20%;
+  font-family: Georgia, serif;
+  font-size: calc(var(--trix-size) * 0.5);
+  font-weight: 700;
+  line-height: 0.95;
+}
+.trix-court svg {
+  width: 1.05em;
+  fill: #e5a823;
+  stroke: #8a5a10;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.trix-court .trix-trim {
+  fill: currentColor;
+  stroke: none;
+}
+
+.trix-room {
+  display: grid;
+  flex: 1;
+  grid-template: "top top top" auto "left table right" 1fr / minmax(7rem, auto) minmax(0, 46rem) minmax(
+      7rem,
+      auto
+    );
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+  /* On a low window, the board scrolls rather than covering itself. */
+  min-height: calc(var(--trix-size) * 3.1 + 5rem);
+}
+.trix-at-top {
+  grid-area: top;
+  justify-self: center;
+}
+.trix-at-left {
+  grid-area: left;
+}
+.trix-at-right {
+  grid-area: right;
+}
+.trix-player {
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.4rem 0.8rem;
+  border: 2px solid transparent;
+  border-radius: 0.8rem;
+  background: var(--felt-light);
+  text-align: center;
+}
+.trix-turn {
+  border-color: var(--accent);
+}
+.trix-at-top {
+  grid-template-columns: auto auto auto auto;
+  align-items: center;
+  column-gap: 0.8rem;
+}
+.trix-avatar {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+.trix-player > strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trix-owner {
+  margin-left: 0.3rem;
+  color: var(--accent);
+}
+.trix-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+.trix-minus {
+  color: #ff9d8f;
+}
+
+.trix-table {
+  display: grid;
+  grid-area: table;
+  place-items: center;
+  align-self: stretch;
+  min-height: calc(var(--trix-size) * 3.1);
+  overflow: auto;
+  padding: 0.8rem;
+  border: 0.4rem solid #6d4526;
+  border-radius: 1.6rem;
+  background: radial-gradient(#2c6b53, #1b4838);
+}
+.trix-choosing {
+  font-size: 1.1rem;
+  text-align: center;
+}
+.trix-trick {
+  display: grid;
+  grid-template: ". top ." "left . right" ". bottom ." / var(--trix-size) var(--trix-size) var(
+      --trix-size
+    );
+  gap: 0 0.6rem;
+  place-items: center;
+}
+.trix-trick .trix-top {
+  grid-area: top;
+}
+.trix-trick .trix-left {
+  grid-area: left;
+}
+.trix-trick .trix-right {
+  grid-area: right;
+}
+.trix-trick .trix-bottom {
+  grid-area: bottom;
+}
+/* The side cards sit between the other two, which would otherwise need three rows. */
+.trix-trick :is(.trix-left, .trix-right) {
+  grid-row: 1 / -1;
+}
+.trix-trick :is(.trix-top, .trix-bottom) {
+  margin-block: 0.15rem;
+}
+.trix-trick li {
+  animation: trix-arrive 0.25s ease-out;
+}
+.trix-won .trix-card {
+  outline: 3px solid var(--accent);
+}
+.trix-lost {
+  opacity: 0.55;
+}
+@keyframes trix-arrive {
+  from {
+    opacity: 0;
+    scale: 1.25;
+  }
+}
+
+.trix-rows {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+}
+.trix-rows li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.6rem repeat(13, minmax(0, 1fr));
+  gap: 0.2rem;
+  align-items: center;
+  font-size: 1.2rem;
+}
+.trix-rows .trix-symbol {
+  color: var(--card);
+}
+.trix-rows :is(.trix-hearts, .trix-diamonds) .trix-symbol {
+  color: #ff8d86;
+}
+.trix-slot {
+  display: grid;
+  place-items: center;
+  height: clamp(2rem, 6.5vmin, 3.2rem);
+  border-radius: 0.3rem;
+  font-weight: 800;
+}
+.trix-empty {
+  border: 1px dashed rgb(255 255 255 / 25%);
+  color: rgb(255 255 255 / 40%);
+  font-weight: 400;
+}
+.trix-out {
+  background: var(--card);
+  color: #26221c;
+}
+:is(.trix-hearts, .trix-diamonds) > .trix-out {
+  color: #c2202b;
+}
+.trix-latest {
+  outline: 3px solid var(--accent);
+}
+
+.trix-sheet {
+  align-self: stretch;
+  width: 100%;
+  overflow: auto;
+}
+.trix-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.trix-sheet :is(th, td) {
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid rgb(255 255 255 / 15%);
+  text-align: right;
+}
+.trix-sheet th:first-child {
+  text-align: left;
+}
+.trix-sheet small {
+  display: block;
+  font-weight: 400;
+}
+.trix-totals {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.trix-news {
+  min-height: 3.9em;
+  line-height: 1.3;
+  text-align: center;
+}
+.trix-news :not(:last-child) {
+  opacity: 0.7;
+}
+.trix-mine {
+  display: grid;
+  flex: none;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem 0.8rem;
+  border: 2px solid transparent;
+  border-radius: 0.9rem;
+  background: var(--felt-light);
+}
+.trix-mine.trix-turn {
+  border-color: var(--accent);
+}
+.trix-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.trix-bar > div {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.8rem;
+}
+.trix-bar h2 {
+  font-size: 1.2rem;
+}
+.trix-bar .trix-score {
+  font-size: 1.2rem;
+}
+.trix-scores {
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: inherit;
+}
+.trix-scores[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--ink);
+}
+.trix-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.trix-choice {
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: inherit;
+}
+.trix-choice[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--ink);
+}
+.trix-choices legend {
+  padding: 0 0 0.3rem;
+  font-weight: 700;
+}
+.trix-choices small {
+  display: block;
+  font-weight: 400;
+}
+.trix-hand {
+  display: flex;
+  justify-content: center;
+  min-height: calc(var(--trix-size) * 1.4 + 0.4rem);
+  padding-top: 0.4rem;
+}
+.trix-hand[hidden] {
+  display: none;
+}
+/* The choices need the room. */
+.trix-owning .trix-news {
+  display: none;
+}
+/* Cards overlap when there is no room for all of them. The last one is always whole. */
+.trix-hand li {
+  flex: 0 1 calc(var(--trix-size) + 0.3rem);
+  min-width: 0;
+}
+.trix-hand li:last-child {
+  flex-shrink: 0;
+}
+.trix-hand button {
+  display: block;
+  padding: 0;
+  border-radius: calc(var(--trix-size) * 0.12);
+  background: none;
+  transition: translate 0.15s;
+}
+.trix-hand button:disabled {
+  opacity: 1;
+}
+.trix-hand button:enabled:hover {
+  translate: 0 -0.4rem;
+}
+.trix-hand .trix-dim .trix-card {
+  filter: brightness(0.6);
+}
+
+@media (max-width: 40rem) {
+  .trix {
+    gap: 0.3rem;
+    padding: 0.4rem;
+  }
+  .trix-about {
+    font-size: 0.85rem;
+  }
+  /* The names alone fit on one line. */
+  .trix-several .trix-rule {
+    display: none;
+  }
+  .trix-room {
+    min-height: 0;
+    grid-template: "left top right" auto "table table table" 1fr / minmax(0, 1fr) minmax(0, 1fr) minmax(
+        0,
+        1fr
+      );
+    gap: 0.3rem;
+  }
+  .trix-player {
+    grid-template-columns: minmax(0, 1fr);
+    align-self: stretch;
+    justify-self: stretch;
+    padding: 0.2rem;
+    font-size: 0.8rem;
+  }
+  .trix-player .trix-avatar {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+  .trix-table {
+    min-height: 0;
+    padding: 0.3rem;
+    border-width: 0.25rem;
+    border-radius: 0.8rem;
+  }
+  /* The contracts to choose from need the room, and the table is still empty. */
+  .trix-owning .trix-table {
+    display: none;
+  }
+  .trix-owning .trix-room {
+    flex: none;
+  }
+  .trix-slot {
+    height: 1.7rem;
+  }
+  .trix-rows {
+    gap: 0.25rem;
+  }
+  .trix-rows li {
+    grid-template-columns: 1rem repeat(13, minmax(0, 1fr));
+    gap: 0.1rem;
+    font-size: 0.85rem;
+  }
+  .trix-sheet {
+    font-size: 0.8rem;
+  }
+  .trix-news {
+    min-height: 1.3em;
+    font-size: 0.85rem;
+  }
+  .trix-news :not(:last-child) {
+    display: none;
+  }
+  .trix-mine {
+    gap: 0.3rem;
+    padding: 0.4rem;
+  }
+  .trix-bar {
+    gap: 0.4rem;
+  }
+  .trix-bar > .trix-avatar {
+    display: none;
+  }
+  .trix-bar h2 {
+    font-size: 1rem;
+  }
+  .trix-bar p {
+    font-size: 0.8rem;
+  }
+  .trix-bar button {
+    padding: 0.5rem 0.6rem;
+  }
+  .trix-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .trix-choices button {
+    padding: 0.35rem;
+    font-size: 0.85rem;
+  }
+  /* Two rows, so that every card is easy to tap. */
+  .trix-hand {
+    --trix-size: min(3.1rem, (100vw - 3.2rem) / 7);
+    display: grid;
+    grid-template-columns: repeat(7, auto);
+    gap: 0.2rem;
+    min-height: 0;
+    padding: 0;
+  }
+}
+@media (max-width: 60rem) and (max-height: 30rem) and (orientation: landscape) {
+  .trix {
+    --trix-size: 2.6rem;
+    gap: 0.2rem;
+    padding: 0.3rem;
+  }
+  .trix-rule,
+  .trix-news,
+  .trix-bar > .trix-avatar {
+    display: none;
+  }
+  .trix-about {
+    font-size: 0.8rem;
+  }
+  .trix-room {
+    min-height: 0;
+    grid-template: "left table right" minmax(0, 1fr) "top table ." auto / minmax(6rem, auto) minmax(
+        0,
+        1fr
+      ) minmax(6rem, auto);
+    gap: 0.3rem;
+  }
+  .trix-owning .trix-room {
+    grid-template: "left top right" auto / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .trix-player {
+    grid-template-columns: auto;
+    padding: 0.15rem 0.4rem;
+    font-size: 0.75rem;
+  }
+  .trix-player .trix-avatar {
+    display: none;
+  }
+  .trix-table {
+    min-height: 0;
+    padding: 0.2rem;
+    border-width: 0.2rem;
+    border-radius: 0.6rem;
+  }
+  .trix-owning .trix-table {
+    display: none;
+  }
+  .trix-slot {
+    height: 1.5rem;
+  }
+  .trix-rows {
+    gap: 0.15rem;
+  }
+  .trix-rows li {
+    font-size: 0.85rem;
+  }
+  .trix-mine {
+    gap: 0.2rem;
+    padding: 0.2rem 0.4rem;
+  }
+  .trix-bar > div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    min-height: 0;
+  }
+  .trix-bar h2 {
+    font-size: 0.95rem;
+  }
+  .trix-bar p {
+    font-size: 0.8rem;
+  }
+  .trix-bar button {
+    padding: 0.25rem 0.7rem;
+  }
+  .trix-choices {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .trix-choices legend,
+  .trix-choices small {
+    display: none;
+  }
+  .trix-choices button {
+    padding: 0.35rem 0.2rem;
+    font-size: 0.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trix * {
+    animation: none;
+    transition: none;
+  }
+}
