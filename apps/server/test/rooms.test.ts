@@ -202,7 +202,7 @@ test('a room without a match closes once everyone has gone, but not for a quick 
 
   // A match that isn't finished keeps the room.
   const playing = await open();
-  await ben.post(`/${playing}/join`);
+  await ben.enter(playing);
   expect((await ana.post(`/${playing}/start`)).status).toBe(200);
   (await ana.watch(playing, url)).close();
   await wait();

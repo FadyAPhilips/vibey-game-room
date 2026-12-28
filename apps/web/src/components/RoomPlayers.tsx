@@ -40,6 +40,11 @@ export function RoomPlayers({
             </span>
             {player.id === userId && <PicturePicker current={player.picture} />}
             <FriendButton person={player} />
+            {!room.playing && player.id !== room.hostId && (
+              <span className={player.ready ? 'readiness ready' : 'readiness'}>
+                {player.ready ? '✓ Ready' : 'Not ready'}
+              </span>
+            )}
             <small>{player.online ? 'Here' : 'Away'}</small>
             {isHost && player.id !== userId && (
               <>

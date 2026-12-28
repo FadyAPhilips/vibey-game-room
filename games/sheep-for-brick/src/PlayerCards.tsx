@@ -64,8 +64,16 @@ export function PlayerCards({
                   {null}
                 </Stat>
               )}
-              <Stat icon="points" label="Victory points">
-                {stats.points}/{view.target}
+              <Stat
+                icon="points"
+                label={
+                  stats.points > stats.shownPoints
+                    ? `Victory points (others see ${stats.shownPoints})`
+                    : 'Victory points'
+                }
+              >
+                {stats.points}
+                {stats.points > stats.shownPoints && `(${stats.shownPoints})`}/{view.target}
               </Stat>
             </div>
             <div className="sfb-stats">

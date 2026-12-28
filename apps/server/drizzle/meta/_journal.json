@@ -85,6 +85,13 @@
       "when": 1798480956288,
       "tag": "0011_spectators",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798491260318,
+      "tag": "0012_ready",
+      "breakpoints": true
     }
   ]
 }

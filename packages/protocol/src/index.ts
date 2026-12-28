@@ -11,6 +11,8 @@ export interface Person {
 
 export interface RoomPlayer extends Person {
   online: boolean;
+  /** Whether they said they are ready for the next match. The host shows it by starting. */
+  ready: boolean;
 }
 
 /** Something a player made for a game, such as a map. */

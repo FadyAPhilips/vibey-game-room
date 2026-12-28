@@ -134,6 +134,26 @@ Ideas that need fleshing out before anyone builds them, in the order they build 
 - [ ] Stake mode: everyone puts in chips, and the winner takes them
 - [ ] Something to spend chips on, for looks only
 
+- [x] Ready up before a match, in every game ([0021](decisions/0021-ready-up.md))
+- [ ] Bot players, first of all so that one person can test a game alone
+- [ ] Pass and play: several people on one device
+
+## Feedback on Sheep for Brick
+
+From players who are used to Colonist.
+
+- [x] The Rogue takes from someone beside its hex, and the Merchant starts on the desert
+- [x] The host chooses the card limit
+- [x] Show the bank, the pieces left, and what others see of your points
+- [x] Explain development cards on hover, with a bigger dice button and timer
+- [ ] Trading in one place: click your cards, several offers at once, and none of them block building
+- [ ] Answers to offers as ✓ or ✗ beside each player's picture
+- [ ] Block trades from a player
+- [ ] Icons instead of sentences in trading and the log
+- [ ] Clear player colors on their panel, and on their name in the log and trades
+- [ ] Announce the longest road and largest army, and show robberies, with sounds and animations
+- [ ] More stats at the end of a match, such as the dice rolled
+
 ## 9. More games
 
 - [x] Trix ([spec](games/trix.md))

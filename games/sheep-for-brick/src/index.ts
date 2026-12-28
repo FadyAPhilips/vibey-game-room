@@ -161,6 +161,8 @@ export interface PlayerView {
   developmentCards: number;
   /** Victory point cards only count for their owner, until they win. */
   points: number;
+  /** What everyone else sees, which is less for someone with victory point cards. */
+  shownPoints: number;
   knights: number;
   roadLength: number;
   left: Record<Piece, number>;
@@ -396,7 +398,7 @@ export const sheepForBrick: Game<State, Move, View> = {
   maxPlayers: PLAYERS.max,
   playersFor,
   spectators: true,
-  version: 8,
+  version: 9,
   options: OPTIONS,
   creations: CUSTOM_MAPS as CreationKind,
   stats: [...STATS],
@@ -407,12 +409,16 @@ export const sheepForBrick: Game<State, Move, View> = {
     const deserts = hexes.flatMap(({ terrain }, hex) => (terrain === 'desert' ? [hex] : []));
     const { corners, edges } = layOut(hexes);
     const rules = houseRulesFrom(options);
-    // The robber would give away where a desert is.
-    const canStart = deserts.length > 0 && rules.fog !== 'full';
+    // In full fog, a piece standing there would give away where a desert is.
+    const start = () =>
+      deserts.length > 0 && rules.fog !== 'full'
+        ? (deserts[random.int(deserts.length)] as number)
+        : null;
     const state: State = {
       hexes,
       ports,
-      robber: canStart ? (deserts[random.int(deserts.length)] as number) : null,
+      robber: start(),
+      merchant: rules.merchant ? start() : null,
       buildings: corners.map(() => null),
       roads: edges.map(() => null),
       bank: handOf(plan.cardsPerResource),
@@ -611,17 +617,20 @@ export const sheepForBrick: Game<State, Move, View> = {
       canBuyCard: canBuyCard(state, seat),
       // Someone watching has none.
       hand: hands[seat] ?? handOf(0),
-      players: hands.map((hand, player) => ({
-        cards: countCards(hand),
-        developmentCards: cards?.held[player]?.length ?? 0,
-        points:
-          player === seat || player === winner || player === state.king
-            ? pointsOf(state, player)
-            : shownPointsOf(state, player),
-        knights: state.knights?.[player] ?? 0,
-        roadLength: roadLengthOf(state, player),
-        left: piecesLeft(state, player),
-      })),
+      players: hands.map((hand, player) => {
+        const isRevealed = player === winner || player === state.king;
+        const points = pointsOf(state, player);
+        const shownPoints = isRevealed ? points : shownPointsOf(state, player);
+        return {
+          cards: countCards(hand),
+          developmentCards: cards?.held[player]?.length ?? 0,
+          points: player === seat ? points : shownPoints,
+          shownPoints,
+          knights: state.knights?.[player] ?? 0,
+          roadLength: roadLengthOf(state, player),
+          left: piecesLeft(state, player),
+        };
+      }),
       rates: ratesFor(state, seat),
       log: logFor(state, seat),
       targets: state.phase.name === 'robbing' && seat === state.turn ? targetsFor(state) : [],

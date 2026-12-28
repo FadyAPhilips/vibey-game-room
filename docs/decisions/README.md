@@ -24,5 +24,6 @@ One short file per decision. To change an accepted decision, add a new record an
 | [0018](0018-room-cleanup.md)         | Cleaning up unused rooms                          | Accepted |
 | [0019](0019-cost-limits.md)          | Limits that keep the site free                    | Accepted |
 | [0020](0020-spectators.md)           | Watching a match                                  | Accepted |
+| [0021](0021-ready-up.md)             | Everyone is ready before a match starts           | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.

@@ -11,8 +11,8 @@ export interface Target {
   victims: number[];
 }
 
-/** Holding more cards than this when a 7 is rolled means discarding half. */
-const SAFE_CARDS = 7;
+/** The usual limit, also for matches from before it could be chosen. */
+const DISCARD_LIMIT = 7;
 
 export const countCards = (hand: Hand) => RESOURCES.reduce((sum, r) => sum + hand[r], 0);
 
@@ -44,9 +44,10 @@ export function startRobbing(state: State) {
     addToLog(state, { type: 'gentle', seat: state.turn });
     return;
   }
+  const limit = state.rules?.discardLimit ?? DISCARD_LIMIT;
   const owed = state.hands.map((hand) => {
     const count = countCards(hand);
-    return count > SAFE_CARDS ? Math.floor(count / 2) : 0;
+    return count > limit ? Math.floor(count / 2) : 0;
   });
   if (owed.some((count) => count > 0)) state.phase = { name: 'discarding', owed };
   else startMovingRobber(state);
