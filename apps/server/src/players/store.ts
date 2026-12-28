@@ -52,7 +52,10 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
         drawn: count('draw'),
         score:
           scores.length > 0
-            ? { best: Math.max(...scores), average: sum(scores) / scores.length }
+            ? {
+                best: game.lowestScoreWins ? Math.min(...scores) : Math.max(...scores),
+                average: sum(scores) / scores.length,
+              }
             : null,
         stats: (game.stats ?? []).flatMap(({ id, name, show }) => {
           const values = played.flatMap(({ stats }) => stats[id] ?? []);
@@ -168,6 +171,8 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
         hasMore: found.length > PAGE,
         matches: page.map(({ result: { id, gameId, endedAt, leftBy }, outcome }) => {
           const seated = players.filter((player) => player.resultId === id);
+          const lowestFirst = games.find((game) => game.id === gameId)?.lowestScoreWins;
+          const better = lowestFirst ? -1 : 1;
           return {
             id,
             gameId,
@@ -175,7 +180,10 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
             outcome,
             leftBy: seated.find((player) => player.id === leftBy)?.name ?? null,
             players: seated
-              .sort((a, b) => RANK[a.outcome] - RANK[b.outcome] || (b.score ?? 0) - (a.score ?? 0))
+              .sort(
+                (a, b) =>
+                  RANK[a.outcome] - RANK[b.outcome] || better * ((b.score ?? 0) - (a.score ?? 0)),
+              )
               .map((player) => ({
                 ...toPerson(player),
                 outcome: player.outcome,

@@ -3,7 +3,7 @@
 Our own version of the classic colour-and-number shedding game. We use our own name, artwork and wording, never the original's. "Moja" is Swahili for "one", and it is also what you call when you are down to one card.
 
 **Players:** 2 to 10
-**Status:** the basic game is playable: one round, with calling, catching, the four main house rules and the special cards
+**Status:** playable, with all the rules below
 
 Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
@@ -11,18 +11,22 @@ Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
 
 Get rid of all your cards. The first player to do so wins the round at once, whatever their last card was.
 
-The host chooses how long a match lasts _(proposed)_:
+The host chooses how long a match lasts:
 
 - **One round** (the default): whoever goes out first wins the match.
-- **First to 200, 300 or 500 points:** the winner of each round scores the cards left in everyone else's hands, and a new round is dealt until someone reaches the target.
+- **100, 200, 300 or 500 points:** points are bad. After each round, everyone adds up the cards left in their own hand. The match ends once someone reaches the limit, and they lose. The fewest points win, and a tie shares the win _(proposed)_.
 
-| Card in an opponent's hand | Points         |
-| -------------------------- | -------------- |
-| Number                     | Its own number |
-| Skip, reverse, draw two    | 20             |
-| Wild, wild draw four       | 50             |
+| Card left in your hand  | Points         |
+| ----------------------- | -------------- |
+| Number                  | Its own number |
+| Skip, reverse, draw two | 20             |
+| Wild, wild draw four    | 50             |
+| Special card            | 75             |
 
-If the last card was a draw two or wild draw four, the next player takes those cards before the points are counted.
+- If the last card was a draw card, the next player takes those cards before the points are counted.
+- Between rounds, everyone sees the cards that were left and the totals. The next round starts once everyone is ready, or after 30 seconds _(proposed)_.
+- The winner of a round starts the next one.
+- Someone who leaves keeps no place in the ranking, and their points no longer matter.
 
 ## Cards
 
@@ -37,13 +41,15 @@ One deck has 108 cards. With 7 or more players, two decks are shuffled together,
 | Wild           | 4                                    | You choose the colour                                                |
 | Wild draw four | 4                                    | You choose the colour. The next player takes 4 and misses their turn |
 
-The colours are orange, pink, teal and purple. Each also has its own symbol (star, heart, leaf and moon), so nobody has to tell the colours apart to play _(proposed)_.
+The colours are red, green, blue and yellow. Each also has its own symbol (heart, leaf, moon and star), so nobody has to tell the colours apart to play _(proposed)_.
+
+Pointing at a card with an effect, or holding it on a phone, shows what it does. While sevens and zeros are on, those cards are covered in stars and explained too.
 
 ## Setup
 
 1. Seats are shuffled, and each player is dealt 7 cards.
 2. The top card of the draw pile starts the discard pile. If it is not a number, it goes back in at random and another is turned over _(proposed)_.
-3. The first seat starts, going clockwise. In a match to points, the winner of a round starts the next one _(proposed)_.
+3. The first seat starts, going clockwise.
 
 ## Turn order and actions
 
@@ -121,7 +127,7 @@ Rules of our own, such as a chaos mode, can come once the classic game works.
 
 ## Special cards
 
-The host adds these one by one, in their own section of the setup screen.
+The host adds these one by one, in their own section of the setup screen. They are white, while wild cards are black.
 
 | Card                  | Effect                                                                                                                                                                                                                        |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

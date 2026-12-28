@@ -287,6 +287,42 @@ test('a match continues after a server restart', async () => {
   expect(active).toEqual([0]);
 });
 
+test('a match from before a rules update is converted once, and goes on', async () => {
+  const { code, move, seated, matchId } = await startMatch('high-card', 3);
+  await move(0, { swap: false });
+  const { myCard } = (await matchOf(seated[0], code)).view as { myCard: number };
+  // The update counts cards from 2000 instead of 1000.
+  const updated: Game = {
+    ...(highCard as Game),
+    version: 2,
+    upgrade: (state, version) => {
+      const { deck, hands, done } = state as { deck: number[]; hands: number[]; done: boolean[] };
+      const add = (card: number) => card + 1000 * version;
+      return { deck: deck.map(add), hands: hands.map(add), done };
+    },
+  };
+  const second = createServer(testConfig, { games: [updated] });
+  const url = `${await listen(second)}/api/rooms/${code}`;
+  const send = (player: Player, path = '', body?: unknown) =>
+    fetch(url + path, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        'content-type': 'application/json',
+        origin: testConfig.appUrl,
+        cookie: player.cookie,
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const view = async () => ((await (await send(seated[0])).json()) as RoomView).match?.view;
+  expect(await view()).toMatchObject({ myCard: myCard + 1000, done: [true, false, false] });
+  for (const seat of [1, 2]) {
+    const moved = await send(seated[seat] as Player, '/move', { matchId, move: { swap: false } });
+    expect(moved.status).toBe(200);
+  }
+  expect(await view()).toMatchObject({ myCard: myCard + 1000, done: [true, true, true] });
+  await second.close();
+});
+
 test('the host pauses, and resumes once everyone is back', async () => {
   const { code, host, seated, move } = await startMatch('tic-tac-toe', 2);
   const guest = seated.find((player) => player !== host) as Player;

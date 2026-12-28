@@ -13,8 +13,8 @@ test('there is a timer only when the host wants one', () => {
 });
 
 test('every turn has its own countdown, which nothing else restarts', () => {
-  const skip = card('orange', 'skip');
-  const match = card('orange', '1');
+  const skip = card('yellow', 'skip');
+  const match = card('yellow', '1');
   const start = table([[skip], []], { ...timed, drawPile: [match] });
   const drawn = move(start, 0, { type: 'draw' });
   expect(drawn.drawn).toBe(match.id);
@@ -31,7 +31,7 @@ test('every turn has its own countdown, which nothing else restarts', () => {
 });
 
 test('someone who runs out of time draws a card and keeps it', () => {
-  const start = table([[], []], { ...timed, drawPile: [card('orange', '1')] });
+  const start = table([[], []], { ...timed, drawPile: [card('yellow', '1')] });
   const state = timeUp(start);
   expect([state.turn, state.drawn, counts(state)]).toEqual([1, null, [4, 3]]);
   expect(state.news.map(({ type }) => type)).toEqual(['timeout', 'draw']);
@@ -50,7 +50,7 @@ test('running out of time takes what is waiting', () => {
 });
 
 test('the timer stops at the end', () => {
-  const won = table([[], []], { ...timed, hands: [[], [card('teal', '1')]] });
+  const won = table([[], []], { ...timed, hands: [[], [card('green', '1')]] });
   expect(moja.countdowns?.(won)).toEqual([]);
 });
 

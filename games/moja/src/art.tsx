@@ -1,14 +1,15 @@
+import { aboutCard, isMagic } from './about.ts';
 import { COLORS, isWild, nameOf } from './cards.ts';
-import type { Card, Color, Face } from './index.ts';
+import type { Card, Color, Face, View } from './index.ts';
 import { aboutSpecial } from './specials.ts';
 
 /** Every colour has its own symbol, so nobody has to tell the colours apart. */
 const SYMBOLS: Record<Color, string> = {
-  orange:
+  yellow:
     'M5 .5 6.200 3.300 9 2.400 7.600 5 9 7.600 6.200 6.700 5 9.500 3.800 6.700 1 7.600 2.400 5 1 2.400 3.800 3.300z',
-  pink: 'M5 9C1.500 6.500.7 5 .7 3.500.7 1 3.900.4 5 2.700 6.100.4 9.300 1 9.300 3.500 9.300 5 8.500 6.500 5 9z',
-  teal: 'M1 9C.5 3.500 3.500 1 9 1c0 5.500-2.500 8.500-7 7.200L5.500 4.500',
-  purple: 'M6.500.8a4.300 4.300 0 1 0 2.800 6A3.700 3.700 0 0 1 6.500.8z',
+  red: 'M5 9C1.500 6.500.7 5 .7 3.500.7 1 3.900.4 5 2.700 6.100.4 9.300 1 9.300 3.500 9.300 5 8.500 6.500 5 9z',
+  green: 'M1 9C.5 3.500 3.500 1 9 1c0 5.500-2.500 8.500-7 7.200L5.500 4.500',
+  blue: 'M6.500.8a4.300 4.300 0 1 0 2.800 6A3.700 3.700 0 0 1 6.500.8z',
 };
 
 export function ColorSymbol({ color }: { color: Color }) {
@@ -44,11 +45,31 @@ const SHORT: Partial<Record<Face, string>> = {
   'reverse +4': '+4',
 };
 
+const STARS = [
+  [16, 52, 11],
+  [40, 14, 8],
+  [80, 17, 14],
+  [62, 28, 6],
+  [87, 48, 8],
+  [12, 76, 7],
+  [27, 94, 11],
+  [82, 82, 13],
+  [57, 98, 7],
+];
+/** Four points each, unlike the star that stands for yellow. */
+const STARRY = STARS.map(
+  ([x, y, r]) =>
+    `M${x} ${y}m0-${r}q0 ${r} ${r} ${r}q-${r} 0-${r} ${r}q0-${r}-${r}-${r}q${r} 0 ${r}-${r}z`,
+).join('');
+const MAGIC: Partial<Record<Face, string>> = { '7': 'Swap hands', '0': 'Pass hands' };
+
 /** The front of a card. Its name is there for screen readers. */
-export function CardFace({ card }: { card: Card }) {
+export function CardFace({ card, view }: { card: Card; view: View }) {
   const { color, face } = card;
   const picture = PICTURES[face];
   const special = aboutSpecial(face);
+  const magic = isMagic(card, view) ? MAGIC[face] : undefined;
+  const label = special?.name ?? magic;
   const sign = picture ? (
     <svg viewBox="0 0 10 10" className="moja-picture" aria-hidden="true">
       <path d={picture} />
@@ -58,8 +79,9 @@ export function CardFace({ card }: { card: Card }) {
   );
   return (
     <span
-      className={`moja-card moja-${color ?? 'wild'} ${special ? 'moja-special' : ''}`}
-      title={special?.description}
+      className={`moja-card moja-${color ?? 'wild'} ${special ? 'moja-special' : ''} ${magic ? 'moja-magic' : ''}`}
+      data-name={special?.name ?? nameOf(card)}
+      data-about={aboutCard(card, view)}
     >
       <span className="moja-words">{nameOf(card)}</span>
       {color && (
@@ -67,11 +89,18 @@ export function CardFace({ card }: { card: Card }) {
           <ColorSymbol color={color} />
         </span>
       )}
+      {magic && (
+        <svg viewBox="0 0 100 126" className="moja-stars" aria-hidden="true">
+          <path d={STARRY} />
+        </svg>
+      )}
       {/* Enough to recognise a card that is mostly covered by the next one. */}
       <span className="moja-corner" aria-hidden="true">
         <span className={color ? undefined : 'moja-all'}>
           {(color ? [color] : COLORS).map((c) => (
-            <ColorSymbol key={c} color={c} />
+            <span key={c} className={color ? undefined : `moja-${c}`}>
+              <ColorSymbol color={c} />
+            </span>
           ))}
         </span>
         {sign}
@@ -79,9 +108,9 @@ export function CardFace({ card }: { card: Card }) {
       <span className="moja-face" aria-hidden="true">
         {sign}
       </span>
-      {special && (
+      {label && (
         <span className="moja-label" aria-hidden="true">
-          {special.name}
+          {label}
         </span>
       )}
     </span>
