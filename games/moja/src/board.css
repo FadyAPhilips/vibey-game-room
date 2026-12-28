@@ -24,22 +24,27 @@
   white-space: nowrap;
 }
 
-/* White text is readable on all four. */
-.moja-orange {
-  --moja-color: #b9500b;
+/* Text is readable on all four. Yellow needs it dark. */
+.moja-red {
+  --moja-color: #c8232c;
+  --moja-ink: #fff;
 }
-.moja-pink {
-  --moja-color: #c42a6b;
+.moja-green {
+  --moja-color: #1d7f3a;
+  --moja-ink: #fff;
 }
-.moja-teal {
-  --moja-color: #0c7568;
+.moja-blue {
+  --moja-color: #1f5fc4;
+  --moja-ink: #fff;
 }
-.moja-purple {
-  --moja-color: #5b48c2;
+.moja-yellow {
+  --moja-color: #f2c230;
+  --moja-ink: #2b2413;
 }
 .moja-wild,
 .moja-back {
   --moja-color: #26221c;
+  --moja-ink: #fff;
 }
 
 .moja-card {
@@ -57,13 +62,21 @@
     color-mix(in srgb, var(--moja-color), #fff 14%),
     var(--moja-color) 65%
   );
-  color: #fff;
+  color: var(--moja-ink);
+  background-origin: border-box;
   box-shadow: 0 2px 6px rgb(0 0 0 / 45%);
+}
+/* The whole card reacts, and holding it doesn't select its text. */
+.moja-card > * {
+  pointer-events: none;
+}
+.moja-card {
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 .moja-mark {
   position: absolute;
   inset: auto -22% -12% auto;
-  color: #fff;
   font-size: calc(var(--moja-size) * 0.95);
   opacity: 0.16;
   rotate: -14deg;
@@ -97,20 +110,34 @@
   height: 1em;
   fill: currentColor;
 }
-.moja-all .moja-symbol:nth-child(1) {
-  color: #ff9a4d;
+.moja-all .moja-symbol {
+  color: color-mix(in srgb, var(--moja-color), #fff 35%);
 }
-.moja-all .moja-symbol:nth-child(2) {
-  color: #ff7fb0;
-}
-.moja-all .moja-symbol:nth-child(3) {
-  color: #43d3bf;
-}
-.moja-all .moja-symbol:nth-child(4) {
-  color: #a99bff;
+/* Dark enough for a white card. */
+.moja-special .moja-all .moja-symbol {
+  color: color-mix(in srgb, var(--moja-color), #000 12%);
 }
 .moja-special {
-  --moja-color: #6b1e2e;
+  border-color: var(--moja-color);
+  --moja-color: #f3f1ec;
+  --moja-ink: #26221c;
+}
+/* Numbers with an effect are covered in stars. */
+.moja-magic {
+  border-color: #ffd98a;
+  box-shadow:
+    0 0 0.3rem rgb(255 217 138 / 80%),
+    0 2px 6px rgb(0 0 0 / 45%);
+}
+.moja-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #ffe9b0;
+}
+.moja-yellow .moja-stars {
+  fill: #a8590a;
 }
 /* Makes room for the sign in the corner. */
 .moja-wild .moja-face {
@@ -141,13 +168,13 @@
 .moja-back {
   background: repeating-linear-gradient(
     -45deg,
-    #b9500b 0 12%,
+    #c8232c 0 12%,
     #26221c 12% 16%,
-    #c42a6b 16% 28%,
+    #1d7f3a 16% 28%,
     #26221c 28% 32%,
-    #0c7568 32% 44%,
+    #1f5fc4 32% 44%,
     #26221c 44% 48%,
-    #5b48c2 48% 60%,
+    #f2c230 48% 60%,
     #26221c 60% 64%
   );
   color: var(--accent);
@@ -247,6 +274,11 @@
 .moja-players small {
   color: var(--accent);
   font-weight: 700;
+  white-space: nowrap;
+}
+.moja-players .moja-points {
+  color: var(--card);
+  font-weight: 400;
 }
 .moja-players button {
   position: absolute;
@@ -275,12 +307,16 @@
   border: 0.5rem solid #6d4526;
   border-radius: 10rem;
   background: radial-gradient(
-    color-mix(in srgb, var(--moja-color), #000 22%),
+    color-mix(in srgb, var(--moja-color), #000 var(--moja-shade, 22%)),
     color-mix(in srgb, var(--moja-color), #000 62%) 78%
   );
   box-shadow:
     0 0.4rem 1.2rem rgb(0 0 0 / 40%),
     inset 0 0.2rem 1rem rgb(0 0 0 / 45%);
+}
+/* Too bright for the white text on it. */
+.moja-table.moja-yellow {
+  --moja-shade: 48%;
 }
 .moja-way {
   position: absolute;
@@ -377,7 +413,7 @@
   border: 2px solid var(--card);
   border-radius: 1rem;
   background: var(--moja-color);
-  color: #fff;
+  color: var(--moja-ink);
   font-weight: 700;
 }
 .moja-news {
@@ -461,7 +497,7 @@
   align-items: center;
   gap: 0.4rem;
   background: var(--moja-color);
-  color: #fff;
+  color: var(--moja-ink);
 }
 
 .moja-left {
@@ -478,8 +514,76 @@
   gap: 0.3rem;
 }
 
+.moja-round {
+  --moja-size: 2rem;
+  justify-self: center;
+  width: min(100%, 48rem);
+  min-height: 0;
+  overflow-y: auto;
+}
+.moja-round table {
+  width: 100%;
+  border-spacing: 0;
+}
+/* After a round, the points take the place of the table. */
+.moja-break :is(.moja-players, .moja-table) {
+  display: none;
+}
+.moja-break .moja-room {
+  flex: none;
+  grid-template: "news" auto / minmax(0, 1fr);
+}
+.moja-break .moja-news {
+  min-height: 0;
+}
+.moja-break .moja-mine {
+  flex: 0 1 auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+.moja-round :is(th, td) {
+  padding: 0.2rem 0.6rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.moja-round :is(th, td):first-child {
+  max-width: 9rem;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.moja-round :is(th, td):nth-child(2) {
+  width: 100%;
+  text-align: left;
+}
+.moja-round thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--felt-light);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.moja-round .moja-out > * {
+  background: rgb(200 35 44 / 45%);
+}
+.moja-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  white-space: normal;
+}
+.moja-total {
+  display: grid;
+  line-height: 1.2;
+  text-align: right;
+}
+
 /* Cards overlap when there are many, down to a strip that can still be read and tapped. */
-.moja-hand {
+.moja-hand[hidden] {
+  display: none;
+}
+.moja-hand:not([hidden]) {
   display: flex;
   justify-content: safe center;
   overflow-x: auto;
@@ -502,20 +606,44 @@
   background: none;
   transition: translate 0.15s;
 }
-.moja-hand button:disabled {
-  opacity: 1;
+.moja-hand button[aria-disabled="true"] {
+  cursor: default;
 }
 .moja-hand .moja-dim {
   filter: brightness(0.55);
 }
-.moja-hand button:enabled {
+.moja-hand button:not([aria-disabled="true"]) {
   translate: 0 -0.3rem;
 }
-.moja-hand button:enabled:hover {
+.moja-hand button:not([aria-disabled="true"]):hover {
   translate: 0 -0.55rem;
 }
 .moja-hand .moja-jump {
   box-shadow: 0 0 0 3px var(--accent);
+}
+/* Explains a card, just above or below it. */
+.moja-tip {
+  position: fixed;
+  z-index: 4;
+  width: max-content;
+  max-width: min(17rem, 100vw - 1rem);
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.6rem;
+  background: var(--card);
+  color: var(--ink);
+  line-height: 1.35;
+  box-shadow: 0 0.3rem 1.2rem rgb(0 0 0 / 55%);
+  pointer-events: none;
+  translate: -50% calc(-100% - 0.6rem);
+}
+.moja-tip-below {
+  translate: -50% 0.6rem;
+}
+.moja-tip strong {
+  display: block;
+}
+.moja-tip strong::first-letter {
+  text-transform: uppercase;
 }
 .moja-news li:not(:last-child) {
   opacity: 0.7;
@@ -553,6 +681,10 @@
     width: min(62%, 40rem);
     height: 58%;
     margin-top: 4rem;
+  }
+  .moja-scored .moja-table {
+    height: 54%;
+    margin-top: 6rem;
   }
 }
 
@@ -628,6 +760,14 @@
     font-size: 0.85rem;
   }
 }
+@media (max-width: 40rem) and (max-height: 40rem) {
+  .moja-scored .moja-news {
+    min-height: 1.4em;
+  }
+  .moja-scored .moja-news li:not(:last-child) {
+    display: none;
+  }
+}
 @media (max-width: 60rem) and (max-height: 30rem) and (orientation: landscape) {
   .moja {
     --moja-size: 3.2rem;
@@ -657,6 +797,10 @@
   .moja-players .moja-avatar {
     width: 1.7rem;
     height: 1.7rem;
+  }
+  .moja-scored .moja-players li {
+    padding: 0;
+    line-height: 1;
   }
   .moja-count {
     top: 0.1rem;
@@ -697,6 +841,13 @@
   }
   .moja-bar .moja-avatar {
     display: none;
+  }
+  .moja-scored .moja-players .moja-avatar {
+    width: 1.3rem;
+    height: 1.3rem;
+  }
+  .moja-scored .moja-said {
+    top: 0.7rem;
   }
   .moja-bar > div {
     display: flex;

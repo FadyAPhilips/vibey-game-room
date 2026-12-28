@@ -34,6 +34,21 @@ export const OPTIONS: GameOption[] = [
     default: true,
   },
   {
+    id: 'pointLimit',
+    type: 'choice',
+    name: 'Match length',
+    description:
+      'Play one round, or go on until someone reaches a number of points and loses. Cards left in your hand are points, and the fewest points win.',
+    default: 0,
+    choices: [
+      { value: 0, label: 'One round' },
+      { value: 100, label: '100 points' },
+      { value: 200, label: '200 points' },
+      { value: 300, label: '300 points' },
+      { value: 500, label: '500 points' },
+    ],
+  },
+  {
     id: 'turnSeconds',
     type: 'choice',
     name: 'Turn timer',

@@ -21,6 +21,8 @@ const scored = {
   statsFor: (state: unknown) => cellsOf(state).map((marks) => ({ marks, most: marks })),
 } as unknown as Game;
 
+const golf: Game = { ...scored, id: 'golf', lowestScoreWins: true };
+
 /** The last one who hasn't left wins. */
 const lasting: Game = {
   id: 'lasting',
@@ -38,7 +40,7 @@ const lasting: Game = {
   winners: (state) => ((state as number[]).length === 1 ? (state as number[]) : null),
 };
 
-const server = createServer(testConfig, { games: [ticTacToe as Game, scored, lasting] });
+const server = createServer(testConfig, { games: [ticTacToe as Game, scored, golf, lasting] });
 let base: string;
 beforeAll(async () => {
   base = await listen(server);
@@ -115,6 +117,18 @@ test('results outlast the room, and add up to stats and a head-to-head', async (
     ],
   });
   expect(JSON.stringify(theirs)).not.toContain('@example.com');
+});
+
+test('where the lowest score wins, it is also the best one', async () => {
+  const [ana, ben] = [await newPlayer(base, 'ana'), await newPlayer(base, 'ben')];
+  const code = await openRoom(ana, [ben], 'golf');
+  // Whoever starts marks 3 cells and the other 2, so they need a turn each.
+  const starters = new Set<string>();
+  for (let i = 0; i < 30 && starters.size < 2; i++) {
+    starters.add((await playToEnd(ana, ben, code))[0].id);
+  }
+  expect(starters.size).toBe(2);
+  expect((await profileOf(ana, ana)).details?.games[0]?.score?.best).toBe(2);
 });
 
 test('a match that ends early shows who left and counts for nobody', async () => {

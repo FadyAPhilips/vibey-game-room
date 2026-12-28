@@ -156,7 +156,7 @@ export const match = pgTable(
       .notNull()
       .references(() => room.code, { onDelete: 'cascade' }),
     gameId: text('game_id').notNull(),
-    /** The version of the rules it started with. */
+    /** The version of the rules that its state was written for. */
     gameVersion: integer('game_version').notNull(),
     /** User ids by seat. */
     seats: text('seats').array().notNull(),

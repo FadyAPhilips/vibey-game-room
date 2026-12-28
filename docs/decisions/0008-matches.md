@@ -16,6 +16,6 @@
 
 - Reloading the page, reconnecting and restarting the server all continue the match without special handling.
 - Saved state must be plain JSON.
-- Each match records the version of the rules it started with. Nothing reads it yet. The first rules update must add that, as [0006](0006-pausing-games.md) requires.
+- Each match records the version of the rules it started with. When the rules have moved on, the game converts the state as it is loaded (`upgrade` in `@vibey/engine`), and the next move saves it, as [0006](0006-pausing-games.md) requires.
 - Games have no lobby options yet. The first game that needs them should add them to the saved match. (Added in [0009](0009-game-options.md).)
 - Ending the match when someone leaves is the simple answer for now. Longer games may need a way to replace a player instead. (Changed in [0015](0015-leaving-a-match.md).)
