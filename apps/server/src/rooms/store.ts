@@ -11,7 +11,7 @@ import {
   readOptions,
 } from '@vibey/engine';
 import type { MatchView, RoomLists, RoomView } from '@vibey/protocol';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { newCode } from '../codes.ts';
 import { toCreation } from '../creations/store.ts';
 import type { Database, Tx } from '../db/index.ts';
@@ -22,6 +22,12 @@ import { startClock, stopClock, timeLeft, updateClock } from './clock.ts';
 import type { Presence } from './presence.ts';
 
 const random = createRandom((max) => randomInt(max));
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long a room stays once nobody has it open. */
+const KEPT_MS = DAY_MS;
+/** The same for a room with an unfinished match. The site tells players about this. */
+const KEPT_IN_MATCH_MS = 30 * DAY_MS;
 
 export function createRoomStore(db: Database, presence: Presence, games: Game[]) {
   const findGame = (id: string) => games.find((game) => game.id === id);
@@ -493,6 +499,33 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         const members = await currentMembers(tx, code);
         if (members.some((member) => presence.isOnline(code, member.userId))) return false;
         await pauseMatch(tx, current);
+        return true;
+      }),
+
+    /** Keeps these rooms from being cleaned up for now. */
+    async markUsed(codes: string[]) {
+      if (codes.length === 0) return;
+      await db.update(room).set({ usedAt: new Date() }).where(inArray(room.code, codes));
+    },
+
+    /** Rooms that nobody has opened for long enough to maybe be cleaned up. */
+    async unusedRooms() {
+      const rows = await db
+        .select({ code: room.code })
+        .from(room)
+        .where(lt(room.usedAt, new Date(Date.now() - KEPT_MS)));
+      return rows.map((row) => row.code);
+    },
+
+    /** Deletes the room if it is still unused. An unfinished match goes into the history. */
+    closeIfUnused: (code: string) =>
+      change(code, async (tx, locked) => {
+        if (presence.activeRooms().includes(code)) return false;
+        const current = await currentMatch(tx, code);
+        const kept = current ? KEPT_IN_MATCH_MS : KEPT_MS;
+        if (Date.now() - locked.usedAt.getTime() < kept) return false;
+        if (current) await endMatch(tx, current, null);
+        await tx.delete(room).where(eq(room.code, code));
         return true;
       }),
 

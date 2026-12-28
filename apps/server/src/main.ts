@@ -1,6 +1,8 @@
 import { loadConfig } from './config.ts';
 import { createServer } from './server.ts';
 
+const HOUR_MS = 60 * 60 * 1000;
+
 const config = loadConfig();
 const server = createServer(config);
 
@@ -9,6 +11,11 @@ server.http.listen(config.port, () => {
   server.continueMatches().catch((error) => console.error('Could not continue matches', error));
 });
 
+const cleaning = setInterval(server.cleanUp, HOUR_MS);
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => server.close().finally(() => process.exit(0)));
+  process.once(signal, () => {
+    clearInterval(cleaning);
+    server.close().finally(() => process.exit(0));
+  });
 }
