@@ -146,10 +146,11 @@ From players who are used to Colonist.
 - [x] The host chooses the card limit
 - [x] Show the bank, the pieces left, and what others see of your points
 - [x] Explain development cards on hover, with a bigger dice button and timer
-- [ ] Trading in one place: click your cards, several offers at once, and none of them block building
-- [ ] Answers to offers as ✓ or ✗ beside each player's picture
-- [ ] Block trades from a player
-- [ ] Icons instead of sentences in trading and the log
+- [x] Trading in one place: click your cards, several offers at once, and none of them block building
+- [x] Answers to offers as ✓ or ✗ beside each player's picture
+- [x] Block trades from a player
+- [x] Icons instead of sentences in trading
+- [ ] Icons instead of sentences in the log
 - [ ] Clear player colors on their panel, and on their name in the log and trades
 - [ ] Announce the longest road and largest army, and show robberies, with sounds and animations
 - [ ] More stats at the end of a match, such as the dice rolled

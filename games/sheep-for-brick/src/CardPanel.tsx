@@ -187,13 +187,7 @@ export function TakeForm({
   const isFull = countCards(take) >= count;
   return (
     <>
-      <Side
-        label="Take"
-        cards={take}
-        limit={isFull ? take : bank}
-        blocked={NOTHING}
-        onChange={setTake}
-      />
+      <Side label="Take" cards={take} limit={isFull ? take : bank} onChange={setTake} />
       <div className="sfb-buttons">
         <button type="button" disabled={disabled || !isFull} onClick={() => onSubmit(take)}>
           Take these

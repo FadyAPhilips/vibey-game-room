@@ -22,13 +22,7 @@ export function DiscardForm({
       <p>
         Chosen {count} of {owed}.
       </p>
-      <Side
-        label="Discard"
-        cards={cards}
-        limit={count < owed ? hand : cards}
-        blocked={NOTHING}
-        onChange={setCards}
-      />
+      <Side label="Discard" cards={cards} limit={count < owed ? hand : cards} onChange={setCards} />
       <div className="sfb-buttons">
         <button type="button" disabled={disabled || count !== owed} onClick={() => onSubmit(cards)}>
           Discard {owed} cards
