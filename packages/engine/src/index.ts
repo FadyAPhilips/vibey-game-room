@@ -1,4 +1,4 @@
-import type { Animal } from '@vibey/avatars';
+import type { Picture } from '@vibey/avatars';
 import type { GameOption, Options } from './options.ts';
 
 export * from './options.ts';
@@ -18,6 +18,15 @@ export interface GameInfo {
   options?: GameOption[];
   /** For games that players can make things for, such as maps. */
   creations?: CreationKind;
+  /** What profiles show about this game, besides wins and scores. Never change an id once released. */
+  stats?: StatInfo[];
+}
+
+export interface StatInfo {
+  id: string;
+  name: string;
+  /** Whether a profile adds up every match, or shows the best one. */
+  show: 'total' | 'best';
 }
 
 export interface CreationKind<Data = unknown> {
@@ -78,16 +87,29 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
   setup(playerCount: number, random: Random, options: Options): State;
   /** Seats that may act now. More than one when players choose at the same time. */
   active(state: State): number[];
+  /**
+   * For games where players may also act out of turn: whose turn it is. Everyone sees this. Without
+   * it, whoever may act is taken to be on their turn.
+   */
+  turn?(state: State): number[];
   /** Turns whatever the browser sent into a move, or undefined if it is not one. */
   parseMove(input: unknown): Move | undefined;
   /** Returns the new state without changing the old one. Throws IllegalMove if the rules forbid it. */
   applyMove(state: State, seat: number, move: Move, random: Random): State;
+  /**
+   * For games that carry on when someone leaves: takes this seat out of the game, without changing
+   * the old state. The others keep their seat numbers. Once one player is left, they win. Without
+   * it, the match ends when someone leaves.
+   */
+  leave?(state: State, seat: number, random: Random): State;
   /** What this seat is allowed to see. Anything hidden from them must be left out. */
   viewFor(state: State, seat: number): View;
   /** Null until the game is over. Several winners share the win; none means a draw. */
   winners(state: State): number[] | null;
   /** For games with points: everyone's final score, by seat. */
   scores?(state: State): number[];
+  /** The game's stats once it is over, by seat. Leave out any that this match didn't keep. */
+  statsFor?(state: State): Record<string, number>[];
   /**
    * For games with a turn timer. What is being timed now: the last one runs, and any before it wait.
    * A countdown carries on for as long as its id is listed. Empty when nothing is timed.
@@ -131,7 +153,7 @@ export interface BoardProps<View = unknown, Move = unknown> {
   /** Everyone's names, by seat. */
   players: string[];
   /** Everyone's profile pictures, by seat. `Avatar` in @vibey/avatars draws them. */
-  pictures: Animal[];
+  pictures: Picture[];
   /** What is going on, such as "Your turn". The board shows it as a heading with role status. */
   status: string;
   /** Whether this player may act now. */

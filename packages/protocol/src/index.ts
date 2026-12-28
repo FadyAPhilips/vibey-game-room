@@ -1,12 +1,15 @@
 /** Messages shared by the web app and the server. */
 
-import type { Animal } from '@vibey/avatars';
+import type { Picture } from '@vibey/avatars';
 
-export interface RoomPlayer {
+export interface Person {
   id: string;
   name: string;
   /** The animal on their profile picture. */
-  picture: Animal;
+  picture: Picture;
+}
+
+export interface RoomPlayer extends Person {
   online: boolean;
 }
 
@@ -43,11 +46,13 @@ export interface RoomView {
 export interface MatchView {
   id: string;
   /** Everyone in the match, by seat. */
-  players: { id: string; name: string; picture: Animal }[];
+  players: Person[];
   /** The seat of the player receiving this. */
   seat: number;
   /** Seats that may act now. Empty while paused and once the match has ended. */
   active: number[];
+  /** Seats whose turn it is. Usually the same, but some games let others act too. */
+  turn: number[];
   /** What the game shows this seat. Its shape depends on the game. */
   view: unknown;
   /** Winning seats, or an empty list for a draw. Null if the game was not played to the end. */
@@ -70,7 +75,79 @@ export interface RoomLists {
   open: RoomView[];
 }
 
+/** How the player reading this stands with someone. */
+export type Relation = 'self' | 'friends' | 'sent' | 'received' | 'none';
+
+export interface Invitation {
+  /** The room to join. */
+  code: string;
+  gameId: string;
+  from: Person;
+}
+
+/** Everything about a player's friends. */
+export interface FriendsView {
+  /** Identifies the player in their own friend link. */
+  linkCode: string;
+  friends: Person[];
+  /** Requests waiting for this player's answer. */
+  received: Person[];
+  /** Requests waiting for someone else's answer. */
+  sent: Person[];
+  /** People from recent matches who are none of the above. */
+  recent: Person[];
+  invitations: Invitation[];
+}
+
+/** Unfinished matches count for nobody. Someone can also leave a match that others finish. */
+export type Outcome = 'won' | 'lost' | 'draw' | 'unfinished' | 'left';
+
+export interface PastMatch {
+  id: string;
+  gameId: string;
+  endedAt: string;
+  /** For the player whose history this is. */
+  outcome: Outcome;
+  /** The winners first, then by score. */
+  players: (Person & { outcome: Outcome; score: number | null })[];
+  /** Who ended it early by leaving, if anyone did. */
+  leftBy: string | null;
+}
+
+export interface GameRecord {
+  gameId: string;
+  played: number;
+  won: number;
+  drawn: number;
+  /** Null for games without points. */
+  score: { best: number; average: number } | null;
+  stats: { name: string; value: number }[];
+}
+
+/** Finished matches that both players were in. */
+export interface HeadToHead {
+  gameId: string;
+  played: number;
+  /** Wins of the player reading this, and of the player whose profile it is. */
+  mine: number;
+  theirs: number;
+}
+
+export interface Profile extends Person {
+  relation: Relation;
+  /** Null for people who are neither friends nor have played together. */
+  details: { joinedAt: string; games: GameRecord[]; together: HeadToHead[] } | null;
+}
+
+export interface MatchHistory {
+  /** Latest first. */
+  matches: PastMatch[];
+  hasMore: boolean;
+}
+
 export interface ServerToClient {
+  /** Something about this player's friends or invitations changed. */
+  friends: () => void;
   /** The latest state of the room being watched. */
   room: (room: RoomView) => void;
   /** The player is no longer in the room. */

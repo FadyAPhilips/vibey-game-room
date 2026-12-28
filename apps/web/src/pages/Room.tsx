@@ -6,6 +6,7 @@ import { io, type Socket } from 'socket.io-client';
 import { messageFrom, rooms } from '../api.ts';
 import { Countdown } from '../components/Countdown.tsx';
 import { GameSetup } from '../components/GameSetup.tsx';
+import { InviteFriends } from '../components/InviteFriends.tsx';
 import { Match } from '../components/Match.tsx';
 import { MatchEnd } from '../components/MatchEnd.tsx';
 import { PauseControls } from '../components/PauseControls.tsx';
@@ -128,7 +129,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
 
   const { match: latest } = room;
   const gameName = findGame(room.gameId)?.name ?? '';
-  const isMyTurn = !isOut && latest !== undefined && latest.active.includes(latest.seat);
+  const isMyTurn = !isOut && latest !== undefined && latest.turn.includes(latest.seat);
   useEffect(() => {
     if (isMyTurn) playSound(YOUR_TURN);
     // Visible on the tab while they are doing something else.
@@ -320,6 +321,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
               <h2>Players {count}</h2>
               {controls}
             </section>
+            <InviteFriends room={room} />
             {Preview && (
               <section aria-label="Preview">
                 <Preview options={room.options} />

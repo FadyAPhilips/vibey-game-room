@@ -25,6 +25,7 @@ import {
 } from '../src/map.ts';
 import { MAPS, type MapPlan } from '../src/maps.ts';
 import { choiceFor } from '../src/merchant.ts';
+import { statsFor } from '../src/stats.ts';
 import { randomCards } from '../src/timer.ts';
 
 /** Repeatable randomness, so a failure can be reproduced. */
@@ -1622,6 +1623,7 @@ function tryTrade(state: State, random: Random) {
 
 test('whole games keep to the rules all the way to a win', () => {
   let finished = 0;
+  const counted: Record<string, number> = {};
   for (let seed = 0; seed < 12; seed++) {
     const random = seeded(seed);
     // Half of the games use every house rule.
@@ -1688,6 +1690,31 @@ test('whole games keep to the rules all the way to a win', () => {
       expect(players.every(({ left }) => Object.values(left).every((n) => n >= 0))).toBe(true);
     }
     if (game.winners(state)) finished++;
+    // What was counted along the way matches the board at the end.
+    const stats = statsFor(state);
+    for (const [seat, { roads, settlements, cities }] of stats.entries()) {
+      const mine = state.buildings.filter((building) => building?.seat === seat);
+      expect({ roads, settlements, cities }).toEqual({
+        roads: state.roads.filter((owner) => owner === seat).length,
+        settlements: mine.length,
+        cities: mine.filter((building) => building?.isCity).length,
+      });
+    }
+    const total = (id: string) => stats.reduce((sum, stat) => sum + (stat[id] as number), 0);
+    expect(total('stolen')).toBe(total('robbed'));
+    expect(total('trades') % 2).toBe(0);
+    for (const id of ['stolen', 'trades', 'cards', 'sevens', 'knights'])
+      counted[id] = (counted[id] ?? 0) + total(id);
   }
   expect(finished).toBe(12);
+  expect(Object.values(counted).every((count) => count > 0)).toBe(true);
 }, 30_000);
+
+test('a match saved before stats were counted still ends with the ones it has', () => {
+  const { tallies, ...older } = start();
+  const next = placeOne(older);
+  expect(statsFor(next)[0]).toEqual({ road: 1, knights: 0 });
+  // Every stat has a name to show.
+  const known = game.stats?.map(({ id }) => id).sort();
+  expect(Object.keys(statsFor({ ...older, tallies })[0] ?? {}).sort()).toEqual(known);
+});

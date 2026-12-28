@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import type { Animal } from './index.ts';
+import { type ReactNode, useId } from 'react';
+import { type Animal, addressOf, isAnimal, type Picture } from './index.ts';
 
 const DARK = '#2b211b';
 const CREAM = '#fff4e2';
@@ -199,21 +199,37 @@ const FACES: Record<Animal, { background: string; face: ReactNode }> = {
 
 /** A player's picture. It is always beside their name, so screen readers skip it. */
 export function Avatar({
-  animal,
+  picture,
   color = '#fbf6e9',
   className = 'avatar',
 }: {
-  animal: Animal;
+  picture: Picture;
   /** Of the ring around it, for games where players have a color. */
   color?: string;
   className?: string;
 }) {
-  const { background, face } = FACES[animal];
+  const circle = useId();
+  const animal = isAnimal(picture) ? FACES[picture] : undefined;
   return (
     <svg viewBox="-60 -60 120 120" className={className} aria-hidden="true">
       <circle r="58" fill={color} stroke="#1c1c1c" strokeWidth="3" />
-      <circle r="49" fill={background} />
-      {face}
+      <circle r="49" fill={animal?.background ?? '#cfd8d3'} />
+      {animal?.face}
+      {!isAnimal(picture) && (
+        <>
+          <clipPath id={circle}>
+            <circle r="49" />
+          </clipPath>
+          <image
+            href={addressOf(picture)}
+            x="-49"
+            y="-49"
+            width="98"
+            height="98"
+            clipPath={`url(#${circle})`}
+          />
+        </>
+      )}
     </svg>
   );
 }

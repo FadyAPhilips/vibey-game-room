@@ -104,8 +104,26 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [x] King of the hill: hold a clear lead for a full round to win
 - [ ] Our own take on the classic expansions, such as ships between islands
 
+## 7. Second game: Moja
+
+The draft rules are in the [spec](games/moja.md).
+
+- [x] Choose our own name and house rules
+- [ ] Agree the lines marked as proposed in the spec
+- [x] Let a game say whose turn it is, separately from who may act
+- [x] Rules and a plain board: the first playable version
+- [x] Calling "Moja!" and catching
+- [x] House rules: stacking, jump-in, sevens and zeros, draw until you can
+- [x] Special cards, which the host can add to a game
+- [x] Turn timer
+- [ ] Matches to points
+- [x] Carry on when someone leaves ([0015](decisions/0015-leaving-a-match.md))
+- [x] Artwork, animations and a phone layout
+- [x] Card sounds
+
 ## Later
 
-- [ ] Second game
 - [x] Phone layout, upright and on its side
-- [ ] Friends list, match history, spectators
+- [x] Profiles with stats and match history, friends and room invitations ([0016](decisions/0016-profiles-and-friends.md))
+- [x] Profile pictures of the player's own ([0017](decisions/0017-uploaded-photos.md))
+- [ ] Spectators

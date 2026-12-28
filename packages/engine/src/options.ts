@@ -4,6 +4,8 @@ export type GameOption = {
   id: string;
   name: string;
   description: string;
+  /** A heading to list it under, with the others that have the same one. */
+  section?: string;
 } & (
   | { type: 'switch'; default: boolean }
   | { type: 'number'; default: number; min: number; max: number }

@@ -1,7 +1,9 @@
 import type { Options } from '@vibey/engine';
+import type { Outcome } from '@vibey/protocol';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -27,6 +29,18 @@ export const user = pgTable('user', {
   image: text('image'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+const bytes = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/** The photo a player uploaded, if that is their picture. A new one gets a new id. */
+export const photo = pgTable('photo', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  id: text('id').notNull().unique(),
+  /** A small JPEG. */
+  data: bytes('data').notNull(),
 });
 
 export const session = pgTable(
@@ -160,5 +174,90 @@ export const match = pgTable(
   (table) => [
     index('match_room_code_idx').on(table.roomCode, table.startedAt),
     uniqueIndex('match_one_active_per_room').on(table.roomCode).where(sql`ended_at IS NULL`),
+  ],
+);
+
+/** A match that has ended. Kept apart from its room, which can be closed. */
+export const result = pgTable('result', {
+  /** The id the match had. */
+  id: text('id').primaryKey(),
+  gameId: text('game_id').notNull(),
+  startedAt: time('started_at').notNull(),
+  endedAt: time('ended_at').notNull(),
+  /** Set when the match ended early because this player left or was removed. */
+  leftBy: text('left_by').references(() => user.id, { onDelete: 'set null' }),
+});
+
+export const resultPlayer = pgTable(
+  'result_player',
+  {
+    resultId: text('result_id')
+      .notNull()
+      .references(() => result.id, { onDelete: 'cascade' }),
+    seat: integer('seat').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    outcome: text('outcome').$type<Outcome>().notNull(),
+    score: integer('score'),
+    /** What the game counted, by stat id. */
+    stats: jsonb('stats').$type<Record<string, number>>().notNull().default({}),
+  },
+  (table) => [
+    primaryKey({ columns: [table.resultId, table.seat] }),
+    index('result_player_user_id_idx').on(table.userId),
+  ],
+);
+
+/** A friend request, and the friendship once it is accepted. */
+export const friendship = pgTable(
+  'friendship',
+  {
+    fromId: text('from_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    toId: text('to_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    acceptedAt: time('accepted_at'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.fromId, table.toId] }),
+    index('friendship_to_id_idx').on(table.toId),
+    // Two people have one between them, whoever asked.
+    uniqueIndex('friendship_one_per_pair').on(
+      sql`least(${table.fromId}, ${table.toId})`,
+      sql`greatest(${table.fromId}, ${table.toId})`,
+    ),
+  ],
+);
+
+/** The code in each player's own friend link. They can replace it. */
+export const friendLink = pgTable('friend_link', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  code: text('code').notNull().unique(),
+});
+
+/** Friends invited to a room who haven't answered yet. */
+export const invitation = pgTable(
+  'invitation',
+  {
+    roomCode: text('room_code')
+      .notNull()
+      .references(() => room.code, { onDelete: 'cascade' }),
+    toId: text('to_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    fromId: text('from_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.roomCode, table.toId] }),
+    index('invitation_to_id_idx').on(table.toId),
   ],
 );

@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { Outlet, Route, Routes, useLocation } from 'react-router';
 import { auth } from './auth.ts';
+import { Invitations } from './components/Invitations.tsx';
 import { TopBar } from './components/TopBar.tsx';
+import { FriendsProvider } from './friends.tsx';
+import { AddFriend } from './pages/AddFriend.tsx';
 import { Creations } from './pages/Creations.tsx';
 import { EditCreation } from './pages/EditCreation.tsx';
+import { Friends } from './pages/Friends.tsx';
 import { GameMenu } from './pages/GameMenu.tsx';
 import { Launcher } from './pages/Launcher.tsx';
+import { Profile } from './pages/Profile.tsx';
 import { ResetPassword } from './pages/ResetPassword.tsx';
 import { Room } from './pages/Room.tsx';
 import { SignIn } from './pages/SignIn.tsx';
@@ -34,18 +39,25 @@ export function App() {
   // The address is kept, so an invite link still works after signing in.
   if (!session) return <SignIn />;
 
+  const { id, image } = session.user;
   return (
-    <Routes>
-      <Route element={<Page />}>
-        <Route path="/" element={<Launcher />} />
-        <Route path="/games/:gameId" element={<GameMenu />} />
-        <Route path="/games/:gameId/creations" element={<Creations />} />
-        <Route path="/games/:gameId/creations/:id" element={<EditCreation />} />
-        <Route path="*" element={<p>Page not found.</p>} />
-      </Route>
-      {/* A room has its own top bar, and uses the whole screen during a match. */}
-      <Route path="/rooms/:code" element={<Room userId={session.user.id} />} />
-    </Routes>
+    <FriendsProvider key={id} userId={id}>
+      <Invitations />
+      <Routes>
+        <Route element={<Page />}>
+          <Route path="/" element={<Launcher />} />
+          <Route path="/games/:gameId" element={<GameMenu />} />
+          <Route path="/games/:gameId/creations" element={<Creations />} />
+          <Route path="/games/:gameId/creations/:id" element={<EditCreation />} />
+          <Route path="/friends" element={<Friends />} />
+          <Route path="/add-friend/:code" element={<AddFriend />} />
+          <Route path="/players/:id" element={<Profile userId={id} image={image} />} />
+          <Route path="*" element={<p>Page not found.</p>} />
+        </Route>
+        {/* A room has its own top bar, and uses the whole screen during a match. */}
+        <Route path="/rooms/:code" element={<Room userId={id} />} />
+      </Routes>
+    </FriendsProvider>
   );
 }
 

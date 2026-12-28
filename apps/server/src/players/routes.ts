@@ -1,26 +1,60 @@
-import { isAnimal } from '@vibey/avatars';
-import { eq } from 'drizzle-orm';
-import type { Database } from '../db/index.ts';
-import { user } from '../db/schema.ts';
-import { type GetUserId, playerApp, Refusal, readBody } from '../http.ts';
+import { type GetUserId, limitEach, playerApp, Refusal, readBody } from '../http.ts';
+import type { PlayerStore } from './store.ts';
 
-/** What players can change about themselves. */
+const MINUTE = 60_000;
+/** The site makes them much smaller than this. */
+const LARGEST_PHOTO = 100 * 1024;
+
 export function playerRoutes(
-  db: Database,
-  /** Shows the change in every room the player has open. */
+  store: PlayerStore,
+  /** Shows a new picture in every room the player has open. */
   onChange: (userId: string) => void,
   getUserId: GetUserId,
   appUrl: string,
 ) {
   const app = playerApp(getUserId, appUrl);
+  const limitPhotos = limitEach(
+    10,
+    10 * MINUTE,
+    "You've changed your picture a lot. Try again in a few minutes.",
+  );
 
   app.post('/picture', async (c) => {
     const { picture } = await readBody(c);
-    if (!isAnimal(picture)) throw new Refusal(400, "That picture doesn't exist.");
+    await store.setPicture(c.get('userId'), picture);
+    onChange(c.get('userId'));
+    return c.json({ ok: true });
+  });
+
+  /** The body is the photo itself. */
+  app.post('/photo', async (c) => {
     const userId = c.get('userId');
-    await db.update(user).set({ image: picture, updatedAt: new Date() }).where(eq(user.id, userId));
+    // Read before refusing anything, as the connection closes on a body that is left unread.
+    const data = Buffer.from(await c.req.arrayBuffer());
+    limitPhotos(userId);
+    if (data.length > LARGEST_PHOTO) throw new Refusal(400, 'That picture is too large.');
+    await store.setPhoto(userId, data);
     onChange(userId);
     return c.json({ ok: true });
+  });
+
+  app.get('/photos/:id', async (c) => {
+    const data = await store.photo(c.req.param('id'));
+    return c.body(new Uint8Array(data), 200, {
+      'content-type': 'image/jpeg',
+      'x-content-type-options': 'nosniff',
+      // A new photo gets a new address, so this one never changes.
+      'cache-control': 'private, max-age=31536000, immutable',
+    });
+  });
+
+  app.get('/:id', async (c) => c.json(await store.profile(c.get('userId'), c.req.param('id'))));
+
+  app.get('/:id/matches', async (c) => {
+    const query = c.req.query('before');
+    const before = query === undefined ? undefined : new Date(query);
+    if (before && Number.isNaN(before.getTime())) throw new Refusal(400, 'Invalid request.');
+    return c.json(await store.history(c.get('userId'), c.req.param('id'), before));
   });
 
   return app;
