@@ -1,10 +1,12 @@
 import type { Picture } from '@vibey/avatars';
 import { Avatar } from '@vibey/avatars/ui';
+import { SPECTATOR } from '@vibey/engine';
 import type { ReactNode } from 'react';
 import { colorOf } from './art.tsx';
 import type { View } from './index.ts';
 import type { LogEntry } from './log.ts';
 import { countCards } from './robber.ts';
+import { Mark } from './TradePanel.tsx';
 
 const ICONS = {
   crown: 'M1.5 7.800h7M1.500 6.500 1 2.500l2.500 2L5 1.800l1.500 2.700L9 2.500l-.5 4z',
@@ -25,6 +27,7 @@ export function PlayerCards({
   players,
   pictures,
   freshRoll,
+  onBlock,
 }: {
   view: View;
   seat: number;
@@ -32,6 +35,8 @@ export function PlayerCards({
   pictures: Picture[];
   /** A roll that just happened, to show what everyone got. */
   freshRoll: (LogEntry & { type: 'roll' }) | null;
+  /** Stops or allows trades with someone. Missing while this player can't. */
+  onBlock: ((other: number, isBlocked: boolean) => void) | undefined;
 }) {
   const order = view.players.map((_, i) => (Math.max(seat, 0) + i) % view.players.length);
   return (
@@ -41,16 +46,39 @@ export function PlayerCards({
         if (!stats) return null;
         const gains = freshRoll?.gains[player];
         const gain = gains ? countCards(gains) : 0;
+        const isBlocked = view.blocked.includes(player);
+        const face = (
+          <Avatar
+            picture={pictures[player] ?? 'sheep'}
+            color={colorOf(player)}
+            className="sfb-avatar"
+          />
+        );
         const hasRoad = view.longestRoad === player;
         const hasArmy = view.largestArmy === player;
         return (
           <li key={player} className={player === view.turn ? 'sfb-turn' : undefined}>
             <div className="sfb-name">
-              <Avatar
-                picture={pictures[player] ?? 'sheep'}
-                color={colorOf(player)}
-                className="sfb-avatar"
-              />
+              {player === seat || seat === SPECTATOR ? (
+                face
+              ) : (
+                <button
+                  type="button"
+                  className="sfb-block"
+                  aria-label={`Block trades with ${players[player]}`}
+                  title={
+                    isBlocked
+                      ? `Allow trades with ${players[player]} again`
+                      : `Block trades with ${players[player]}`
+                  }
+                  aria-pressed={isBlocked}
+                  aria-disabled={!onBlock}
+                  onClick={() => onBlock?.(player, !isBlocked)}
+                >
+                  {face}
+                  {isBlocked && <Mark name="blocked" />}
+                </button>
+              )}
               <strong>
                 {players[player]}
                 {player === seat && <span className="sfb-you"> (you)</span>}

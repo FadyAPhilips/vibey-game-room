@@ -116,10 +116,9 @@ test('two players trade, first by accepting and then by suggesting a change', as
   if (!pair) throw new Error('Both players hold one and the same resource.');
 
   async function offer(give: string, get: string) {
-    await press(first, 'Trade');
-    await first.getByRole('button', { name: `You give: add 1 ${give}` }).click();
-    await first.getByRole('button', { name: `You get: add 1 ${get}` }).click();
-    await first.getByRole('button', { name: /^Offer to (Ana|Ben)$/ }).click();
+    await press(first, `Give 1 ${give}`);
+    await press(first, `Get 1 more ${get}`);
+    await press(first, 'Offer to players');
   }
   await offer(pair.give, pair.get);
   await press(second, 'Accept');
@@ -128,15 +127,18 @@ test('two players trade, first by accepting and then by suggesting a change', as
 
   // Trade back again, this time through a suggestion.
   await offer(pair.get, pair.give);
-  await press(second, 'Suggest a change');
-  await press(second, 'Suggest this');
-  await first.getByRole('listitem').filter({ hasText: 'suggests' }).getByRole('button').click();
+  await press(second, 'Change');
+  await press(second, 'Suggest');
+  await first.getByRole('button', { name: /^Trade with (Ana|Ben): / }).click();
   const back = `1 ${pair.get} for 1 ${pair.give}.`;
   for (const page of [first, second]) await expect(page.getByText(back)).toBeVisible();
 
   await offer(pair.give, pair.get);
   await press(second, 'Decline');
-  await expect(first.getByText('declined')).toBeVisible();
+  await expect(first.getByTitle(/: declined$/)).toBeVisible();
+  // They can still change their mind.
+  await press(second, 'Decline');
+  await expect(first.getByTitle(/: no answer yet$/)).toBeVisible();
   await press(first, 'Withdraw offer');
   await press(first, 'End turn');
 });
@@ -260,29 +262,50 @@ test('with four players, everyone answers an offer and one of them is chosen', a
   })) as [Seat, Seat, Seat];
 
   await press(turn, 'Trade');
-  await turn.getByRole('button', { name: 'You give: add 1 wood' }).click();
-  await turn.getByRole('button', { name: 'You get: add 1 brick' }).click();
-  await press(turn, 'Offer to everyone');
+  await press(turn, 'Give 1 wood');
+  await press(turn, 'Get 1 more brick');
+  await press(turn, 'Offer to players');
 
   await expect(poor.page.getByRole('button', { name: 'Accept' })).toBeDisabled();
   await press(poor.page, 'Decline');
   await press(accepter.page, 'Accept');
-  await press(counterer.page, 'Suggest a change');
-  await counterer.page.getByRole('button', { name: 'You get: add 1 wood' }).click();
-  await press(counterer.page, 'Suggest this');
+  await press(counterer.page, 'Change');
+  await press(counterer.page, 'Get 1 more wood');
+  await press(counterer.page, 'Suggest');
 
-  const offer = turn.getByRole('region', { name: 'Trade offer' });
-  await expect(offer.getByText(`${poor.name} declined`)).toBeVisible();
-  await expect(offer.getByText(`${accepter.name} accepted`)).toBeVisible();
-  await expect(offer.getByText(`${counterer.name} suggests: you give 2 wood`)).toBeVisible();
-  await expect(offer.getByRole('button', { name: /^Trade with/ })).toHaveCount(2);
-  await press(turn, `Trade with ${counterer.name}`);
+  const offer = turn.getByRole('region', { name: 'Trade offers' });
+  const change = `Trade with ${counterer.name}: 2 wood for 1 brick`;
+  await expect(offer.getByTitle(`${poor.name}: declined`)).toBeVisible();
+  await expect(offer.getByRole('button', { name: change })).toBeVisible();
+  const agree = offer.getByRole('button', { name: `Trade with ${accepter.name}` });
+  await expect(agree).toBeVisible();
+  // An answer can be taken back, and given again.
+  await press(accepter.page, 'Accept');
+  await expect(agree).toBeHidden();
+  await press(accepter.page, 'Accept');
+  await expect(agree).toBeVisible();
+
+  // A second offer doesn't replace the first, or stop anyone from building.
+  await press(turn, 'Give 1 sheep');
+  await press(turn, 'Get 1 more brick');
+  await press(turn, 'Offer to players');
+  await expect(offer.getByRole('article')).toHaveCount(2);
+  await expect(turn.getByRole('button', { name: 'End turn' })).toBeEnabled();
+
+  // Whoever is blocked no longer sees any offers, until they are allowed again.
+  const block = turn.getByRole('button', { name: `Block trades with ${accepter.name}` });
+  await block.click();
+  await expect(offer.getByTitle(`${accepter.name}: blocked`)).toHaveCount(2);
+  await expect(accepter.page.getByRole('region', { name: 'Trade offers' })).toBeHidden();
+  await block.click();
+  await expect(accepter.page.getByRole('article')).toHaveCount(2);
+  await turn.getByRole('button', { name: change }).click();
 
   // Everyone hears about it, and the offer is gone.
   for (const { page } of [accepter, poor]) {
     const log = page.getByRole('region', { name: 'Game log' });
     await expect(log.getByText(`gave ${counterer.name} 2 wood for 1 brick.`)).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Trade offer' })).toBeHidden();
+    await expect(page.getByRole('article')).toHaveCount(1);
   }
   await expect(counterer.page.getByText('gave you 2 wood for 1 brick.')).toBeVisible();
 });
@@ -356,16 +379,16 @@ test('the host sets up the game, and the rules apply to the match', async ({ bro
   const turn = ana.getByRole('status').filter({ hasText: /^(Your turn|Waiting for Ben)$/ });
   const [first, second] = (await turn.textContent()) === 'Your turn' ? [ana, ben] : [ben, ana];
   await press(first, 'Trade');
-  await first.getByRole('combobox', { name: 'Give' }).selectOption('4 tokens');
-  await first.getByRole('combobox', { name: 'Get' }).selectOption('1 ore');
-  await press(first, 'Swap');
+  for (let i = 0; i < 4; i++) await press(first, 'Give 1 token');
+  await press(first, 'Get 1 more ore');
+  await press(first, 'Trade with the bank');
   await expect(second.getByText('gave the bank 4 tokens for 1 ore.')).toBeVisible();
-  await expect(first.getByRole('button', { name: 'Swap' })).toBeDisabled();
+  await expect(first.getByRole('button', { name: 'Trade with the bank' })).toBeDisabled();
 
-  await first.getByRole('button', { name: 'You give: add 1 sheep' }).click();
-  for (const now of [0, 1]) await press(first, `You give: add 1 token, now ${now}`);
-  await first.getByRole('button', { name: 'You get: add 1 brick' }).click();
-  await first.getByRole('button', { name: /^Offer to (Ana|Ben)$/ }).click();
+  await press(first, 'Give 1 sheep');
+  for (let i = 0; i < 2; i++) await press(first, 'Give 1 token');
+  await press(first, 'Get 1 more brick');
+  await press(first, 'Offer to players');
   await press(second, 'Accept');
   for (const page of pages) {
     await expect(page.getByText('1 sheep, 2 tokens for 1 brick.')).toBeVisible();

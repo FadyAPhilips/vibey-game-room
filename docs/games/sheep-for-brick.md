@@ -113,7 +113,10 @@ You cannot build a road past an opponent's settlement or city.
 
 - **With the bank:** 4 of one resource for 1 of another, or 3:1 or 2:1 if you have a building on that port.
 - **With players:** only the player whose turn it is can trade, and always as one side of the deal. They make an offer, and the others accept, decline or suggest a change. They then choose whom to trade with. With 2 players there is no choice to make, so accepting completes the trade.
-- An offer cannot be edited, and each player answers it once. Building, trading with the bank or ending the turn withdraws it.
+- Up to 3 offers can be open at once. They don't get in the way of anything else, and close when the turn ends. An offer also closes once its maker can't pay it any more.
+- An offer cannot be edited. The others can change their answer or take it back for as long as the offer is open. An answer goes by itself once that player can't pay any more.
+- If someone changes their suggestion right before it is agreed to, the trade doesn't happen, so nobody gets something they didn't see.
+- Any player can block trades with another, and allow them again, at any time during the match. Neither then sees the other's offers. Whoever makes an offer sees who is blocked, so they don't wait for them.
 - Both sides must give something, and not the same resource. Development cards cannot be traded.
 
 ### Rolling a 7
