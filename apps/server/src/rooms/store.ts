@@ -18,7 +18,7 @@ import type { Database, Tx } from '../db/index.ts';
 import { creation, invitation, match, room, roomMember, user } from '../db/schema.ts';
 import { Refusal } from '../http.ts';
 import { saveResult } from '../players/results.ts';
-import { startClock, stopClock, timeLeft, updateClock } from './clock.ts';
+import { bonusOf, startClock, stopClock, timeLeft, updateClock } from './clock.ts';
 import { createMatches } from './matches.ts';
 import type { Presence } from './presence.ts';
 
@@ -123,6 +123,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       scores: (winners && game.scores?.(row.state)) ?? null,
       paused: !row.endedAt && row.pausedAt !== null,
       timeLeft: row.endedAt ? null : timeLeft(row.clock, Date.now()),
+      bonusTime: bonusOf(row.clock),
       ended: row.endedAt !== null,
       leftBy: row.leftBy && playerOf(row.leftBy).name,
     };
@@ -516,6 +517,14 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         .where(lt(room.usedAt, new Date(Date.now() - KEPT_MS)));
       return rows.map((row) => row.code);
     },
+
+    /** Deletes the room if everyone has gone and there is no match to come back to. */
+    closeIfEmpty: (code: string) =>
+      change(code, async (tx) => {
+        if (presence.activeRooms().includes(code) || (await currentMatch(tx, code))) return false;
+        await tx.delete(room).where(eq(room.code, code));
+        return true;
+      }),
 
     /** Deletes the room if it is still unused. An unfinished match goes into the history. */
     closeIfUnused: (code: string) =>

@@ -1,5 +1,5 @@
 import type { MatchView } from '@vibey/protocol';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { playSound, TICK } from '../sound.ts';
 
 const HURRY_MS = 10_000;
@@ -19,6 +19,19 @@ export function Countdown({ match }: { match: MatchView }) {
     return () => clearInterval(timer);
   }, [match]);
 
+  // Shown for a moment whenever an action gives this turn more time.
+  const [added, setAdded] = useState(0);
+  const { bonusTime } = match;
+  const lastBonus = useRef(bonusTime);
+  useEffect(() => {
+    const more = bonusTime - lastBonus.current;
+    lastBonus.current = bonusTime;
+    setAdded(Math.max(0, more));
+    if (more <= 0) return;
+    const timer = setTimeout(() => setAdded(0), 2000);
+    return () => clearTimeout(timer);
+  }, [bonusTime]);
+
   const seconds = Math.ceil((left ?? 0) / 1000);
   const isMine = match.turn.includes(match.seat);
   useEffect(() => {
@@ -34,6 +47,11 @@ export function Countdown({ match }: { match: MatchView }) {
       className={left <= HURRY_MS && !match.paused ? 'countdown hurry' : 'countdown'}
     >
       {shown}
+      {added > 0 && (
+        <span key={bonusTime} className="added-time">
+          +{added}s
+        </span>
+      )}
     </span>
   );
 }

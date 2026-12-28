@@ -23,13 +23,21 @@ import { website } from './website.ts';
 
 /** How long players can be gone before the host role passes on or their match is paused. */
 const GRACE_MS = 60_000;
+/**
+ * How long a room without a match stays once everyone has gone. Phones disconnect while someone
+ * sends the invite link in another app, so this leaves time for that.
+ */
+const EMPTY_MS = 5 * 60_000;
 /** Far more than the largest map needs. */
 const LARGEST_REQUEST = 256 * 1024;
 
 /** Never the same as a room code, which has no colon. */
 const playerChannel = (userId: string) => `player:${userId}`;
 
-export function createServer(config: Config, { games = allGames, graceMs = GRACE_MS } = {}) {
+export function createServer(
+  config: Config,
+  { games = allGames, graceMs = GRACE_MS, emptyMs = EMPTY_MS } = {},
+) {
   const db = openDatabase(config.databaseUrl);
   const auth = createAuth(config, db);
   const getUserId = async (headers: Headers) => (await auth.api.getSession({ headers }))?.user.id;
@@ -82,7 +90,7 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
 
   const presence = new Presence();
   const store = createRoomStore(db, presence, games);
-  const live = createLiveRooms(io, store, presence, graceMs);
+  const live = createLiveRooms(io, store, presence, { graceMs, emptyMs });
 
   // Before the limits, so our host never takes a closed site for a broken one.
   app.get('/api/health', (c) => c.json({ ok: true }));

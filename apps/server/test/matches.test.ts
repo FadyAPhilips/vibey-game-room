@@ -5,6 +5,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { openDatabase } from '../src/db/index.ts';
 import { room } from '../src/db/schema.ts';
+import { bonusOf, timeLeft, updateClock } from '../src/rooms/clock.ts';
 import { createServer } from '../src/server.ts';
 import { listen, newPlayer } from './helpers.ts';
 import { highCard } from './high-card.ts';
@@ -547,4 +548,17 @@ test('a timed match pauses once everyone keeps missing their turn', async () => 
   expect(screens[0]?.latest?.match?.ended).toBe(false);
   expect((await host.post(`/${code}/resume`)).status).toBe(200);
   for (const screen of screens) screen.close();
+});
+
+test('a game can add time to a countdown that is running', () => {
+  const turn = (bonus: number) => [{ id: 'turn', seconds: 60, bonus }];
+  let clock = updateClock(null, turn(0), 0);
+  clock = updateClock(clock, turn(20), 10_000);
+  expect(timeLeft(clock, 10_000)).toBe(70_000);
+  // The same bonus is not added twice, also not after waiting for something else.
+  clock = updateClock(clock, [...turn(20), { id: 'choice', seconds: 30 }], 15_000);
+  expect(timeLeft(clock, 20_000)).toBe(25_000);
+  clock = updateClock(clock, turn(60), 20_000);
+  expect(timeLeft(clock, 20_000)).toBe(105_000);
+  expect(bonusOf(clock)).toBe(60);
 });
