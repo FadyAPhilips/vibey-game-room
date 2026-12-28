@@ -19,6 +19,9 @@ export function placeOf(player: number, seat: number, playerCount: number) {
 export const asVariables = ({ x, y }: { x: number; y: number }) =>
   ({ '--x': x.toFixed(3), '--y': y.toFixed(3) }) as CSSProperties;
 
+/** Such as "1 card" or "20 points". */
+export const countOf = (count: number, what: string) => `${count} ${what}${count === 1 ? '' : 's'}`;
+
 /** Everyone else, in seat order. */
 export function Players({
   view,
@@ -36,6 +39,7 @@ export function Players({
 }) {
   const order = players.slice(1).map((_, i) => (seat + i + 1) % players.length);
   const isOver = view.allHands !== null;
+  const isNext = (player: number) => !isOver && player === view.next && player !== view.turn;
   function playerClass(player: number) {
     if (view.left.includes(player)) return 'moja-gone';
     return !isOver && player === view.turn ? 'moja-turn' : undefined;
@@ -62,7 +66,15 @@ export function Players({
                 </span>
               )}
               {view.called.includes(player) && <em className="moja-said">Moja!</em>}
-              {!isOver && player === view.next && player !== view.turn && <small>Next</small>}
+              {isNext(player) && (
+                <small>
+                  Next
+                  {view.pointLimit > 0 && ` · ${view.totals[player]}`}
+                </small>
+              )}
+              {view.pointLimit > 0 && !isNext(player) && (
+                <small className="moja-points">{countOf(view.totals[player] ?? 0, 'point')}</small>
+              )}
               {onCatch && view.canCatch === player && (
                 <button type="button" onClick={() => onCatch(player)}>
                   Catch {players[player]}!

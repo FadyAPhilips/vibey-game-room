@@ -1,5 +1,5 @@
 import type { Card, Color, Face } from './index.ts';
-import { SPECIALS, type Special } from './specials.ts';
+import { aboutSpecial, SPECIALS, type Special } from './specials.ts';
 
 export const COLORS = ['red', 'green', 'blue', 'yellow'] as const;
 export const NUMBERS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
@@ -48,6 +48,17 @@ export const DRAWS: Partial<Record<Face, number>> = {
   'reverse +4': 4,
   '+8': 8,
 };
+
+const ACTION_POINTS = 20;
+const WILD_POINTS = 50;
+const SPECIAL_POINTS = 75;
+
+/** What a card costs whoever still holds it at the end of a round. */
+export function pointsFor(card: Card): number {
+  if (isNumber(card)) return Number(card.face);
+  if (!isWild(card)) return ACTION_POINTS;
+  return aboutSpecial(card.face) ? SPECIAL_POINTS : WILD_POINTS;
+}
 
 /** What a card does when played on the last one: a mirror becomes a copy of it. */
 export const actsAs = (card: Card, last: Card): Card =>

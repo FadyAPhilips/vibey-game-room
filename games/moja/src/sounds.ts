@@ -90,6 +90,10 @@ export function soundOf(news: News, seat: number): Sound {
       return [{ wave: 'square', from: 150, length: 0.35, volume: 0.07 }];
     case 'leave':
       return [{ wave: 'sine', from: 440, to: 220, length: 0.4 }];
+    case 'round':
+      return news.seat === seat ? notes(523, 659, 784, 1047) : notes(659, 523);
+    case 'deal':
+      return [...shuffle, ...later(shuffle, 0.45)];
     case 'keep':
       return [];
   }

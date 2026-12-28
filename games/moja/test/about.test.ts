@@ -38,7 +38,7 @@ test('the explanation follows the rules of the match', () => {
   expect(about(reverse, table([[], [], []]))).toContain('other way');
 });
 
-test('a match saved with the first colours still loads and plays', () => {
+test('a match saved by the first version still loads and plays', () => {
   const [seven, two] = [card('green', '7'), card('yellow', 'draw two')];
   const now = play(table([[two, seven], [seven], []], rules('stacking')), 0, two);
   const OLD = { yellow: 'orange', red: 'pink', green: 'teal', blue: 'purple' };
@@ -48,6 +48,7 @@ test('a match saved with the first colours still loads and plays', () => {
       JSON.stringify(now),
     ),
   );
+  for (const key of ['pointLimit', 'round', 'totals', 'roundOver']) delete old[key];
   expect(old.color).toBe('orange');
   expect(moja.upgrade?.(old, 1)).toEqual(now);
 });

@@ -27,6 +27,10 @@ export function table(hands: Card[][], changes: Partial<State> = {}): State {
     called: [],
     uncalled: null,
     news: [],
+    pointLimit: 0,
+    round: 1,
+    totals: hands.map(() => 0),
+    roundOver: null,
     rules: houseRulesFrom({}),
     ...changes,
     // Keeps this in step with the top card.

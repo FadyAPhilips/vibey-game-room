@@ -18,6 +18,8 @@ export interface GameInfo {
   options?: GameOption[];
   /** For games that players can make things for, such as maps. */
   creations?: CreationKind;
+  /** For games with points where fewer are better. */
+  lowestScoreWins?: boolean;
   /** What profiles show about this game, besides wins and scores. Never change an id once released. */
   stats?: StatInfo[];
 }
@@ -111,8 +113,8 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
   viewFor(state: State, seat: number): View;
   /** Null until the game is over. Several winners share the win; none means a draw. */
   winners(state: State): number[] | null;
-  /** For games with points: everyone's final score, by seat. */
-  scores?(state: State): number[];
+  /** For games with points: everyone's final score, by seat. Null if this match had none. */
+  scores?(state: State): number[] | null;
   /** The game's stats once it is over, by seat. Leave out any that this match didn't keep. */
   statsFor?(state: State): Record<string, number>[];
   /**

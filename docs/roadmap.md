@@ -116,7 +116,7 @@ The draft rules are in the [spec](games/moja.md).
 - [x] House rules: stacking, jump-in, sevens and zeros, draw until you can
 - [x] Special cards, which the host can add to a game
 - [x] Turn timer
-- [ ] Matches to points
+- [x] Matches to points, where the fewest points win
 - [x] Carry on when someone leaves ([0015](decisions/0015-leaving-a-match.md))
 - [x] Artwork, animations and a phone layout
 - [x] Card sounds

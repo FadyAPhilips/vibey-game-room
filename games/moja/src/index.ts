@@ -9,6 +9,7 @@ import {
   isWild,
   matches,
   type NUMBERS,
+  pointsFor,
   type WILDS,
 } from './cards.ts';
 import { type HouseRules, houseRulesFrom, OPTIONS } from './options.ts';
@@ -68,7 +69,19 @@ export type News = { id: number; seat: number } & (
   | { type: 'leave' }
   /** Ran out of time. */
   | { type: 'timeout' }
+  /** Won a round, but the match goes on. */
+  | { type: 'round'; round: number }
+  /** Starts a new round. */
+  | { type: 'deal'; round: number }
 );
+
+export interface RoundOver {
+  winner: number;
+  /** What everyone got for the cards they had left, by seat. */
+  points: number[];
+  /** Seats that are ready for the next round. */
+  ready: number[];
+}
 
 export interface State {
   rules: HouseRules;
@@ -100,6 +113,14 @@ export interface State {
   called: number[];
   /** Who got down to one card without calling, until it is too late to catch them. */
   uncalled: number | null;
+  /** Whoever gets this many points loses the match. Zero for a match of one round. */
+  pointLimit: number;
+  /** Counts from 1. */
+  round: number;
+  /** Everyone's points so far, by seat. */
+  totals: number[];
+  /** Between two rounds, and after the last one. Only in a match to points. */
+  roundOver: RoundOver | null;
   /** The latest few things that happened, oldest first. */
   news: News[];
 }
@@ -113,7 +134,8 @@ export type Move =
       /** For a 7, whose hand to take. For a super skip, who goes next. */
       target: number | null;
     }
-  | { type: 'draw' | 'keep' | 'call' }
+  /** The last one is for being ready for the next round. */
+  | { type: 'draw' | 'keep' | 'call' | 'ready' }
   | { type: 'catch'; seat: number };
 
 export interface View {
@@ -141,7 +163,12 @@ export interface View {
   canCatch: number | null;
   drawLeft: number;
   news: News[];
-  /** Everyone's cards, once the game is over. */
+  pointLimit: number;
+  round: number;
+  totals: number[];
+  roundOver: RoundOver | null;
+  isMatchOver: boolean;
+  /** Everyone's cards, once the round is over. */
   allHands: Card[][] | null;
 }
 
@@ -151,9 +178,17 @@ const NEW_COLORS: Record<string, Color> = {
   teal: 'green',
   purple: 'blue',
 };
+const oneRound = (playerCount: number) => ({
+  pointLimit: 0,
+  round: 1,
+  totals: Array<number>(playerCount).fill(0),
+  roundOver: null,
+});
 const HAND_SIZE = 7;
 const CATCH_PENALTY = 2;
 const NEWS_KEPT = 3;
+/** How long everyone may look at the result of a round. */
+const BREAK_SECONDS = 30;
 /** With this many players, one deck would run dry. */
 const TWO_DECKS_FROM = 7;
 
@@ -223,7 +258,7 @@ function fits({ rules, waiting, acting, color }: State, card: Card) {
 }
 
 function playableIn(state: State, seat: number): number[] {
-  if (winners(state)) return [];
+  if (isPlayOver(state)) return [];
   const { turn, drawn } = state;
   const canPlay = (card: Card) =>
     seat === turn
@@ -237,9 +272,78 @@ function playableIn(state: State, seat: number): number[] {
 function winners(state: State) {
   const seats = seatsIn(state);
   if (seats.length === 1) return seats;
-  const winner = seats.find((seat) => handOf(state, seat).length === 0);
-  return winner === undefined ? null : [winner];
+  const { pointLimit, roundOver, totals } = state;
+  if (pointLimit === 0) {
+    const winner = seats.find((seat) => handOf(state, seat).length === 0);
+    return winner === undefined ? null : [winner];
+  }
+  if (!roundOver || !isLimitReached(state)) return null;
+  const pointsOf = (seat: number) => totals[seat] as number;
+  const fewest = Math.min(...seats.map(pointsOf));
+  return seats.filter((seat) => pointsOf(seat) === fewest);
 }
+
+const isLimitReached = ({ pointLimit, totals }: State) =>
+  pointLimit > 0 && totals.some((total) => total >= pointLimit);
+
+/** Whether nobody can play now, because the round or the match is over. */
+const isPlayOver = (state: State) => state.roundOver !== null || winners(state) !== null;
+
+/** In a match to points, adds up what everyone has left once someone goes out. */
+function endRound(state: State) {
+  const winner = seatsIn(state).find((seat) => handOf(state, seat).length === 0);
+  if (state.pointLimit === 0 || winner === undefined) return;
+  const points = state.hands.map((hand) => hand.reduce((sum, card) => sum + pointsFor(card), 0));
+  state.totals = state.totals.map((total, seat) => total + (points[seat] as number));
+  state.roundOver = { winner, points, ready: [] };
+  state.uncalled = null;
+  if (!winners(state)) report(state, { type: 'round', seat: winner, round: state.round });
+}
+
+/** Shuffles all the cards and gives everyone in the match a new hand. */
+function deal(playerCount: number, left: number[], specials: Special[], random: Random) {
+  const decks = playerCount - left.length >= TWO_DECKS_FROM ? 2 : 1;
+  const pile = random.shuffle(createCards(decks, specials));
+  const hands = Array.from({ length: playerCount }, (_, seat) =>
+    left.includes(seat) ? [] : pile.splice(0, HAND_SIZE),
+  );
+  // Nobody has seen the pile, so leaving the cards passed over where they are gives nothing away.
+  const [first] = pile.splice(pile.findIndex(isNumber), 1) as [Card];
+  return {
+    hands,
+    drawPile: pile,
+    discardPile: [first],
+    acting: first,
+    color: first.color as Color,
+    direction: 1 as const,
+    drawn: null,
+    waiting: null,
+    called: [],
+    uncalled: null,
+    roundOver: null,
+  };
+}
+
+/** Whoever won the last round starts, or the next player if they left since. */
+function nextRound(state: State, { winner }: RoundOver, random: Random) {
+  Object.assign(state, deal(state.hands.length, state.left, state.specials, random));
+  state.turn = winner;
+  passTurn(state, state.left.includes(winner) ? seatAfter(state) : winner);
+  state.round++;
+  report(state, { type: 'deal', seat: state.turn, round: state.round });
+  // The last round is no longer news.
+  state.news = state.news.slice(-1);
+}
+
+function beReady(state: State, seat: number, random: Random) {
+  const { roundOver } = state;
+  if (!roundOver) throw new IllegalMove('The next round has already started.');
+  if (!roundOver.ready.includes(seat)) roundOver.ready.push(seat);
+  if (notReady(state).length === 0) nextRound(state, roundOver, random);
+}
+
+const notReady = (state: State) =>
+  seatsIn(state).filter((seat) => !state.roundOver?.ready.includes(seat));
 
 type NewsItem = News extends infer Item ? (Item extends News ? Omit<Item, 'id'> : never) : never;
 
@@ -318,6 +422,7 @@ function play(state: State, seat: number, move: Move & { type: 'play' }, random:
   const isDown = left.length === 1 && handOf(state, seat).length === 1;
   const handsMoved = played.swapped !== null || played.passed || played.dealt;
   if (isDown && !handsMoved && !state.called.includes(seat)) state.uncalled = seat;
+  endRound(state);
 }
 
 /** Turning around, skipping, and what the next player has to draw. */
@@ -487,6 +592,11 @@ function leave(state: State, seat: number, random: Random) {
   state.called = state.called.filter((other) => other !== seat);
   if (state.uncalled === seat) state.uncalled = null;
   report(state, { type: 'leave', seat });
+  // Everyone else may have been waiting for them.
+  const { roundOver } = state;
+  if (roundOver && !winners(state) && notReady(state).length === 0) {
+    nextRound(state, roundOver, random);
+  }
 }
 
 export const moja: Game<State, Move, View> = {
@@ -497,40 +607,35 @@ export const moja: Game<State, Move, View> = {
   maxPlayers: 10,
   options: OPTIONS,
   version: 2,
-  // Version 1 had other colours.
-  upgrade: (state) =>
-    JSON.parse(JSON.stringify(state), (key, value) =>
+  lowestScoreWins: true,
+  // Version 1 had other colours, and every match was one round.
+  upgrade(old) {
+    const state = JSON.parse(JSON.stringify(old), (key, value) =>
       key === 'color' ? (NEW_COLORS[value] ?? value) : value,
-    ),
+    ) as State;
+    return { ...state, ...oneRound(state.hands.length) };
+  },
   setup(playerCount, random, options) {
     const specials = specialsFrom(options);
-    const pile = random.shuffle(createCards(playerCount >= TWO_DECKS_FROM ? 2 : 1, specials));
-    const hands = Array.from({ length: playerCount }, () => pile.splice(0, HAND_SIZE));
-    // Nobody has seen the pile, so leaving the cards passed over where they are gives nothing away.
-    const [first] = pile.splice(pile.findIndex(isNumber), 1) as [Card];
     return {
+      ...oneRound(playerCount),
+      ...deal(playerCount, [], specials, random),
+      pointLimit: Number(options.pointLimit ?? 0),
       rules: houseRulesFrom(options),
       specials,
-      hands,
       left: [],
-      drawPile: pile,
-      discardPile: [first],
-      acting: first,
-      color: first.color as Color,
       turn: 0,
       turnsTaken: 0,
       turnSeconds: Number(options.turnSeconds ?? 0),
-      direction: 1,
-      drawn: null,
-      waiting: null,
-      called: [],
-      uncalled: null,
       news: [],
     };
   },
   // Anyone may call, catch or try to jump in, so this gives nothing away.
-  active: (state) => (winners(state) ? [] : seatsIn(state)),
-  turn: (state) => [state.turn],
+  active(state) {
+    if (winners(state)) return [];
+    return state.roundOver ? notReady(state) : seatsIn(state);
+  },
+  turn: (state) => (state.roundOver ? notReady(state) : [state.turn]),
   parseMove(input) {
     const {
       type,
@@ -539,7 +644,7 @@ export const moja: Game<State, Move, View> = {
       target = null,
       seat,
     } = (input ?? {}) as Record<string, unknown>;
-    if (type === 'draw' || type === 'keep' || type === 'call') return { type };
+    if (type === 'draw' || type === 'keep' || type === 'call' || type === 'ready') return { type };
     if (type === 'catch') return typeof seat === 'number' ? { type, seat } : undefined;
     if (type !== 'play' || typeof card !== 'number') return;
     if (color !== null && !COLORS.includes(color as Color)) return;
@@ -548,7 +653,9 @@ export const moja: Game<State, Move, View> = {
   },
   applyMove(old, seat, move, random) {
     const state = structuredClone(old);
-    if (move.type === 'play') play(state, seat, move, random);
+    if (move.type === 'ready') beReady(state, seat, random);
+    else if (state.roundOver) throw new IllegalMove('This round is over.');
+    else if (move.type === 'play') play(state, seat, move, random);
     else if (move.type === 'call') call(state, seat);
     else if (move.type === 'catch') catchPlayer(state, seat, move.seat, random);
     else if (state.turn !== seat) throw new IllegalMove("It isn't your turn.");
@@ -583,18 +690,31 @@ export const moja: Game<State, Move, View> = {
     waiting: state.waiting,
     called: state.called,
     // Someone who forgot to call isn't told, so nobody is reminded.
-    canCatch: winners(state) || state.uncalled === seat ? null : state.uncalled,
+    canCatch: isPlayOver(state) || state.uncalled === seat ? null : state.uncalled,
     news: state.news,
-    allHands: winners(state) ? state.hands : null,
+    pointLimit: state.pointLimit,
+    round: state.round,
+    totals: state.totals,
+    roundOver: state.roundOver,
+    isMatchOver: winners(state) !== null,
+    allHands: isPlayOver(state) ? state.hands : null,
   }),
   winners,
-  countdowns: (state) =>
-    state.turnSeconds && !winners(state)
-      ? [{ id: `turn-${state.turnsTaken}`, seconds: state.turnSeconds }]
-      : [],
+  // Nobody is given points for a match that ended because the others left.
+  scores: (state) => (isLimitReached(state) ? state.totals : null),
+  countdowns(state) {
+    if (winners(state)) return [];
+    if (state.roundOver) return [{ id: `break-${state.round}`, seconds: BREAK_SECONDS }];
+    if (!state.turnSeconds) return [];
+    return [{ id: `turn-${state.turnsTaken}`, seconds: state.turnSeconds }];
+  },
   timeUp(old, random) {
     const state = structuredClone(old);
-    const { turn, turnsTaken } = state;
+    const { turn, turnsTaken, roundOver } = state;
+    if (roundOver) {
+      nextRound(state, roundOver, random);
+      return state;
+    }
     report(state, { type: 'timeout', seat: turn });
     if (state.drawn === null) drawCards(state, turn, random);
     // They keep a card they could have played.

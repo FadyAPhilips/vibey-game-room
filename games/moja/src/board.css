@@ -63,6 +63,7 @@
     var(--moja-color) 65%
   );
   color: var(--moja-ink);
+  background-origin: border-box;
   box-shadow: 0 2px 6px rgb(0 0 0 / 45%);
 }
 /* The whole card reacts, and holding it doesn't select its text. */
@@ -112,8 +113,14 @@
 .moja-all .moja-symbol {
   color: color-mix(in srgb, var(--moja-color), #fff 35%);
 }
+/* Dark enough for a white card. */
+.moja-special .moja-all .moja-symbol {
+  color: color-mix(in srgb, var(--moja-color), #000 12%);
+}
 .moja-special {
-  --moja-color: #56307c;
+  border-color: var(--moja-color);
+  --moja-color: #f3f1ec;
+  --moja-ink: #26221c;
 }
 /* Numbers with an effect are covered in stars. */
 .moja-magic {
@@ -267,6 +274,11 @@
 .moja-players small {
   color: var(--accent);
   font-weight: 700;
+  white-space: nowrap;
+}
+.moja-players .moja-points {
+  color: var(--card);
+  font-weight: 400;
 }
 .moja-players button {
   position: absolute;
@@ -502,8 +514,76 @@
   gap: 0.3rem;
 }
 
+.moja-round {
+  --moja-size: 2rem;
+  justify-self: center;
+  width: min(100%, 48rem);
+  min-height: 0;
+  overflow-y: auto;
+}
+.moja-round table {
+  width: 100%;
+  border-spacing: 0;
+}
+/* After a round, the points take the place of the table. */
+.moja-break :is(.moja-players, .moja-table) {
+  display: none;
+}
+.moja-break .moja-room {
+  flex: none;
+  grid-template: "news" auto / minmax(0, 1fr);
+}
+.moja-break .moja-news {
+  min-height: 0;
+}
+.moja-break .moja-mine {
+  flex: 0 1 auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+.moja-round :is(th, td) {
+  padding: 0.2rem 0.6rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.moja-round :is(th, td):first-child {
+  max-width: 9rem;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.moja-round :is(th, td):nth-child(2) {
+  width: 100%;
+  text-align: left;
+}
+.moja-round thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--felt-light);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.moja-round .moja-out > * {
+  background: rgb(200 35 44 / 45%);
+}
+.moja-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  white-space: normal;
+}
+.moja-total {
+  display: grid;
+  line-height: 1.2;
+  text-align: right;
+}
+
 /* Cards overlap when there are many, down to a strip that can still be read and tapped. */
-.moja-hand {
+.moja-hand[hidden] {
+  display: none;
+}
+.moja-hand:not([hidden]) {
   display: flex;
   justify-content: safe center;
   overflow-x: auto;
@@ -602,6 +682,10 @@
     height: 58%;
     margin-top: 4rem;
   }
+  .moja-scored .moja-table {
+    height: 54%;
+    margin-top: 6rem;
+  }
 }
 
 /* Low windows. */
@@ -676,6 +760,14 @@
     font-size: 0.85rem;
   }
 }
+@media (max-width: 40rem) and (max-height: 40rem) {
+  .moja-scored .moja-news {
+    min-height: 1.4em;
+  }
+  .moja-scored .moja-news li:not(:last-child) {
+    display: none;
+  }
+}
 @media (max-width: 60rem) and (max-height: 30rem) and (orientation: landscape) {
   .moja {
     --moja-size: 3.2rem;
@@ -705,6 +797,10 @@
   .moja-players .moja-avatar {
     width: 1.7rem;
     height: 1.7rem;
+  }
+  .moja-scored .moja-players li {
+    padding: 0;
+    line-height: 1;
   }
   .moja-count {
     top: 0.1rem;
@@ -745,6 +841,13 @@
   }
   .moja-bar .moja-avatar {
     display: none;
+  }
+  .moja-scored .moja-players .moja-avatar {
+    width: 1.3rem;
+    height: 1.3rem;
+  }
+  .moja-scored .moja-said {
+    top: 0.7rem;
   }
   .moja-bar > div {
     display: flex;

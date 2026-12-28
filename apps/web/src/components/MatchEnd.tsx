@@ -11,10 +11,12 @@ const CONFETTI = Array.from({ length: 36 }, (_, i) => i);
 /** Who won, on top of the board. */
 export function MatchEnd({
   match,
+  lowestScoreWins,
   onAgain,
   onClose,
 }: {
   match: MatchView;
+  lowestScoreWins: boolean;
   onAgain: () => void;
   onClose: () => void;
 }) {
@@ -31,9 +33,10 @@ export function MatchEnd({
   }, [isWinner]);
 
   const isFirst = (player: number) => (winners?.includes(player) ? 1 : 0);
+  const better = lowestScoreWins ? -1 : 1;
   const order = players
     .map((_, player) => player)
-    .sort((a, b) => isFirst(b) - isFirst(a) || (scores?.[b] ?? 0) - (scores?.[a] ?? 0));
+    .sort((a, b) => isFirst(b) - isFirst(a) || better * ((scores?.[b] ?? 0) - (scores?.[a] ?? 0)));
   return (
     <dialog ref={dialog} className="match-end" aria-labelledby="match-end" onClose={onClose}>
       {winners && winners.length > 0 && (

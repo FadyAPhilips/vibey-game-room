@@ -267,3 +267,45 @@ test('cards with an effect are explained, however someone points at them', async
   await press(50);
   await expect(hand(first).getByRole('listitem')).toHaveCount(3);
 });
+
+test('a match to points goes on until someone reaches the limit and loses', async ({ browser }) => {
+  const { pages, link } = await openTable(browser, 'moja', ['Ana', 'Ben']);
+  const host = pages[0] as Page;
+  await host.getByRole('combobox', { name: 'Match length' }).selectOption('100 points');
+  await press(host, 'Start match');
+  for (const page of pages) await expect(hand(page).getByRole('listitem')).toHaveCount(7);
+  const id = (id: number, color: Card['color'], face: Card['face']): Card => ({ id, color, face });
+  /** Leaves the first player with one card to play, and the other with a wild and a skip. */
+  const nearEnd = () =>
+    editMatch<State>(link, (state) => {
+      state.hands = [[id(1001, 'red', '1')], [id(1002, null, 'wild'), id(1003, 'red', 'skip')]];
+      state.discardPile = [id(1004, 'red', '5')];
+      state.acting = id(1004, 'red', '5');
+      state.color = 'red';
+      state.turn = 0;
+    });
+  await nearEnd();
+  for (const page of pages) await page.reload();
+  await expect(hand(host).getByRole('listitem').first()).toBeVisible();
+  const [first, second] = (await inHand(host, 'red 1').isVisible()) ? pages : pages.toReversed();
+  if (!first || !second) throw new Error('No players.');
+
+  await inHand(first, 'red 1').click();
+  const points = (page: Page) => page.getByRole('table', { name: 'Points' });
+  await expect(first.getByRole('status').filter({ hasText: 'You won round 1' })).toBeVisible();
+  await expect(points(first).getByRole('row').nth(1)).toContainText('You');
+  await expect(points(first).getByRole('row').nth(2)).toContainText('+70');
+  await expect(points(second).getByRole('row').nth(2)).toContainText('You');
+  await press(first, 'Next round');
+  await expect(first.getByText(/^Waiting for (Ana|Ben)\.$/)).toBeVisible();
+  await press(second, 'Next round');
+  for (const page of pages) await expect(hand(page).getByRole('listitem')).toHaveCount(7);
+  await expect(hand(second)).toContainText('70 points');
+
+  await nearEnd();
+  for (const page of pages) await page.reload();
+  await inHand(first, 'red 1').click();
+  await expect(first.getByRole('dialog')).toContainText('You won!');
+  await expect(first.getByRole('dialog').getByRole('listitem').nth(1)).toContainText('140 points');
+  await expect(second.getByRole('dialog')).toContainText(' won');
+});

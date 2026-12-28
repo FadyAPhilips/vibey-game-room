@@ -300,6 +300,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
               <MatchEnd
                 key={`end ${match.id}`}
                 match={match}
+                lowestScoreWins={game?.lowestScoreWins ?? false}
                 onAgain={backToSetup}
                 onClose={() => setClosedId(match.id)}
               />
