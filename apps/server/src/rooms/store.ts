@@ -26,6 +26,15 @@ const random = createRandom((max) => randomInt(max));
 export function createRoomStore(db: Database, presence: Presence, games: Game[]) {
   const findGame = (id: string) => games.find((game) => game.id === id);
 
+  /** A match from before a rules update, made ready for the current rules. */
+  function upgraded(row: typeof match.$inferSelect | undefined) {
+    if (!row) return;
+    const game = findGame(row.gameId);
+    if (!game?.upgrade || row.gameVersion >= game.version) return row;
+    const state = game.upgrade(row.state, row.gameVersion);
+    return { ...row, state, gameVersion: game.version };
+  }
+
   async function load(codes: string[]): Promise<RoomView[]> {
     if (codes.length === 0) return [];
     const rows = await db
@@ -79,12 +88,13 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     timeLeft: number | null;
     viewFor: (userId: string) => MatchView | undefined;
   }> {
-    const [row] = await db
+    const [latest] = await db
       .select()
       .from(match)
       .where(eq(match.roomCode, code))
       .orderBy(desc(match.startedAt))
       .limit(1);
+    const row = upgraded(latest);
     const game = row && findGame(row.gameId);
     if (!game) return { timeLeft: null, viewFor: () => undefined };
 
@@ -164,13 +174,13 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     if (locked.hostId !== userId) throw new Refusal(403, 'Only the host can do that.');
   }
 
-  const currentMatch = async (tx: Tx, code: string) =>
-    (
-      await tx
-        .select()
-        .from(match)
-        .where(and(eq(match.roomCode, code), isNull(match.endedAt)))
-    )[0];
+  async function currentMatch(tx: Tx, code: string) {
+    const [current] = await tx
+      .select()
+      .from(match)
+      .where(and(eq(match.roomCode, code), isNull(match.endedAt)));
+    return upgraded(current);
+  }
 
   async function requireMatch(tx: Tx, code: string) {
     const current = await currentMatch(tx, code);
@@ -187,6 +197,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     const clock = updateClock(current.clock, game.countdowns?.(state) ?? [], now);
     await updateMatch(tx, current.id, {
       state,
+      gameVersion: current.gameVersion,
       clock: current.pausedAt ? stopClock(clock, now) : clock,
     });
     if (game.winners(state)) await endMatch(tx, { ...current, state }, null);

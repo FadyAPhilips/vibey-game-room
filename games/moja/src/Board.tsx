@@ -1,13 +1,14 @@
 import { Avatar } from '@vibey/avatars/ui';
 import type { BoardProps } from '@vibey/engine';
 import { useState } from 'react';
+import { aboutCard } from './about.ts';
 import { CardFace, ColorSymbol, Direction } from './art.tsx';
 import './board.css';
-import { actsAs, COLORS, isWild, nameOf, sorted } from './cards.ts';
+import { COLORS, isWild, nameOf, sorted } from './cards.ts';
 import { type Card, choicesFor, type Move, type News, type View, type Waiting } from './index.ts';
 import { asVariables, Players, placeOf } from './Players.tsx';
 import { useSounds } from './sounds.ts';
-import { aboutSpecial } from './specials.ts';
+import { Tip, useTip } from './Tip.tsx';
 
 export function Board({
   view,
@@ -23,6 +24,7 @@ export function Board({
   /** The card that is waiting for a player or a colour to be chosen. */
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
+  const tip = useTip();
   const isOver = view.allHands !== null;
   const others = players
     .map((_, player) => player)
@@ -61,7 +63,7 @@ export function Board({
   const playedBy = view.news.findLast((news) => news.type === 'play')?.seat ?? seat;
   const nameFor = (player: number) => (player === seat ? 'You' : (players[player] ?? 'Someone'));
   return (
-    <div className="moja">
+    <div className="moja" {...tip.handlers}>
       <div className="moja-room">
         <Players
           view={view}
@@ -95,7 +97,7 @@ export function Board({
                 className="moja-played"
                 style={asVariables(placeOf(playedBy, seat, players.length))}
               >
-                <CardFace card={view.top} />
+                <CardFace card={view.top} view={view} />
               </span>
             </span>
             <span className="moja-color">
@@ -142,7 +144,7 @@ export function Board({
         {pending && (
           <fieldset className="moja-choose">
             <legend>{asksPlayer ? 'Choose a player' : 'Choose a colour'}</legend>
-            <p>{aboutCard(pending, view)}</p>
+            {pending.face !== 'wild' && <p>{aboutCard(pending, view)}</p>}
             {asksPlayer
               ? others.map((player) => (
                   <button
@@ -174,17 +176,20 @@ export function Board({
             <li key={card.id}>
               <button
                 type="button"
-                disabled={!playable.includes(card.id)}
+                // Not "disabled", so that a card that can't be played can still be explained.
+                aria-disabled={!playable.includes(card.id)}
+                aria-description={aboutCard(card, view)}
                 className={cardClass(isMyTurn, playable.includes(card.id))}
-                onClick={() => choose(card)}
+                onClick={() => playable.includes(card.id) && choose(card)}
               >
-                <CardFace card={card} />
+                <CardFace card={card} view={view} />
               </button>
             </li>
           ))}
         </ul>
         {isOver && <LeftOver view={view} seat={seat} players={players} />}
       </section>
+      {tip.card && !pending && <Tip card={tip.card} />}
     </div>
   );
 }
@@ -205,20 +210,13 @@ function LeftOver({ view, seat, players }: { view: View; seat: number; players: 
           <li key={player}>
             <strong>{players[player]}</strong>
             {sorted(hand).map((card) => (
-              <CardFace key={card.id} card={card} />
+              <CardFace key={card.id} card={card} view={view} />
             ))}
           </li>
         ),
       )}
     </ul>
   );
-}
-
-/** What the card they are about to play will do, where that isn't obvious. */
-function aboutCard(card: Card, { acting }: View) {
-  const { face } = actsAs(card, acting);
-  const about = face === '7' ? 'Swap hands with them.' : aboutSpecial(face)?.description;
-  return card.face === 'mirror' ? `A copy of ${nameOf(acting)}. ${about ?? ''}` : about;
 }
 
 const takeLabel = (waiting: Waiting) =>

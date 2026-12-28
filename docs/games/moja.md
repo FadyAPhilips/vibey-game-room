@@ -37,7 +37,9 @@ One deck has 108 cards. With 7 or more players, two decks are shuffled together,
 | Wild           | 4                                    | You choose the colour                                                |
 | Wild draw four | 4                                    | You choose the colour. The next player takes 4 and misses their turn |
 
-The colours are orange, pink, teal and purple. Each also has its own symbol (star, heart, leaf and moon), so nobody has to tell the colours apart to play _(proposed)_.
+The colours are red, green, blue and yellow. Each also has its own symbol (heart, leaf, moon and star), so nobody has to tell the colours apart to play _(proposed)_.
+
+Pointing at a card with an effect, or holding it on a phone, shows what it does. While sevens and zeros are on, those cards are covered in stars and explained too.
 
 ## Setup
 

@@ -6,17 +6,17 @@ import { type HouseRules, houseRulesFrom } from '../src/options.ts';
 export const random = createRandom(() => 0);
 let ids = 1000;
 export const card = (color: Color | null, face: Face): Card => ({ id: ids++, color, face });
-export const plain = (count: number) => Array.from({ length: count }, () => card('purple', '9'));
+export const plain = (count: number) => Array.from({ length: count }, () => card('blue', '9'));
 
-/** A table where an orange 5 is on top and nobody's spare cards can be played on it. */
+/** A table where a yellow 5 is on top and nobody's spare cards can be played on it. */
 export function table(hands: Card[][], changes: Partial<State> = {}): State {
   return {
     hands: hands.map((hand) => [...hand, ...plain(3)]),
     left: [],
     drawPile: plain(20),
-    discardPile: [card('orange', '5')],
-    acting: card('orange', '5'),
-    color: 'orange',
+    discardPile: [card('yellow', '5')],
+    acting: card('yellow', '5'),
+    color: 'yellow',
     turn: 0,
     turnsTaken: 0,
     turnSeconds: 0,

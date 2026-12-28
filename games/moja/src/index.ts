@@ -145,6 +145,12 @@ export interface View {
   allHands: Card[][] | null;
 }
 
+const NEW_COLORS: Record<string, Color> = {
+  orange: 'yellow',
+  pink: 'red',
+  teal: 'green',
+  purple: 'blue',
+};
 const HAND_SIZE = 7;
 const CATCH_PENALTY = 2;
 const NEWS_KEPT = 3;
@@ -490,7 +496,12 @@ export const moja: Game<State, Move, View> = {
   minPlayers: 2,
   maxPlayers: 10,
   options: OPTIONS,
-  version: 1,
+  version: 2,
+  // Version 1 had other colours.
+  upgrade: (state) =>
+    JSON.parse(JSON.stringify(state), (key, value) =>
+      key === 'color' ? (NEW_COLORS[value] ?? value) : value,
+    ),
   setup(playerCount, random, options) {
     const specials = specialsFrom(options);
     const pile = random.shuffle(createCards(playerCount >= TWO_DECKS_FROM ? 2 : 1, specials));

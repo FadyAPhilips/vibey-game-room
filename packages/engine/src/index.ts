@@ -85,6 +85,11 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
   version: number;
   /** `options` has a valid value for every option. Keep what the rules need in the state. */
   setup(playerCount: number, random: Random, options: Options): State;
+  /**
+   * Converts the state of a match saved by an older version of the rules, without changing the old
+   * one. Needed once an update can't load such a match as it is.
+   */
+  upgrade?(state: unknown, version: number): State;
   /** Seats that may act now. More than one when players choose at the same time. */
   active(state: State): number[];
   /**

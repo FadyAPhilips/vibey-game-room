@@ -6,10 +6,10 @@ import { SPECIALS } from '../src/specials.ts';
 import { card, counts, move, play, random, rules, table, waitingFor } from './table.ts';
 
 const leave = (state: State, seat: number) => moja.leave?.(state, seat, random) as State;
-const skip = card('orange', 'skip');
-const reverse = card('orange', 'reverse');
-const seven = card('orange', '7');
-const zero = card('orange', '0');
+const skip = card('yellow', 'skip');
+const reverse = card('yellow', 'reverse');
+const seven = card('yellow', '7');
+const zero = card('yellow', '0');
 
 test('someone who leaves puts their cards in the draw pile, and turns pass them by', () => {
   const start = table([[skip], [], [], []]);
@@ -47,7 +47,7 @@ test('someone else can still be caught, but not whoever left', () => {
 
 test('cards only affect those still playing', () => {
   const sevens = rules('sevensAndZeros');
-  const start = table([[zero, seven, reverse], [card('teal', '1')], [], []], sevens);
+  const start = table([[zero, seven, reverse], [card('green', '1')], [], []], sevens);
   const state = leave(start, 1);
   // Hands move from 0 to 2, from 2 to 3, and from 3 to 0.
   const passed = play(state, 0, zero);
@@ -90,7 +90,7 @@ test.each([3, 6, 10])('games of %i finish while people leave', (players) => {
         ? {
             type: 'play',
             card: playable[dice.int(playable.length)],
-            color: 'teal',
+            color: 'green',
             target: others[dice.int(others.length)],
           }
         : { type: hasDrawn ? 'keep' : 'draw' };

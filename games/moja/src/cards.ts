@@ -1,7 +1,7 @@
 import type { Card, Color, Face } from './index.ts';
 import { SPECIALS, type Special } from './specials.ts';
 
-export const COLORS = ['orange', 'pink', 'teal', 'purple'] as const;
+export const COLORS = ['red', 'green', 'blue', 'yellow'] as const;
 export const NUMBERS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 export const ACTIONS = ['skip', 'reverse', 'draw two'] as const;
 export const WILDS = ['wild', 'wild draw four'] as const;
@@ -53,7 +53,7 @@ export const DRAWS: Partial<Record<Face, number>> = {
 export const actsAs = (card: Card, last: Card): Card =>
   card.face === 'mirror' ? { ...last, id: card.id } : card;
 
-/** Such as "teal 7" or "wild draw four". */
+/** Such as "green 7" or "wild draw four". */
 export const nameOf = ({ color, face }: Card) => (color ? `${color} ${face}` : face);
 
 /** For showing a hand: by colour, then number, with wild cards last. */
