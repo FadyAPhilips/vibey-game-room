@@ -33,9 +33,9 @@ A kingdom takes 5 deals, or 3 with the penalty combo. All 4 kingdoms are always 
 ## Contracts with tricks
 
 - The owner leads the first trick. There are no trumps.
+- Whoever leads may play any card in their hand, in every contract. Leading a queen when someone probably holds a higher card is part of the game, and so is leading a low diamond.
 - Players must follow the suit that was led if they can, and may play anything if they can't. The highest card of that suit wins the trick and leads the next.
-- **King of hearts:** nobody may lead hearts until a heart has been played, unless they hold only hearts. A player who can't follow suit and holds the king of hearts must play it.
-- **Diamonds:** nobody may lead diamonds until one has been played, unless they hold only diamonds.
+- **King of hearts:** a player who can't follow suit and holds the king of hearts must play it.
 - A negative contract ends as soon as all its penalty cards have been taken. Collections always goes on for all 13 tricks.
 
 ### Penalty combo
@@ -58,7 +58,6 @@ Everyone sees the contract, the cards on the table, the scores, and how many car
 
 Each has a suggestion, which has not been agreed yet.
 
-- **Which rules on leading and the king of hearts apply in the combo?** All of them: hearts and diamonds both have to be broken, and the king must be thrown away when possible.
-- **What if a player holds only hearts and diamonds in the combo, and neither is broken?** They may lead either.
+- **Must the king of hearts also be thrown away in the combo, when its holder can't follow suit?** Yes.
 - **What if two players tie for the highest total?** They share the win.
 - **What happens when someone leaves?** The match ends, as all 4 are needed.
