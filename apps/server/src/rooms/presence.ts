@@ -22,6 +22,10 @@ export class Presence {
     return this.#rooms.get(code)?.has(userId) ?? false;
   }
 
+  usersIn(code: string) {
+    return [...(this.#rooms.get(code)?.keys() ?? [])];
+  }
+
   roomsOf(userId: string) {
     return this.activeRooms().filter((code) => this.isOnline(code, userId));
   }

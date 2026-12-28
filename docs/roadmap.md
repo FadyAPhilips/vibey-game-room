@@ -107,10 +107,10 @@ The rules are in the [spec](games/sheep-for-brick.md).
 
 ## 7. Second game: Moja
 
-The draft rules are in the [spec](games/moja.md).
+The rules are in the [spec](games/moja.md).
 
 - [x] Choose our own name and house rules
-- [ ] Agree the lines marked as proposed in the spec
+- [x] Agree the rules
 - [x] Let a game say whose turn it is, separately from who may act
 - [x] Rules and a plain board: the first playable version
 - [x] Calling "Moja!" and catching
@@ -126,16 +126,38 @@ The draft rules are in the [spec](games/moja.md).
 
 Ideas that need fleshing out before anyone builds them, in the order they build on each other.
 
-- [ ] Spectators: anyone with the link can watch, unless the host turns it off, and sees only what is public
+- [x] Spectators: anyone with the link can watch, unless the host turns it off, and sees only what is public ([0020](decisions/0020-spectators.md))
+- [ ] Spectators in Moja
 - [ ] Groups: people who always play together, with a scoreboard for each game and across all games
 - [ ] Game nights: a tournament over several games, with points for each place
 - [ ] Chips: earned by winning, never bought or cashed out, with a top-up for anyone who runs out
 - [ ] Stake mode: everyone puts in chips, and the winner takes them
 - [ ] Something to spend chips on, for looks only
 
+- [x] Ready up before a match, in every game ([0021](decisions/0021-ready-up.md))
+- [ ] Bot players, first of all so that one person can test a game alone
+- [ ] Pass and play: several people on one device
+
+## Feedback on Sheep for Brick
+
+From players who are used to Colonist.
+
+- [x] The Rogue takes from someone beside its hex, and the Merchant starts on the desert
+- [x] The host chooses the card limit
+- [x] Show the bank, the pieces left, and what others see of your points
+- [x] Explain development cards on hover, with a bigger dice button and timer
+- [x] Trading in one place: click your cards, several offers at once, and none of them block building
+- [x] Answers to offers as ✓ or ✗ beside each player's picture
+- [x] Block trades from a player
+- [x] Icons instead of sentences in trading
+- [x] Icons instead of sentences in the log
+- [x] Clear player colors on their panel, and on their name in the log and trades
+- [x] Announce the longest road and largest army, and show robberies, with sounds and animations
+- [x] More stats at the end of a match, such as the dice rolled
+
 ## 9. More games
 
-- [ ] Trix ([spec](games/trix.md))
+- [x] Trix ([spec](games/trix.md))
 - [ ] Poker, once there are chips
 - [ ] Our own take on Monopoly Deal, the card game
 

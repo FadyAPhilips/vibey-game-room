@@ -1,6 +1,15 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { State } from '../games/sheep-for-brick/src/index.ts';
-import { editMatch, openTable, press, setTimeLeft, startMatch, startTable } from './players.ts';
+import { layOut } from '../games/sheep-for-brick/src/map.ts';
+import {
+  begin,
+  editMatch,
+  openTable,
+  press,
+  setTimeLeft,
+  startMatch,
+  startTable,
+} from './players.ts';
 
 const spots = (page: Page, piece: string) =>
   page.getByRole('button', { name: new RegExp(`^Build ${piece} `) });
@@ -108,10 +117,9 @@ test('two players trade, first by accepting and then by suggesting a change', as
   if (!pair) throw new Error('Both players hold one and the same resource.');
 
   async function offer(give: string, get: string) {
-    await press(first, 'Trade');
-    await first.getByRole('button', { name: `You give: add 1 ${give}` }).click();
-    await first.getByRole('button', { name: `You get: add 1 ${get}` }).click();
-    await first.getByRole('button', { name: /^Offer to (Ana|Ben)$/ }).click();
+    await press(first, `Give 1 ${give}`);
+    await press(first, `Get 1 more ${get}`);
+    await press(first, 'Offer to players');
   }
   await offer(pair.give, pair.get);
   await press(second, 'Accept');
@@ -120,15 +128,18 @@ test('two players trade, first by accepting and then by suggesting a change', as
 
   // Trade back again, this time through a suggestion.
   await offer(pair.get, pair.give);
-  await press(second, 'Suggest a change');
-  await press(second, 'Suggest this');
-  await first.getByRole('listitem').filter({ hasText: 'suggests' }).getByRole('button').click();
+  await press(second, 'Change');
+  await press(second, 'Suggest');
+  await first.getByRole('button', { name: /^Trade with (Ana|Ben): / }).click();
   const back = `1 ${pair.get} for 1 ${pair.give}.`;
   for (const page of [first, second]) await expect(page.getByText(back)).toBeVisible();
 
   await offer(pair.give, pair.get);
   await press(second, 'Decline');
-  await expect(first.getByText('declined')).toBeVisible();
+  await expect(first.getByTitle(/: declined$/)).toBeVisible();
+  // They can still change their mind.
+  await press(second, 'Decline');
+  await expect(first.getByTitle(/: no answer yet$/)).toBeVisible();
   await press(first, 'Withdraw offer');
   await press(first, 'End turn');
 });
@@ -202,7 +213,7 @@ test('development cards are bought, played and win the game', async ({ browser }
   await expect(second.getByText('played year of plenty and got 2 ore.')).toBeVisible();
 
   await first.getByRole('button', { name: /^Development card/ }).click();
-  await expect(points(first, '3/5')).toBeVisible();
+  await expect(points(first, '3(2)/5')).toBeVisible();
   // The second player can't tell that the new card is a point.
   await expect(points(second, '2/5')).toHaveCount(2);
 
@@ -252,29 +263,50 @@ test('with four players, everyone answers an offer and one of them is chosen', a
   })) as [Seat, Seat, Seat];
 
   await press(turn, 'Trade');
-  await turn.getByRole('button', { name: 'You give: add 1 wood' }).click();
-  await turn.getByRole('button', { name: 'You get: add 1 brick' }).click();
-  await press(turn, 'Offer to everyone');
+  await press(turn, 'Give 1 wood');
+  await press(turn, 'Get 1 more brick');
+  await press(turn, 'Offer to players');
 
   await expect(poor.page.getByRole('button', { name: 'Accept' })).toBeDisabled();
   await press(poor.page, 'Decline');
   await press(accepter.page, 'Accept');
-  await press(counterer.page, 'Suggest a change');
-  await counterer.page.getByRole('button', { name: 'You get: add 1 wood' }).click();
-  await press(counterer.page, 'Suggest this');
+  await press(counterer.page, 'Change');
+  await press(counterer.page, 'Get 1 more wood');
+  await press(counterer.page, 'Suggest');
 
-  const offer = turn.getByRole('region', { name: 'Trade offer' });
-  await expect(offer.getByText(`${poor.name} declined`)).toBeVisible();
-  await expect(offer.getByText(`${accepter.name} accepted`)).toBeVisible();
-  await expect(offer.getByText(`${counterer.name} suggests: you give 2 wood`)).toBeVisible();
-  await expect(offer.getByRole('button', { name: /^Trade with/ })).toHaveCount(2);
-  await press(turn, `Trade with ${counterer.name}`);
+  const offer = turn.getByRole('region', { name: 'Trade offers' });
+  const change = `Trade with ${counterer.name}: 2 wood for 1 brick`;
+  await expect(offer.getByTitle(`${poor.name}: declined`)).toBeVisible();
+  await expect(offer.getByRole('button', { name: change })).toBeVisible();
+  const agree = offer.getByRole('button', { name: `Trade with ${accepter.name}` });
+  await expect(agree).toBeVisible();
+  // An answer can be taken back, and given again.
+  await press(accepter.page, 'Accept');
+  await expect(agree).toBeHidden();
+  await press(accepter.page, 'Accept');
+  await expect(agree).toBeVisible();
+
+  // A second offer doesn't replace the first, or stop anyone from building.
+  await press(turn, 'Give 1 sheep');
+  await press(turn, 'Get 1 more brick');
+  await press(turn, 'Offer to players');
+  await expect(offer.getByRole('article')).toHaveCount(2);
+  await expect(turn.getByRole('button', { name: 'End turn' })).toBeEnabled();
+
+  // Whoever is blocked no longer sees any offers, until they are allowed again.
+  const block = turn.getByRole('button', { name: `Block trades with ${accepter.name}` });
+  await block.click();
+  await expect(offer.getByTitle(`${accepter.name}: blocked`)).toHaveCount(2);
+  await expect(accepter.page.getByRole('region', { name: 'Trade offers' })).toBeHidden();
+  await block.click();
+  await expect(accepter.page.getByRole('article')).toHaveCount(2);
+  await turn.getByRole('button', { name: change }).click();
 
   // Everyone hears about it, and the offer is gone.
   for (const { page } of [accepter, poor]) {
     const log = page.getByRole('region', { name: 'Game log' });
     await expect(log.getByText(`gave ${counterer.name} 2 wood for 1 brick.`)).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Trade offer' })).toBeHidden();
+    await expect(page.getByRole('article')).toHaveCount(1);
   }
   await expect(counterer.page.getByText('gave you 2 wood for 1 brick.')).toBeVisible();
 });
@@ -328,7 +360,7 @@ test('the host sets up the game, and the rules apply to the match', async ({ bro
   await ana.reload();
   await expect(ana.getByRole('switch', { name: 'Catch-up tokens' })).toBeChecked();
 
-  await press(ana, 'Start match');
+  await begin(pages);
   for (const page of pages) await expect(points(page, '0/11')).toHaveCount(2);
   // The rules can be read during the match, but not changed.
   await press(ana, 'Rules');
@@ -348,16 +380,16 @@ test('the host sets up the game, and the rules apply to the match', async ({ bro
   const turn = ana.getByRole('status').filter({ hasText: /^(Your turn|Waiting for Ben)$/ });
   const [first, second] = (await turn.textContent()) === 'Your turn' ? [ana, ben] : [ben, ana];
   await press(first, 'Trade');
-  await first.getByRole('combobox', { name: 'Give' }).selectOption('4 tokens');
-  await first.getByRole('combobox', { name: 'Get' }).selectOption('1 ore');
-  await press(first, 'Swap');
+  for (let i = 0; i < 4; i++) await press(first, 'Give 1 token');
+  await press(first, 'Get 1 more ore');
+  await press(first, 'Trade with the bank');
   await expect(second.getByText('gave the bank 4 tokens for 1 ore.')).toBeVisible();
-  await expect(first.getByRole('button', { name: 'Swap' })).toBeDisabled();
+  await expect(first.getByRole('button', { name: 'Trade with the bank' })).toBeDisabled();
 
-  await first.getByRole('button', { name: 'You give: add 1 sheep' }).click();
-  for (const now of [0, 1]) await press(first, `You give: add 1 token, now ${now}`);
-  await first.getByRole('button', { name: 'You get: add 1 brick' }).click();
-  await first.getByRole('button', { name: /^Offer to (Ana|Ben)$/ }).click();
+  await press(first, 'Give 1 sheep');
+  for (let i = 0; i < 2; i++) await press(first, 'Give 1 token');
+  await press(first, 'Get 1 more brick');
+  await press(first, 'Offer to players');
   await press(second, 'Accept');
   for (const page of pages) {
     await expect(page.getByText('1 sheep, 2 tokens for 1 brick.')).toBeVisible();
@@ -371,7 +403,7 @@ test('the turn timer counts down, stops while paused, and ends the turn', async 
   await expect(ben.getByRole('listitem').filter({ hasText: 'Turn timer' })).toContainText(
     '1 minute',
   );
-  await press(ana, 'Start match');
+  await begin(pages);
   for (const page of pages) await expect(page.getByRole('timer')).toHaveText(/^0:5\d$/);
 
   await press(ana, 'Pause game');
@@ -421,7 +453,7 @@ test('the host picks a map, which sets how many can play', async ({ browser }) =
   await expect(ana.getByText('That only fits 4 players, and 5 are here.')).toBeVisible();
   await expect(ana.getByRole('heading', { name: 'Expanded map' })).toBeVisible();
 
-  await press(ana, 'Start match');
+  await begin(pages);
   for (const page of pages) await expect(points(page, '0/10')).toHaveCount(5);
   const counts = await Promise.all(pages.map((page) => spots(page, 'settlement').count()));
   expect(counts.sort()).toEqual([0, 0, 0, 0, 80]);
@@ -431,7 +463,7 @@ test('nothing covers the places to build on a map that fills the corner', async 
   const { pages } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben'], (host) =>
     host.getByRole('combobox', { name: 'Map' }).selectOption({ label: 'Islands (2–4 players)' }),
   );
-  await press(pages[0] as Page, 'Start match');
+  await begin(pages);
   const counts = await Promise.all(
     pages.map(async (page) => {
       await expect(points(page, '0/10')).toHaveCount(2);
@@ -507,7 +539,7 @@ test('a player draws a map, saves it and hosts a game on it', async ({ browser }
     await expect(host.getByRole('heading', { name: 'Two rows' })).toBeVisible();
   });
   await expect((pages[1] as Page).getByRole('heading', { name: 'Two rows' })).toBeVisible();
-  await press(pages[0] as Page, 'Start match');
+  await begin(pages);
   const counts = await Promise.all(
     pages.map(async (page) => {
       await expect(points(page, '0/10')).toHaveCount(2);
@@ -529,7 +561,7 @@ test('fog hides the map until someone builds, and chaos moves the numbers', asyn
     await expect(chaos).toBeChecked();
   });
   const [ana, ben] = pages as [Page, Page];
-  await press(ana, 'Start match');
+  await begin(pages);
   const unknown = (page: Page) => page.locator('.sfb-unknown');
   for (const page of pages) await expect(unknown(page)).toHaveCount(19);
 
@@ -569,7 +601,7 @@ test('a knight moves the Merchant, and the king needs a clear lead for a round',
     },
   );
   const [ana, ben] = pages as [Page, Page];
-  await press(ana, 'Start match');
+  await begin(pages);
   await expect(points(ana, '0/10')).toHaveCount(2);
   const turn = ana.getByRole('status').filter({ hasText: /^(Your turn|Waiting for Ben)$/ });
   await expect(turn).toBeVisible();
@@ -591,7 +623,8 @@ test('a knight moves the Merchant, and the king needs a clear lead for a round',
   await expect(robberSpots(first)).toHaveCount(18);
   await press(first, 'Move the Merchant instead');
   const merchantSpots = first.getByRole('button', { name: /^Move the merchant to / });
-  await expect(merchantSpots).toHaveCount(19);
+  // Everywhere but the desert, where it starts.
+  await expect(merchantSpots).toHaveCount(18);
   await merchantSpots.first().click();
   await expect(second.getByText(/^(Ana|Ben) moved the Merchant\.$/).first()).toBeVisible();
   await expect(second.locator('.sfb-merchant')).toBeAttached();
@@ -633,4 +666,54 @@ test('a knight moves the Merchant, and the king needs a clear lead for a round',
   await second.reload();
   await press(second, 'End turn');
   await expect(first.getByText(/won the game!/).first()).toBeVisible();
+});
+
+test('awards and robberies are announced, and the end shows how the match went', async ({
+  browser,
+}) => {
+  const { first, second, link } = await startMatch(browser, 'sheep-for-brick');
+  await editMatch<State>(link, (state) => {
+    const { corners } = layOut(state.hexes);
+    const other = 1 - state.turn;
+    state.phase = { name: 'building' };
+    state.knights = [2, 2];
+    state.robber = -1;
+    // Beside every hex, so there is always someone to rob.
+    state.buildings = corners.map((_, corner) =>
+      corner % 2 === 0 ? { seat: other, isCity: false } : null,
+    );
+    state.target = 100;
+    state.hands = state.hands.map(() => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 2 }));
+    if (state.cards) state.cards.held[state.turn] = [{ card: 'knight', isNew: false }];
+    state.rolled = [1, 3, 4, 6, 9, 11, 8, 7, 5, 2, 1];
+  });
+  for (const page of [first, second]) await page.reload();
+
+  await playCard(first, 'Knight');
+  for (const page of [first, second]) {
+    await expect(page.getByText(/(have|has) the largest army \+2$/)).toBeVisible();
+  }
+  await robberSpots(first).first().click();
+  await expect(second.getByText(/robbed you$/)).toBeVisible();
+  await expect(first.getByText(/^You robbed (Ana|Ben)$/)).toBeVisible();
+  // They go away by themselves.
+  await expect(second.getByText(/robbed you$/)).toBeHidden();
+  await expect(second.getByText(/^(Ana|Ben) took the largest army\.$/)).toBeVisible();
+
+  await editMatch<State>(link, (state) => {
+    // Another knight brings the army, and with it the win.
+    state.target = 2;
+    state.largestArmy = null;
+    state.played = false;
+    if (state.cards) state.cards.held[state.turn] = [{ card: 'knight', isNew: false }];
+  });
+  await first.reload();
+  await playCard(first, 'Knight');
+  for (const page of [first, second]) {
+    const end = page.getByRole('dialog');
+    await expect(end.getByRole('region', { name: 'Dice rolled' })).toBeVisible();
+    await expect(end.getByTitle('7: rolled 11 times')).toBeVisible();
+    const stolen = end.getByRole('row', { name: 'Cards stolen' }).getByRole('cell');
+    await expect(stolen.filter({ hasText: '1' })).toHaveCount(1);
+  }
 });

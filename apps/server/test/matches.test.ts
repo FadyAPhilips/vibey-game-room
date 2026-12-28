@@ -1,5 +1,5 @@
 import type { Game, Options } from '@vibey/engine';
-import type { MatchHistory, MatchView, RoomView } from '@vibey/protocol';
+import type { MatchHistory, MatchView, RoomLists, RoomView } from '@vibey/protocol';
 import { ticTacToe } from '@vibey/tic-tac-toe';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
@@ -66,6 +66,7 @@ const start = () =>
       interrupting,
       lasting,
       { ...timed('stuck', 0.05), id: 'stuck', timeUp: (state: unknown) => state },
+      { ...highCard, id: 'watched', spectators: true },
       timed('quick', 0.3),
       timed('slow', 60),
     ],
@@ -91,7 +92,7 @@ async function startMatch(gameId: string, count: number) {
   const joined = await Promise.all(names.map((name) => newPlayer(base, name)));
   const host = joined[0] as Player;
   const { code } = (await (await host.post('', { gameId, isPublic: true })).json()) as RoomView;
-  for (const player of joined.slice(1)) await player.post(`/${code}/join`);
+  for (const player of joined.slice(1)) await player.enter(code);
   expect((await host.post(`/${code}/start`)).status).toBe(200);
   const match = await matchOf(host, code);
   const seated = match.players.map(({ id }) => joined.find((p) => p.id === id) as Player);
@@ -129,6 +130,7 @@ test('two players finish a match, see it live, and play again', async () => {
     screen.close();
   }
 
+  await seated.find((player) => player !== host)?.enter(code);
   expect((await host.post(`/${code}/start`)).status).toBe(200);
   // A late click from the finished match must not count in the new one.
   expect((await move(0, { cell: 0 })).status).toBe(409);
@@ -190,6 +192,7 @@ test('only the host can start, with enough players, one match at a time', async 
   expect((await ana.post(`/${code}/start`)).status).toBe(409);
   await ben.post(`/${code}/join`);
   expect((await ben.post(`/${code}/start`)).status).toBe(403);
+  await ben.enter(code);
   const both = await Promise.all([ana.post(`/${code}/start`), ana.post(`/${code}/start`)]);
   expect(both.map((res) => res.status).sort()).toEqual([200, 409]);
 });
@@ -222,6 +225,7 @@ test('leaving or being removed ends the match, and the rest can start another', 
   });
   expect((await move(seated.indexOf(cat), { swap: false })).status).toBe(409);
 
+  await cat.enter(code);
   expect((await host.post(`/${code}/start`)).status).toBe(200);
   await host.post(`/${code}/remove`, { playerId: cat.id });
   expect((await matchOf(host, code)).leftBy).not.toBeNull();
@@ -366,6 +370,7 @@ test('any player can end a paused game, but outsiders cannot', async () => {
   expect((await guest.post(`/${code}/end`)).status).toBe(200);
   expect(await matchOf(host, code)).toMatchObject({ ended: true, paused: false, winners: null });
   expect((await host.post(`/${code}/resume`)).status).toBe(409);
+  await guest.enter(code);
   expect((await host.post(`/${code}/start`)).status).toBe(200);
 });
 
@@ -377,7 +382,7 @@ test('a match pauses by itself once everyone has gone, but not for a quick refre
     Player,
   ];
   const { code } = await (await ana.post('', { gameId: 'tic-tac-toe', isPublic: false })).json();
-  await ben.post(`/${code}/join`);
+  await ben.enter(code);
   await ana.post(`/${code}/start`);
   const wait = () => new Promise((resolve) => setTimeout(resolve, 400));
 
@@ -447,6 +452,7 @@ test('the host chooses options before a match, and everyone sees them', async ()
   const tooFew = await set(ana, 'wild', false);
   expect((await tooFew.json()).message).toBe('That only fits 2 players, and 3 are here.');
 
+  for (const player of [ben, cas]) await player.post(`/${code}/ready`, { ready: true });
   expect((await ana.post(`/${code}/start`)).status).toBe(200);
   expect(chosen).toEqual({ speed: 5, wild: true });
   expect((await set(ana, 'speed', 1)).status).toBe(409);
@@ -561,4 +567,111 @@ test('a game can add time to a countdown that is running', () => {
   clock = updateClock(clock, turn(60), 20_000);
   expect(timeLeft(clock, 20_000)).toBe(105_000);
   expect(bonusOf(clock)).toBe(60);
+});
+
+test('people with the link can watch, and see only what is public', async () => {
+  const { code, host, seated } = await startMatch('watched', 2);
+  const [eve, fay] = (await Promise.all(['eve', 'fay'].map((name) => newPlayer(base, name)))) as [
+    Player,
+    Player,
+  ];
+  // Opening the link shows who is there, and no match yet.
+  expect((await (await eve.get(`/${code}`)).json()).match).toBeUndefined();
+  const player = await host.watch(code);
+  const screen = await eve.spectate(code);
+  expect(screen.allowed).toBe(true);
+  await vi.waitFor(() => expect(screen.latest?.match).toBeDefined());
+  expect(screen.latest?.match).toMatchObject({ seat: -1, view: { done: [false, false] } });
+  expect(screen.latest?.match?.view).not.toHaveProperty('myCard');
+  // The players know, and a player is not a spectator too.
+  await vi.waitFor(() =>
+    expect(player.latest?.spectators.map(({ name }) => name)).toEqual(['eve']),
+  );
+  expect((await host.spectate(code)).allowed).toBe(false);
+
+  // Watching gives no say in the match, and moves are seen as they happen.
+  const id = screen.latest?.match?.id;
+  const move = { matchId: id, move: { swap: false } };
+  expect((await eve.post(`/${code}/move`, move)).status).toBe(403);
+  await seated[0]?.post(`/${code}/move`, move);
+  await vi.waitFor(() => expect(screen.latest?.match?.view).toMatchObject({ done: [true, false] }));
+
+  // Only the host decides, and turning it off sends them out.
+  const allow = (who: Player, allowed: boolean) => who.post(`/${code}/spectators`, { allowed });
+  expect((await allow(eve, true)).status).toBe(403);
+  expect((await allow(host, false)).status).toBe(200);
+  await vi.waitFor(() => expect(screen.removed).toBe(true));
+  expect((await fay.spectate(code)).allowed).toBe(false);
+  await allow(host, true);
+  const again = await fay.spectate(code);
+  expect(again.allowed).toBe(true);
+
+  // Someone the host removes can't come back to watch.
+  const guest = seated.find((one) => one !== host) as Player;
+  await host.post(`/${code}/remove`, { playerId: guest.id });
+  expect((await guest.spectate(code)).allowed).toBe(false);
+  for (const one of [player, again]) one.close();
+});
+
+test('a game that does not support it cannot be watched', async () => {
+  const { code } = await startMatch('high-card', 2);
+  const eve = await newPlayer(base, 'eve');
+  expect((await eve.spectate(code)).allowed).toBe(false);
+});
+
+test('people watching do not keep a match going, and only so many fit', async () => {
+  const quick = createServer(testConfig, { games: [ticTacToe], graceMs: 200 });
+  const url = await listen(quick);
+  const everyone = await Promise.all(Array.from({ length: 13 }, (_, i) => newPlayer(url, `p${i}`)));
+  const [ana, ben, ...others] = everyone as [Player, Player, ...Player[]];
+  const room = await ana.post('', { gameId: 'tic-tac-toe', isPublic: true });
+  const { code } = (await room.json()) as RoomView;
+  await ben.enter(code);
+  await ana.post(`/${code}/start`);
+  const player = await ana.watch(code, url);
+
+  const screens = await Promise.all(others.map((one) => one.spectate(code, url)));
+  expect(screens.filter(({ allowed }) => allowed)).toHaveLength(10);
+  const lists = (await (await (others[0] as Player).get('')).json()) as RoomLists;
+  expect(lists.watchable.map((one) => one.code)).toContain(code);
+  expect(lists.open.map((one) => one.code)).not.toContain(code);
+
+  player.close();
+  const inside = screens.find(({ allowed }) => allowed);
+  await vi.waitFor(() => expect(inside?.latest?.match?.paused).toBe(true));
+  await quick.close();
+});
+
+test('a match only starts once everyone is ready', async () => {
+  const [ana, ben, eve] = (await Promise.all(
+    ['ana', 'ben', 'eve'].map((name) => newPlayer(base, name)),
+  )) as [Player, Player, Player];
+  const { code } = (await (
+    await ana.post('', { gameId: 'optional', isPublic: false })
+  ).json()) as RoomView;
+  await ben.post(`/${code}/join`);
+  const start = async () => (await ana.post(`/${code}/start`)).status;
+  const ready = async (who: Player, is: boolean) =>
+    (await who.post(`/${code}/ready`, { ready: is })).status;
+  const seen = async () =>
+    ((await (await ana.get(`/${code}`)).json()) as RoomView).players.map((player) => player.ready);
+
+  expect(await start()).toBe(409);
+  expect(await ready(eve, true)).toBe(403);
+  expect(await ready(ben, true)).toBe(200);
+  expect(await seen()).toEqual([false, true]);
+  await ready(ben, false);
+  expect(await start()).toBe(409);
+
+  // They agreed to the rules as they were.
+  await ready(ben, true);
+  await ana.post(`/${code}/options`, { id: 'speed', value: 4 });
+  expect(await seen()).toEqual([false, false]);
+  expect(await start()).toBe(409);
+
+  await ready(ben, true);
+  expect(await start()).toBe(200);
+  // The next match needs everyone's word again.
+  expect(await ready(ben, true)).toBe(409);
+  expect(await seen()).toEqual([false, false]);
 });

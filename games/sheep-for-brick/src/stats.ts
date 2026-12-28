@@ -14,6 +14,7 @@ export const STATS = [
   { id: 'knights', name: 'Knights played', show: 'total' },
   { id: 'stolen', name: 'Cards stolen', show: 'total' },
   { id: 'robbed', name: 'Lost to the robber', show: 'total' },
+  { id: 'missed', name: 'Lost to a blocked hex', show: 'total' },
   { id: 'sevens', name: 'Sevens rolled', show: 'total' },
 ] as const satisfies StatInfo[];
 
@@ -21,7 +22,10 @@ export const STATS = [
 export type Tally = Record<
   'roads' | 'settlements' | 'cities' | 'cards' | 'trades' | 'stolen' | 'robbed' | 'sevens',
   number
->;
+> & {
+  /** Cards a roll would have given without the robber or Rogue. Older matches didn't count them. */
+  missed?: number;
+};
 
 export const newTally = (): Tally => ({
   roads: 0,
@@ -31,6 +35,7 @@ export const newTally = (): Tally => ({
   trades: 0,
   stolen: 0,
   robbed: 0,
+  missed: 0,
   sevens: 0,
 });
 
@@ -38,7 +43,7 @@ const BUILT = { road: 'roads', settlement: 'settlements', city: 'cities' } as co
 
 /** Counts something that just happened. The log itself drops older entries. */
 export function countEvent({ tallies }: State, event: LogEvent) {
-  const add = (seat: number, what: keyof Tally, count = 1) => {
+  const add = (seat: number, what: Exclude<keyof Tally, 'missed'>, count = 1) => {
     const tally = tallies?.[seat];
     if (tally) tally[what] += count;
   };
@@ -61,6 +66,13 @@ export function countEvent({ tallies }: State, event: LogEvent) {
       if (event.victim === null || event.resource === null) break;
       add(event.seat, 'stolen');
       add(event.victim, 'robbed');
+  }
+}
+
+/** Counts what each seat would have got from hexes that were blocked. */
+export function countMissed({ tallies }: State, missed: number[]) {
+  for (const [seat, tally] of tallies?.entries() ?? []) {
+    if (tally.missed !== undefined) tally.missed += missed[seat] ?? 0;
   }
 }
 

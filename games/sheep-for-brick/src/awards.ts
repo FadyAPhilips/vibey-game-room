@@ -1,4 +1,5 @@
 import type { State } from './index.ts';
+import { addToLog } from './log.ts';
 import { layOut } from './map.ts';
 
 const MIN_ROAD = 5;
@@ -34,7 +35,10 @@ export function updateLongestRoad(state: State) {
   const leaders = lengths.flatMap((length, seat) => (length === longest ? [seat] : []));
   const holder = state.longestRoad ?? null;
   if (holder !== null && leaders.includes(holder)) return;
-  state.longestRoad = leaders.length === 1 ? (leaders[0] as number) : null;
+  const next = leaders.length === 1 ? (leaders[0] as number) : null;
+  state.longestRoad = next;
+  if (next !== null) addToLog(state, { type: 'award', seat: next, award: 'road', from: holder });
+  else if (holder !== null) addToLog(state, { type: 'lost', seat: holder });
 }
 
 /** Called after this player's army grew. */
@@ -42,7 +46,9 @@ export function updateLargestArmy(state: State, seat: number) {
   const armyOf = (player: number) => state.knights?.[player] ?? 0;
   const holder = state.largestArmy ?? null;
   const toBeat = holder === null ? MIN_ARMY - 1 : armyOf(holder);
-  if (armyOf(seat) > toBeat) state.largestArmy = seat;
+  if (seat === holder || armyOf(seat) <= toBeat) return;
+  state.largestArmy = seat;
+  addToLog(state, { type: 'award', seat, award: 'army', from: holder });
 }
 
 /** Everything this player has, including their secret victory point cards. */

@@ -2,7 +2,7 @@
 
 Play our own versions of board games online, with our house rules. Pick a game from the launcher, open a room, and share the invite link.
 
-**Status:** accounts, rooms and online tic-tac-toe work locally, and games can be paused and resumed later. The core of Sheep for Brick, our first full game, is playable with 2 to 4 players. A basic version of Moja, a card game for 2 to 10, is playable too.
+**Status:** accounts, rooms and online tic-tac-toe work locally, and games can be paused and resumed later. The core of Sheep for Brick, our first full game, is playable with 2 to 4 players. Moja, a card game for 2 to 10, and Trix, a trick-taking game for 4, are playable too.
 
 ## Run it on your computer
 

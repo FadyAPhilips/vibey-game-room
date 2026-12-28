@@ -22,7 +22,8 @@ export function RoomPlayers({
   const { code } = room;
   const isHost = room.hostId === userId;
   // During a match, everyone in the room is still playing it.
-  const carriesOn = findGame(room.gameId)?.leave !== undefined && room.players.length > 2;
+  const game = findGame(room.gameId);
+  const carriesOn = game?.leave !== undefined && room.players.length > 2;
   return (
     <>
       <ul className="rows">
@@ -39,6 +40,11 @@ export function RoomPlayers({
             </span>
             {player.id === userId && <PicturePicker current={player.picture} />}
             <FriendButton person={player} />
+            {!room.playing && player.id !== room.hostId && (
+              <span className={player.ready ? 'readiness ready' : 'readiness'}>
+                {player.ready ? '✓ Ready' : 'Not ready'}
+              </span>
+            )}
             <small>{player.online ? 'Here' : 'Away'}</small>
             {isHost && player.id !== userId && (
               <>
@@ -91,6 +97,20 @@ export function RoomPlayers({
         </label>
       ) : (
         <p>{room.isPublic ? 'Public room' : 'Private room: only people with the link can join'}</p>
+      )}
+      {game?.spectators && isHost && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={room.allowSpectators}
+            disabled={busy}
+            onChange={(event) => run(() => rooms.setSpectators(code, event.target.checked))}
+          />
+          People with the link can watch
+        </label>
+      )}
+      {game?.spectators && !isHost && room.allowSpectators && (
+        <p>People with the link can watch, without seeing anyone's cards.</p>
       )}
 
       <button

@@ -25,6 +25,10 @@ export type LogEvent =
   /** Reached the target, and has to stay ahead for a round. */
   | { type: 'king'; seat: number; points: number }
   | { type: 'dethroned'; seat: number }
+  /** Someone now has the longest road or largest army, taken from another player if any. */
+  | { type: 'award'; seat: number; award: 'road' | 'army'; from: number | null }
+  /** Their road was cut, and nobody has the longest one now. */
+  | { type: 'lost'; seat: number }
   | { type: 'buy'; seat: number }
   | { type: 'play'; seat: number; card: Card; gained: Hand | null }
   /** A 7 during a gentle start. */

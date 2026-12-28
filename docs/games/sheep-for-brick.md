@@ -113,12 +113,15 @@ You cannot build a road past an opponent's settlement or city.
 
 - **With the bank:** 4 of one resource for 1 of another, or 3:1 or 2:1 if you have a building on that port.
 - **With players:** only the player whose turn it is can trade, and always as one side of the deal. They make an offer, and the others accept, decline or suggest a change. They then choose whom to trade with. With 2 players there is no choice to make, so accepting completes the trade.
-- An offer cannot be edited, and each player answers it once. Building, trading with the bank or ending the turn withdraws it.
+- Up to 3 offers can be open at once. They don't get in the way of anything else, and close when the turn ends. An offer also closes once its maker can't pay it any more.
+- An offer cannot be edited. The others can change their answer or take it back for as long as the offer is open. An answer goes by itself once that player can't pay any more.
+- If someone changes their suggestion right before it is agreed to, the trade doesn't happen, so nobody gets something they didn't see.
+- Any player can block trades with another, and allow them again, at any time during the match. Neither then sees the other's offers. Whoever makes an offer sees who is blocked, so they don't wait for them.
 - Both sides must give something, and not the same resource. Development cards cannot be traded.
 
 ### Rolling a 7
 
-1. Everyone with more than 7 resource cards discards half, rounded down. They choose at the same time.
+1. Everyone with more resource cards than the limit discards half, rounded down. The host sets the limit from 5 to 20, and it is usually 7. They choose at the same time.
 2. The player who rolled moves the robber to another land hex, which stops producing.
 3. They steal one random resource card from a player with a building on that hex.
 
@@ -160,7 +163,10 @@ Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes
 
 - Only the two players involved see which card was stolen.
 - Nobody sees the order of the development deck, or of the dice deck if fairer dice is on.
-- The game log shows what each player gained from rolls and trades, because everyone could see it happen.
+- The game log shows what each player gained from rolls and trades, because everyone could see it happen. It uses pictures, and only things no picture explains well are written out. Screen readers get sentences.
+- Each player's panel, and their name wherever it appears, has the color of their pieces.
+- A banner announces the longest road, the largest army and robberies, one after another, without blocking anything. The stolen card flies from the victim to the thief, or into the sea for the Rogue. Only those two see which card a player stole.
+- The end of a match shows how often each number was rolled, and each player's cards from rolls, trades, thefts and cards missed because of a blocked hex.
 
 ## House rules
 
@@ -185,11 +191,11 @@ More ideas from the group will be added here.
 - **Gentle start:** until everyone has had two turns, a 7 does nothing and knights cannot be played.
 - **Fairer dice:** instead of rolling, turn over a card from a shuffled deck of the 36 two-dice results. Reshuffle all 36 when 6 are left, so the last ones cannot be counted _(6 is proposed)_.
 - **Protect the trailing player:** the robber cannot move to a hex touching a player who shows 2 points or fewer. Secret victory points are ignored, so the rule never gives them away. If no hex is allowed, the robber stays where it is and nobody is robbed.
-- **Catch-up tokens:** a roll other than 7 that gives you nothing earns 1 token. A token is a blank resource: it can only be traded. The bank takes 4 for any resource, or 3 if you have a 3:1 port; 2:1 ports don't help. Players can also trade tokens with each other, alone or together with cards. Tokens can't be used to build. They aren't cards, so they don't count towards the 7-card limit and can't be stolen or discarded _(proposed)_. Everyone can see how many tokens each player has.
+- **Catch-up tokens:** a roll other than 7 that gives you nothing earns 1 token. A token is a blank resource: it can only be traded. The bank takes 4 for any resource, or 3 if you have a 3:1 port; 2:1 ports don't help. Players can also trade tokens with each other, alone or together with cards. Tokens can't be used to build. They aren't cards, so they don't count towards the card limit and can't be stolen or discarded _(proposed)_. Everyone can see how many tokens each player has.
 - **Fog of war:** hexes and their numbers are hidden until a road or building touches one of their corners. Then they are clear for everyone. The light version hides only the numbers. _(The rest is proposed.)_ Ports are always visible. In full fog the robber starts off the board, because it would give away the desert. It may move to a hidden hex, which stays hidden. The whole map is shown when the game ends.
 - **Chaos mode:** after every roll, including a 7, the roll pays out and then all the numbers are shuffled. This includes the numbers fixed on a custom map _(proposed)_. A 6 or 8 still never lands beside another if it can be helped.
-- **The Rogue:** a second robber that nobody controls. It hops to a random hex, which stops producing, and a random player loses a random card to the bank. The host picks when it moves: on every 7, each time everyone has had a turn, or on every roll. _(The rest is proposed.)_ It starts off the board. A roll pays out before the Rogue moves, so everyone can see beforehand what is blocked. On a 7 it takes its card before anyone discards. The victim can be anyone with cards, not only players beside its hex. It never joins the robber. It waits during a gentle start, and leaves protected trailing players alone.
-- **The Merchant:** a knight can move the Merchant to any other hex, instead of moving the robber and stealing. When the Merchant's hex pays, everyone there chooses which resources they get: 1 for a settlement, 2 for a city. _(The rest is proposed.)_ It starts off the board, and a 7 never moves it. The robber and the Rogue still block its hex. The knight counts towards the largest army either way. Players choose at the same time, from what the bank has. If it runs out, whoever chose first got the last cards.
+- **The Rogue:** a second robber that nobody controls. It hops to a random hex, which stops producing, and a random player with a building beside it loses a random card to the bank. If nobody there has cards, nobody loses one. The host picks when it moves: on every 7, each time everyone has had a turn, or on every roll. _(The rest is proposed.)_ It starts off the board. A roll pays out before the Rogue moves, so everyone can see beforehand what is blocked. On a 7 it takes its card before anyone discards. It never joins the robber. It waits during a gentle start, and leaves protected trailing players alone.
+- **The Merchant:** a knight can move the Merchant to any other hex, instead of moving the robber and stealing. When the Merchant's hex pays, everyone there chooses which resources they get: 1 for a settlement, 2 for a city. _(The rest is proposed.)_ It starts on the desert, or off the board in full fog or without a desert. A 7 never moves it. The robber and the Rogue still block its hex. The knight counts towards the largest army either way. Players choose at the same time, from what the bank has. If it runs out, whoever chose first got the last cards.
 - **King of the hill:** reaching the target isn't enough. The player must still have it, with more points than anyone else, when their next turn starts. A tie means the game goes on. _(The rest is proposed.)_ Reaching the target makes a player king, and shows their secret points to everyone. If someone else reaches the target on their own turn with more points than the king, they become king and need a full round of their own. Secret points of others count when the round is over, but are not shown.
 
 On a custom map, everyone in the room can look up what its maker fixed, even in fog.

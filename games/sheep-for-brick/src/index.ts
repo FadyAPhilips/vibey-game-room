@@ -42,20 +42,25 @@ import {
   targetsFor,
 } from './robber.ts';
 import { moveRogue } from './rogue.ts';
-import { newTally, STATS, statsFor, type Tally } from './stats.ts';
+import { countMissed, newTally, STATS, statsFor, type Tally } from './stats.ts';
 import { addTime, countdownsFor, forcedMove, randomCards } from './timer.ts';
 import {
   addTokens,
   applyTradeMove,
-  describeGood,
+  canPay,
   GOODS,
   type Good,
   goodsOf,
+  isBankTrade,
   type Offer,
+  offersFor,
   parseHand,
+  parseTerms,
   parseTradeMove,
+  type SeenOffer,
+  type Terms,
   type TradeMove,
-  waitingFor,
+  updateOffers,
 } from './trade.ts';
 
 export type Hand = Record<Resource, number>;
@@ -106,8 +111,6 @@ interface Table {
    * that were blocked. Older saved matches don't have the hexes.
    */
   roll: { dice: [number, number]; gains: Hand[]; hexes?: number[]; blocked?: number[] } | null;
-  /** The offer players are answering. Older saved matches may have none of the following. */
-  offer?: Offer | null;
   /** Whether a development card was played this turn. */
   played?: boolean;
   /** Knights played, by seat. */
@@ -125,11 +128,17 @@ interface Table {
 
 export interface State extends Table {
   hands: Hand[];
+  /** What the player whose turn it is offers the others. */
+  offers: Offer[];
+  /** By seat, the players they don't trade with. */
+  blocked?: number[][];
   /** Oldest first. Holds secrets, so players only get it through logFor. */
   log?: LogEntry[];
   cards?: Cards;
   /** What each seat did, for their profile. Older saved matches don't have them. */
   tallies?: Tally[];
+  /** How often each total from 2 to 12 was rolled. Older matches start counting when they go on. */
+  rolled?: number[];
   /** The results still to come with fairer dice. Secret. */
   diceDeck?: Dice[];
   /** How many turns have ended. */
@@ -146,7 +155,7 @@ export type Move =
   | { type: 'settlement' | 'city'; corner: number }
   | { type: 'road'; edge: number }
   /** With the bank, at the player's best rate. */
-  | { type: 'trade'; give: Good; get: Resource }
+  | { type: 'trade'; terms: Terms }
   | { type: 'roll' | 'end' }
   | { type: 'discard'; cards: Hand }
   | { type: 'robber'; hex: number; victim: number | null }
@@ -161,6 +170,8 @@ export interface PlayerView {
   developmentCards: number;
   /** Victory point cards only count for their owner, until they win. */
   points: number;
+  /** What everyone else sees, which is less for someone with victory point cards. */
+  shownPoints: number;
   knights: number;
   roadLength: number;
   left: Record<Piece, number>;
@@ -176,9 +187,14 @@ export interface View extends Omit<Table, 'hexes'> {
   canBuyCard: boolean;
   /** By seat. */
   players: PlayerView[];
+  offers: SeenOffer[];
+  /** The players that this player blocked. */
+  blocked: number[];
   /** How many of each this player gives the bank for one resource. */
   rates: Record<Good, number>;
   log: LogEntry[];
+  /** How the match went, once it is over. */
+  result: { rolled: number[] | null; stats: Record<string, number>[] } | null;
   /** Whether a 7 and knights still do nothing. */
   isGentle: boolean;
   /** Where this player could move the robber right now. */
@@ -194,6 +210,8 @@ export const COSTS: Record<Piece, Partial<Hand>> = {
   settlement: { wood: 1, brick: 1, sheep: 1, wheat: 1 },
   city: { wheat: 2, ore: 3 },
 };
+/** From 2 to 12. */
+const TOTALS = 11;
 const PIECES: Record<Piece, number> = { road: 15, settlement: 5, city: 4 };
 
 const handOf = (count: number): Hand => ({
@@ -203,10 +221,6 @@ const handOf = (count: number): Hand => ({
   wheat: count,
   ore: count,
 });
-
-const isResource = (value: unknown): value is Resource => RESOURCES.includes(value as Resource);
-
-const isGood = (value: unknown): value is Good => GOODS.includes(value as Good);
 
 function piecesLeft({ buildings, roads }: Table, seat: number): Record<Piece, number> {
   const mine = buildings.filter((building) => building?.seat === seat);
@@ -281,23 +295,17 @@ function ratesFor(state: State, seat: number): Record<Good, number> {
   return rates;
 }
 
-function tradeWithBank(state: State, seat: number, give: Good, get: Resource) {
+function tradeWithBank(state: State, seat: number, terms: Terms) {
   if (state.phase.name !== 'building') throw new IllegalMove("You can't trade now.");
-  if (give === get) throw new IllegalMove('Choose two different resources.');
-  const rate = ratesFor(state, seat)[give];
-  if (goodsOf(state, seat)[give] < rate) {
-    throw new IllegalMove(`You need ${describeGood(rate, give)} for that trade.`);
+  const { give, get } = terms;
+  if (!canPay(goodsOf(state, seat), give)) throw new IllegalMove("You don't have those cards.");
+  if (!isBankTrade(terms, ratesFor(state, seat))) {
+    throw new IllegalMove("The bank doesn't make that trade.");
   }
-  if (state.bank[get] === 0) throw new IllegalMove(`The bank has no ${get} left.`);
-  if (give === 'token') addTokens(state, seat, -rate);
-  else take(state, seat, give, -rate);
-  take(state, seat, get, 1);
-  addToLog(state, {
-    type: 'bank',
-    seat,
-    give: { ...handOf(0), [give]: rate },
-    get: { ...handOf(0), [get]: 1 },
-  });
+  if (!canPay(state.bank, get)) throw new IllegalMove("The bank doesn't have those.");
+  for (const resource of RESOURCES) take(state, seat, resource, get[resource] - give[resource]);
+  addTokens(state, seat, -(give.token ?? 0));
+  addToLog(state, { type: 'bank', seat, give, get });
 }
 
 /** Moves cards from the bank to a player, or back again if the count is negative. */
@@ -314,14 +322,17 @@ function produce(state: State, rolled: number): { gains: Hand[]; choices: number
   const { corners } = layOut(state.hexes);
   const gains = state.hands.map(() => handOf(0));
   const choices = state.hands.map(() => 0);
+  const missed = state.hands.map(() => 0);
   for (const [corner, { hexes }] of corners.entries()) {
     const building = state.buildings[corner];
     if (!building) continue;
     for (const hex of hexes) {
       const { terrain, token } = state.hexes[hex] as Hex;
-      if (token !== rolled || isBlocked(state, hex) || terrain === 'desert') continue;
+      if (token !== rolled || terrain === 'desert') continue;
       const count = building.isCity ? 2 : 1;
-      if (hex === state.merchant) choices[building.seat] = (choices[building.seat] ?? 0) + count;
+      if (isBlocked(state, hex)) missed[building.seat] = (missed[building.seat] ?? 0) + count;
+      else if (hex === state.merchant)
+        choices[building.seat] = (choices[building.seat] ?? 0) + count;
       else (gains[building.seat] as Hand)[terrain] += count;
     }
   }
@@ -333,6 +344,7 @@ function produce(state: State, rolled: number): { gains: Hand[]; choices: number
       for (const gain of owed) gain[resource] = owed.length > 1 ? 0 : state.bank[resource];
     for (const [seat, gain] of gains.entries()) take(state, seat, resource, gain[resource]);
   }
+  countMissed(state, missed);
   return { gains, choices };
 }
 
@@ -395,7 +407,15 @@ export const sheepForBrick: Game<State, Move, View> = {
   minPlayers: PLAYERS.min,
   maxPlayers: PLAYERS.max,
   playersFor,
-  version: 8,
+  spectators: true,
+  version: 11,
+
+  upgrade(old) {
+    // There was one offer at a time.
+    const { offer, ...state } = old as State & { offer?: Offer | null };
+    return { ...state, offers: state.offers ?? (offer ? [offer] : []) };
+  },
+
   options: OPTIONS,
   creations: CUSTOM_MAPS as CreationKind,
   stats: [...STATS],
@@ -406,12 +426,16 @@ export const sheepForBrick: Game<State, Move, View> = {
     const deserts = hexes.flatMap(({ terrain }, hex) => (terrain === 'desert' ? [hex] : []));
     const { corners, edges } = layOut(hexes);
     const rules = houseRulesFrom(options);
-    // The robber would give away where a desert is.
-    const canStart = deserts.length > 0 && rules.fog !== 'full';
+    // In full fog, a piece standing there would give away where a desert is.
+    const start = () =>
+      deserts.length > 0 && rules.fog !== 'full'
+        ? (deserts[random.int(deserts.length)] as number)
+        : null;
     const state: State = {
       hexes,
       ports,
-      robber: canStart ? (deserts[random.int(deserts.length)] as number) : null,
+      robber: start(),
+      merchant: rules.merchant ? start() : null,
       buildings: corners.map(() => null),
       roads: edges.map(() => null),
       bank: handOf(plan.cardsPerResource),
@@ -420,7 +444,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       turn: 0,
       target: Number(options.target),
       roll: null,
-      offer: null,
+      offers: [],
       played: false,
       log: [],
       knights: Array.from({ length: playerCount }, () => 0),
@@ -430,6 +454,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       tokens: Array.from({ length: playerCount }, () => 0),
       turnsTaken: 0,
       tallies: Array.from({ length: playerCount }, newTally),
+      rolled: Array(TOTALS).fill(0),
       turnSeconds: Number(options.turnSeconds),
       bonusSeconds: 0,
     };
@@ -437,24 +462,26 @@ export const sheepForBrick: Game<State, Move, View> = {
     return state;
   },
 
-  active(state) {
-    if (winners(state)) return [];
+  // Anyone can answer offers and block someone, whoever's turn it is.
+  active: (state) => (winners(state) ? [] : [...state.hands.keys()]),
+
+  turn(state) {
     if (state.phase.name === 'choosing') {
       return state.hands.flatMap((_, seat) => (choiceFor(state, seat) > 0 ? [seat] : []));
     }
     if (state.phase.name === 'discarding') {
       return state.phase.owed.flatMap((count, seat) => (count > 0 ? [seat] : []));
     }
-    return [state.turn, ...waitingFor(state)];
+    return [state.turn];
   },
 
   parseMove(input) {
-    const { type, corner, edge, give, get, hex, victim, cards } = (input ?? {}) as Record<
-      string,
-      unknown
-    >;
+    const { type, corner, edge, hex, victim, cards } = (input ?? {}) as Record<string, unknown>;
     if (type === 'roll' || type === 'end') return { type };
-    if (type === 'trade' && isGood(give) && isResource(get)) return { type, give, get };
+    if (type === 'trade') {
+      const terms = parseTerms((input as { terms?: unknown }).terms);
+      return terms && { type, terms };
+    }
     if (type === 'road' && typeof edge === 'number') return { type, edge };
     if ((type === 'settlement' || type === 'city') && typeof corner === 'number') {
       return { type, corner };
@@ -476,11 +503,11 @@ export const sheepForBrick: Game<State, Move, View> = {
       move.type === 'offer' ||
       move.type === 'reply' ||
       move.type === 'deal' ||
-      move.type === 'cancel'
+      move.type === 'cancel' ||
+      move.type === 'block'
     ) {
-      applyTradeMove(state, seat, move, random);
-      // A finished trade closes the offer, just like withdrawing it.
-      if (before.offer && !state.offer && move.type !== 'cancel') addTime(state, 'trade');
+      if (applyTradeMove(state, seat, move, random)) addTime(state, 'trade');
+      updateOffers(state);
       return state;
     }
     if (move.type === 'discard') {
@@ -491,15 +518,16 @@ export const sheepForBrick: Game<State, Move, View> = {
       chooseCards(state, seat, move.cards);
       return state;
     }
-    // Otherwise only the player whose turn it is may act. Anything but trading withdraws their offer.
+    // Otherwise only the player whose turn it is may act.
     if (seat !== state.turn) throw new IllegalMove("It isn't your turn.");
-    state.offer = null;
     switch (move.type) {
       case 'roll': {
         if (state.phase.name !== 'rolling') throw new IllegalMove("You can't roll now.");
         const dice = rollDice(state, random);
         const isSeven = dice[0] + dice[1] === 7;
         const rolled = dice[0] + dice[1];
+        state.rolled ??= Array(TOTALS).fill(0);
+        state.rolled[rolled - 2] = (state.rolled[rolled - 2] ?? 0) + 1;
         const { gains, choices } = produce(state, rolled);
         const matching = state.hexes.flatMap(({ token }, hex) => (token === rolled ? [hex] : []));
         const blocked = matching.filter((hex) => isBlocked(state, hex));
@@ -529,6 +557,7 @@ export const sheepForBrick: Game<State, Move, View> = {
         state.turnsTaken = (state.turnsTaken ?? 0) + 1;
         state.phase = { name: 'rolling' };
         state.played = false;
+        state.offers = [];
         state.bonusSeconds = 0;
         judgeKing(state);
         if (
@@ -554,7 +583,7 @@ export const sheepForBrick: Game<State, Move, View> = {
         moveMerchant(state, move.hex);
         break;
       case 'trade':
-        tradeWithBank(state, seat, move.give, move.get);
+        tradeWithBank(state, seat, move.terms);
         addTime(state, 'trade');
         break;
       case 'road':
@@ -569,6 +598,8 @@ export const sheepForBrick: Game<State, Move, View> = {
     if (state.rules?.fog) logExplored(before, state, seat);
     updateLongestRoad(state);
     if (state.rules?.kingOfTheHill && !winners(state)) crown(state);
+    updateOffers(state);
+    if (winners(state)) state.offers = [];
     for (const winner of winners(state) ?? []) addToLog(state, { type: 'win', seat: winner });
     return state;
   },
@@ -597,7 +628,8 @@ export const sheepForBrick: Game<State, Move, View> = {
         hexes: roll.hexes?.filter((hex) => !seen[hex]?.isHidden),
         blocked: roll.blocked?.filter((hex) => !seen[hex]?.isHidden),
       },
-      offer: state.offer ?? null,
+      offers: offersFor(state, seat),
+      blocked: state.blocked?.[seat] ?? [],
       played: Boolean(state.played),
       longestRoad: state.longestRoad ?? null,
       largestArmy: state.largestArmy ?? null,
@@ -608,20 +640,26 @@ export const sheepForBrick: Game<State, Move, View> = {
       held: cards?.held[seat] ?? [],
       deckLeft: cards?.deck.length ?? DECK_SIZE,
       canBuyCard: canBuyCard(state, seat),
-      hand: hands[seat] as Hand,
-      players: hands.map((hand, player) => ({
-        cards: countCards(hand),
-        developmentCards: cards?.held[player]?.length ?? 0,
-        points:
-          player === seat || player === winner || player === state.king
-            ? pointsOf(state, player)
-            : shownPointsOf(state, player),
-        knights: state.knights?.[player] ?? 0,
-        roadLength: roadLengthOf(state, player),
-        left: piecesLeft(state, player),
-      })),
+      // Someone watching has none.
+      hand: hands[seat] ?? handOf(0),
+      players: hands.map((hand, player) => {
+        const isRevealed = player === winner || player === state.king;
+        const points = pointsOf(state, player);
+        const shownPoints = isRevealed ? points : shownPointsOf(state, player);
+        return {
+          cards: countCards(hand),
+          developmentCards: cards?.held[player]?.length ?? 0,
+          points: player === seat ? points : shownPoints,
+          shownPoints,
+          knights: state.knights?.[player] ?? 0,
+          roadLength: roadLengthOf(state, player),
+          left: piecesLeft(state, player),
+        };
+      }),
       rates: ratesFor(state, seat),
       log: logFor(state, seat),
+      result:
+        winner === undefined ? null : { rolled: state.rolled ?? null, stats: statsFor(state) },
       targets: state.phase.name === 'robbing' && seat === state.turn ? targetsFor(state) : [],
       merchantSpots: seat === state.turn ? merchantSpotsFor(state) : [],
       spots: spotsFor(state, seat),

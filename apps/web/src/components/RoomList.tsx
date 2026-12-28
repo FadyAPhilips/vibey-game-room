@@ -25,7 +25,7 @@ export function MyRooms({ rooms }: { rooms: RoomView[] }) {
   );
 }
 
-export function RoomList({ rooms }: { rooms: RoomView[] }) {
+export function RoomList({ rooms, action = 'Open' }: { rooms: RoomView[]; action?: string }) {
   return (
     <ul className="rows">
       {rooms.map((room) => (
@@ -42,7 +42,7 @@ export function RoomList({ rooms }: { rooms: RoomView[] }) {
                 : `${room.players.length} of ${room.maxPlayers} players`}
           </small>
           <Link to={`/rooms/${room.code}`} className="button">
-            Open
+            {action}
           </Link>
         </li>
       ))}

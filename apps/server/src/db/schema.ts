@@ -105,6 +105,8 @@ export const room = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     isPublic: boolean('is_public').notNull().default(false),
+    /** Whether people with the link can watch, in games that allow it. */
+    allowSpectators: boolean('allow_spectators').notNull().default(true),
     /** What the host chose, by option id. Options left alone are missing. */
     options: jsonb('options').$type<Options>().notNull().default({}),
     createdAt: createdAt(),
@@ -129,6 +131,8 @@ export const roomMember = pgTable(
     joinedAt: time('joined_at').notNull().defaultNow(),
     /** Set when the host removes someone. The row stays so the invite link stops working for them. */
     removed: boolean('removed').notNull().default(false),
+    /** For the next match. */
+    ready: boolean('ready').notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.roomCode, table.userId] }),

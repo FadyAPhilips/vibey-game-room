@@ -459,15 +459,39 @@ main .strip {
   color: var(--ink);
   font: inherit;
 }
+.readiness {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+.readiness.ready {
+  color: var(--accent);
+  font-weight: 700;
+  opacity: 1;
+}
 .countdown {
   position: relative;
   min-width: 3.6rem;
-  padding: 0.3rem 0.6rem;
+  padding: 0 0.7rem;
   border-radius: 0.4rem;
-  font-size: 1.3rem;
+  background: rgb(0 0 0 / 25%);
+  font-size: 2rem;
+  line-height: 1.25;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+.spectators {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+  margin-top: 0.8rem;
+}
+.watching {
+  padding: 0.3rem 0.7rem;
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--ink);
 }
 .added-time {
   position: absolute;
@@ -487,8 +511,8 @@ main .strip {
   color: #fff;
 }
 .match-end {
-  overflow: hidden;
-  width: min(28rem, 100vw - 2rem);
+  overflow: hidden auto;
+  width: min(32rem, 100vw - 2rem);
   padding: 1.5rem;
   border: 3px solid var(--accent);
   border-radius: 1rem;
@@ -628,8 +652,8 @@ main .strip {
     text-overflow: ellipsis;
   }
   .countdown {
-    padding: 0.15rem 0.5rem;
-    font-size: 1.1rem;
+    padding: 0 0.5rem;
+    font-size: 1.6rem;
   }
   .sign-in {
     padding-top: 6vh;

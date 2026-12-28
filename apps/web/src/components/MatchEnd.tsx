@@ -1,4 +1,5 @@
 import { Avatar } from '@vibey/avatars/ui';
+import { summaries } from '@vibey/catalog/ui';
 import type { MatchView } from '@vibey/protocol';
 import { useEffect, useRef } from 'react';
 import { GAME_OVER, playSound, WON } from '../sound.ts';
@@ -10,11 +11,13 @@ const CONFETTI = Array.from({ length: 36 }, (_, i) => i);
 
 /** Who won, on top of the board. */
 export function MatchEnd({
+  gameId,
   match,
   lowestScoreWins,
   onAgain,
   onClose,
 }: {
+  gameId: string;
   match: MatchView;
   lowestScoreWins: boolean;
   onAgain: () => void;
@@ -22,6 +25,7 @@ export function MatchEnd({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { players, seat, winners, scores } = match;
+  const Summary = summaries[gameId];
   const isWinner = winners?.includes(seat) ?? false;
 
   useEffect(() => {
@@ -72,6 +76,9 @@ export function MatchEnd({
             </li>
           ))}
         </ol>
+      )}
+      {winners && Summary && (
+        <Summary view={match.view} players={players.map(({ name }) => name)} />
       )}
       <div className="actions">
         <button type="button" onClick={onAgain}>

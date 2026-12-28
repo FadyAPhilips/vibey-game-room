@@ -81,10 +81,13 @@ export const rooms = {
   close: (code: string) => request(`/rooms/${code}/close`, {}),
   setPublic: (code: string, isPublic: boolean) =>
     request(`/rooms/${code}/visibility`, { isPublic }),
+  setSpectators: (code: string, allowed: boolean) =>
+    request(`/rooms/${code}/spectators`, { allowed }),
   setOption: (code: string, id: string, value: OptionChoice) =>
     request(`/rooms/${code}/options`, { id, value }),
   removePlayer: (code: string, playerId: string) => request(`/rooms/${code}/remove`, { playerId }),
   makeHost: (code: string, playerId: string) => request(`/rooms/${code}/host`, { playerId }),
+  setReady: (code: string, ready: boolean) => request(`/rooms/${code}/ready`, { ready }),
   start: (code: string) => request(`/rooms/${code}/start`, {}),
   pause: (code: string) => request(`/rooms/${code}/pause`, {}),
   resume: (code: string) => request(`/rooms/${code}/resume`, {}),

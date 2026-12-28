@@ -4,11 +4,15 @@ import type { Move, View } from './index.ts';
 
 const MARKS = ['X', 'O'];
 
-export function Board({ view, seat, status, canAct, play }: BoardProps<View, Move>) {
+export function Board({ view, seat, players, status, canAct, play }: BoardProps<View, Move>) {
   return (
     <div className="ttt">
       <h2 role="status">{status}</h2>
-      <p>You are {MARKS[seat]}.</p>
+      <p>
+        {MARKS[seat]
+          ? `You are ${MARKS[seat]}.`
+          : players.map((name, player) => `${name} is ${MARKS[player]}.`).join(' ')}
+      </p>
       <div className="ttt-board">
         {view.cells.map((owner, cell) => {
           const mark = owner === null ? undefined : MARKS[owner];

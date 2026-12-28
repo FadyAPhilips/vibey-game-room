@@ -1,21 +1,24 @@
-import type { BoardProps } from '@vibey/engine';
+import { type BoardProps, SPECTATOR } from '@vibey/engine';
 import { type ReactNode, useState } from 'react';
+import { Banner, FlyingCard, seatInNews, useNews } from './Announcement.tsx';
 import { Icon } from './art.tsx';
+import { Bank } from './Bank.tsx';
 import './board.css';
 import { ResourceFace } from './CardFace.tsx';
-import { CardDetails, HeldCards, Kind, TakeForm } from './CardPanel.tsx';
+import { CardDetails, HeldCards, Kind, TakeForm, Tip } from './CardPanel.tsx';
 import { CARD_COST, type Card } from './cards.ts';
 import { DiceRoll } from './DiceRoll.tsx';
 import { lastRoll, useRoll, useSounds } from './feedback.ts';
 import { Island } from './Island.tsx';
 import { COSTS, type Hand, type Move, type Piece, type View } from './index.ts';
-import { describeEntry, LogPanel } from './LogPanel.tsx';
+import { LogLine, LogPanel } from './LogPanel.tsx';
 import { fillsTopLeft, RESOURCES } from './map.ts';
 import { choiceFor } from './merchant.ts';
 import { PlayerCards } from './PlayerCards.tsx';
 import { DiscardForm, PieceChoice, VictimChoice } from './RobberPanel.tsx';
 import type { Target } from './robber.ts';
-import { OpenOffer, TradePanel } from './TradePanel.tsx';
+import { flip, NO_TERMS, Offers, ownedBy, TradeRow } from './TradePanel.tsx';
+import { GOODS, type Good, type Goods, MOST_OFFERS, type SeenOffer, type Terms } from './trade.ts';
 
 type Props = BoardProps<View, Move>;
 const BUILDABLE: Piece[] = ['road', 'settlement', 'city'];
@@ -25,22 +28,30 @@ export function Board(props: Props) {
   const { view, status, rolling } = useRoll(props.view, props.status);
   const canAct = props.canAct && !rolling;
   useSounds(view.log, seat, rolling !== null, playSound);
+  const news = useNews(view.log);
   /** Only what happens from now on is worth an animation. */
   const [firstId] = useState(view.log.at(-1)?.id ?? 0);
   const [chosen, setChosen] = useState<Piece | null>(null);
-  const [isTrading, setIsTrading] = useState(false);
+  /** The trade being put together, from this player's side. Null while not trading. */
+  const [drafted, setDraft] = useState<Terms | null>(null);
+  /** The offer it suggests a change to. */
+  const [countering, setCountering] = useState<number | null>(null);
   const [openCard, setOpenCard] = useState<Card | null>(null);
   /** The hex chosen for the robber, while deciding whom to rob there. */
   const [target, setTarget] = useState<Target | null>(null);
   /** What a knight moves, when there is a choice. */
   const [knightMoves, setKnightMoves] = useState<'robber' | 'merchant' | null>(null);
   const [turn, setTurn] = useState(view.turn);
-  const { phase, spots, offer, targets, merchantSpots, log } = view;
+  const { phase, spots, offers, targets, merchantSpots, log } = view;
   const owed = phase.name === 'discarding' ? (phase.owed[seat] ?? 0) : 0;
-  // Others can act too, to answer an offer or discard. `canAct` is also false for a moment while a
+  // Others can act too, to answer offers or discard. `canAct` is also false for a moment while a
   // move is being sent, so what is shown depends on whose turn it is instead.
   const isMyTurn = seat === view.turn;
-  const isBuilding = isMyTurn && phase.name === 'building' && !offer;
+  const isBuilding = isMyTurn && phase.name === 'building';
+  const isCountering = !isMyTurn && offers.some(({ id }) => id === countering);
+  const owned = ownedBy(view, seat);
+  // Cards can leave this player's hand while they put a trade together.
+  const draft = (isBuilding || isCountering) && drafted ? limitTo(drafted, owned) : null;
 
   // While placing or using road building there is only one thing to build, so it is chosen already.
   const placing =
@@ -60,7 +71,8 @@ export function Board(props: Props) {
   /** Only one thing is open at a time. */
   function open(next: { piece?: Piece; trade?: boolean; card?: Card }) {
     setChosen(next.piece && next.piece !== chosen ? next.piece : null);
-    setIsTrading(next.trade === true && !isTrading);
+    setDraft(next.trade && !draft ? NO_TERMS : null);
+    setCountering(null);
     setOpenCard(next.card && next.card !== openCard ? next.card : null);
   }
   const send = (move: Move) => {
@@ -75,6 +87,24 @@ export function Board(props: Props) {
     setKnightMoves(null);
     open({});
   }
+
+  function giveCard(good: Good) {
+    const { give, get } = draft ?? NO_TERMS;
+    if (!draft) open({ trade: true });
+    setDraft({ give: { ...give, [good]: (give[good] ?? 0) + 1 }, get });
+  }
+  function counter(offer: SeenOffer) {
+    open({});
+    if (offer.id === countering) return;
+    setCountering(offer.id);
+    setDraft(flip(offer));
+  }
+  /** For the cards in this player's hand, which can be given away while trading. */
+  const giving = (good: Good) => {
+    const left = owned[good] - (draft?.give[good] ?? 0);
+    const canGive = (isBuilding || isCountering) && left > 0 && !draft?.get[good];
+    return { left, button: canGive && <GiveButton good={good} onGive={giveCard} /> };
+  };
 
   const choices = choiceFor(view, seat);
   const isRobbing = canAct && isMyTurn && phase.name === 'robbing';
@@ -137,32 +167,6 @@ export function Board(props: Props) {
         />
       );
     }
-    if (offer) {
-      return (
-        <OpenOffer
-          key={offer.id}
-          view={view}
-          offer={offer}
-          seat={seat}
-          players={players}
-          canAct={canAct}
-          play={play}
-        />
-      );
-    }
-    if (isBuilding && isTrading) {
-      return (
-        <TradePanel
-          view={view}
-          seat={seat}
-          canAct={canAct}
-          offerLabel={players.length === 2 ? `Offer to ${players[1 - seat]}` : 'Offer to everyone'}
-          play={play}
-          onOffer={(terms) => send({ type: 'offer', terms })}
-          onClose={() => setIsTrading(false)}
-        />
-      );
-    }
     if (openCard && view.held.some(({ card }) => card === openCard)) {
       return (
         <CardDetails
@@ -179,9 +183,12 @@ export function Board(props: Props) {
     return null;
   }
 
-  const hint = isMyTurn && canAct && !offer && !target ? hintFor(view, piece, moving) : null;
+  const hint = isMyTurn && canAct && !target ? hintFor(view, piece, moving) : null;
   return (
     <div className="sfb">
+      {(news?.type === 'robber' || news?.type === 'rogue') && (
+        <FlyingCard key={news.id} news={news} />
+      )}
       {showLog && <LogPanel log={log} nameOf={nameOf} />}
       <div className={fillsTopLeft(view.hexes) ? 'sfb-sea sfb-strip' : 'sfb-sea'}>
         {robberSpots ? (
@@ -209,120 +216,207 @@ export function Board(props: Props) {
             onPick={pick}
           />
         )}
+        <Banner news={news} nameOf={nameOf} />
         {rolling && <DiceRoll key={rolling.id} dice={rolling.dice} />}
         <div className={isMyTurn ? 'sfb-status sfb-mine' : 'sfb-status'}>
           <h2 role="status">{status}</h2>
           {view.roll && <Dice dice={view.roll.dice} />}
           {hint && <p>{hint}</p>}
-          {!showLog && latest && <p className="sfb-latest">{describeEntry(latest, nameOf)}</p>}
+          {!showLog && latest && (
+            <p className="sfb-latest">
+              <LogLine entry={latest} nameOf={nameOf} />
+            </p>
+          )}
         </div>
         {panel()}
       </div>
-      <PlayerCards
+      <Offers
         view={view}
         seat={seat}
         players={players}
         pictures={pictures}
-        freshRoll={freshRoll}
+        canAct={canAct}
+        play={play}
+        countering={isCountering ? countering : null}
+        onCounter={counter}
       />
-
-      <div className="sfb-bar">
-        <section aria-label="Your cards">
-          <h3>Your cards</h3>
-          <ul className="sfb-hand">
-            {RESOURCES.map((resource) => {
-              const gain = freshRoll?.gains[seat]?.[resource];
-              return (
-                <li
-                  key={gain ? `${resource} ${freshRoll?.id}` : resource}
-                  className={view.hand[resource] === 0 ? 'sfb-none' : undefined}
-                  data-gain={gain ? `+${gain}` : undefined}
-                >
-                  <Kind count={view.hand[resource]} name={resource}>
-                    <ResourceFace resource={resource} />
-                  </Kind>
-                </li>
-              );
-            })}
-            {view.rules?.catchUp && (
-              <li className={view.tokens?.[seat] ? undefined : 'sfb-none'}>
-                <Kind count={view.tokens?.[seat] ?? 0} name="tokens">
-                  <ResourceFace resource="token" />
-                </Kind>
-              </li>
-            )}
-          </ul>
-        </section>
-        <HeldCards view={view} open={openCard} onOpen={(card) => open({ card })} />
-        <section aria-label="Actions" className="sfb-actions">
-          <h3>Actions</h3>
-          <div>
-            {BUILDABLE.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={piece === option}
-                disabled={!canAct || !isBuilding || spots[option].length === 0}
-                onClick={() => open({ piece: option })}
-              >
-                <span>{option}</span>
-                <Cost cost={COSTS[option]} />
-              </button>
-            ))}
-            <button
-              type="button"
-              title={`${view.deckLeft} left`}
-              disabled={!canAct || !isBuilding || !view.canBuyCard}
-              onClick={() => send({ type: 'buy' })}
-            >
-              <span>Development card</span>
-              <Cost cost={CARD_COST} />
-            </button>
-            <button
-              type="button"
-              className="sfb-trade"
-              aria-pressed={isTrading}
-              disabled={!canAct || !isBuilding}
-              onClick={() => open({ trade: true })}
-            >
-              Trade
-            </button>
-            {isMyTurn && phase.name === 'rolling' && (
-              <button
-                type="button"
-                className="sfb-main"
-                disabled={!canAct}
-                onClick={() => send({ type: 'roll' })}
-              >
-                Roll the dice
-              </button>
-            )}
-            {isRobbing && hasMerchant && moving && targets.length > 0 && (
-              <button
-                type="button"
-                className="sfb-main"
-                onClick={() => {
-                  setTarget(null);
-                  setKnightMoves(moving === 'robber' ? 'merchant' : 'robber');
-                }}
-              >
-                Move the {moving === 'robber' ? 'Merchant' : 'robber'} instead
-              </button>
-            )}
-            {isMyTurn && phase.name === 'building' && (
-              <button
-                type="button"
-                className="sfb-main"
-                disabled={!canAct || Boolean(offer)}
-                onClick={() => send({ type: 'end' })}
-              >
-                End turn
-              </button>
-            )}
-          </div>
-        </section>
+      {draft && (
+        <TradeRow
+          view={view}
+          seat={seat}
+          terms={draft}
+          canAct={canAct}
+          onChange={setDraft}
+          onClose={() => open({})}
+          {...(isCountering
+            ? {
+                onSuggest: () =>
+                  send({
+                    type: 'reply',
+                    offer: countering as number,
+                    reply: { type: 'counter', terms: flip(draft) },
+                  }),
+              }
+            : {
+                // It stays open, because players often want to make several offers.
+                onOffer:
+                  offers.length < MOST_OFFERS
+                    ? () => {
+                        setDraft(NO_TERMS);
+                        play({ type: 'offer', terms: draft });
+                      }
+                    : undefined,
+                onBank: () => {
+                  setDraft(NO_TERMS);
+                  play({ type: 'trade', terms: draft });
+                },
+              })}
+        />
+      )}
+      <div className="sfb-side-bar">
+        <PlayerCards
+          view={view}
+          seat={seat}
+          players={players}
+          pictures={pictures}
+          freshRoll={freshRoll}
+          lit={seatInNews(news)}
+          onBlock={
+            seat !== SPECTATOR && canAct
+              ? (other, isBlocked) => play({ type: 'block', seat: other, isBlocked })
+              : undefined
+          }
+        />
+        <Bank view={view} />
       </div>
+
+      {seat !== SPECTATOR && (
+        <div className="sfb-bar">
+          <section aria-label="Your cards">
+            <h3>Your cards</h3>
+            <ul className="sfb-hand">
+              {RESOURCES.map((resource) => {
+                const gain = freshRoll?.gains[seat]?.[resource];
+                const { left, button } = giving(resource);
+                return (
+                  <li
+                    key={gain ? `${resource} ${freshRoll?.id}` : resource}
+                    className={left === 0 ? 'sfb-none' : undefined}
+                    data-gain={gain ? `+${gain}` : undefined}
+                  >
+                    <Kind count={left} name={resource}>
+                      <ResourceFace resource={resource} />
+                    </Kind>
+                    {button}
+                  </li>
+                );
+              })}
+              {view.rules?.catchUp && (
+                <li className={giving('token').left > 0 ? undefined : 'sfb-none'}>
+                  <Kind count={giving('token').left} name="tokens">
+                    <ResourceFace resource="token" />
+                  </Kind>
+                  {giving('token').button}
+                </li>
+              )}
+            </ul>
+          </section>
+          <HeldCards view={view} open={openCard} onOpen={(card) => open({ card })} />
+          <section aria-label="Actions" className="sfb-actions">
+            <h3>Actions</h3>
+            <div>
+              {BUILDABLE.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={piece === option}
+                  disabled={!canAct || !isBuilding || spots[option].length === 0}
+                  onClick={() => open({ piece: option })}
+                >
+                  <span>{option}</span>
+                  <Cost cost={COSTS[option]} />
+                  <Left count={view.players[seat]?.left[option] ?? 0} />
+                </button>
+              ))}
+              <Tip text="A random card: a knight, a victory point, road building, year of plenty or monopoly.">
+                <button
+                  type="button"
+                  disabled={!canAct || !isBuilding || !view.canBuyCard}
+                  onClick={() => send({ type: 'buy' })}
+                >
+                  <span>Development card</span>
+                  <Cost cost={CARD_COST} />
+                  <Left count={view.deckLeft} />
+                </button>
+              </Tip>
+              <button
+                type="button"
+                className="sfb-trade"
+                aria-pressed={isBuilding && draft !== null}
+                disabled={!canAct || !isBuilding}
+                onClick={() => open({ trade: true })}
+              >
+                Trade
+              </button>
+              {isMyTurn && phase.name === 'rolling' && (
+                <button
+                  type="button"
+                  className="sfb-main sfb-roll"
+                  disabled={!canAct}
+                  onClick={() => send({ type: 'roll' })}
+                >
+                  <svg viewBox="0 0 34 16" aria-hidden="true">
+                    <rect x="1" y="1" width="14" height="14" rx="3" />
+                    <rect x="19" y="1" width="14" height="14" rx="3" />
+                    <path d="M5 5h0M11 11h0M8 8h0M23 5h0M29 5h0M23 11h0M29 11h0" />
+                  </svg>
+                  Roll the dice
+                </button>
+              )}
+              {isRobbing && hasMerchant && moving && targets.length > 0 && (
+                <button
+                  type="button"
+                  className="sfb-main"
+                  onClick={() => {
+                    setTarget(null);
+                    setKnightMoves(moving === 'robber' ? 'merchant' : 'robber');
+                  }}
+                >
+                  Move the {moving === 'robber' ? 'Merchant' : 'robber'} instead
+                </button>
+              )}
+              {isMyTurn && phase.name === 'building' && (
+                <button
+                  type="button"
+                  className="sfb-main"
+                  disabled={!canAct}
+                  onClick={() => send({ type: 'end' })}
+                >
+                  End turn
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Never more of anything than this player has. */
+function limitTo({ give, get }: Terms, owned: Goods): Terms {
+  const kept = GOODS.map((good) => [good, Math.min(give[good] ?? 0, owned[good] ?? 0)]);
+  return { give: Object.fromEntries(kept), get };
+}
+
+function GiveButton({ good, onGive }: { good: Good; onGive: (good: Good) => void }) {
+  return (
+    <button
+      type="button"
+      className="sfb-give"
+      aria-label={`Give 1 ${good}`}
+      onClick={() => onGive(good)}
+    />
   );
 }
 
@@ -353,6 +447,16 @@ function hintFor(
         ? 'Place your first settlement.'
         : 'Place your second settlement. It gives you a card from each hex it touches.';
   }
+}
+
+/** How many of a piece this player can still build, or how many cards the deck still has. */
+function Left({ count }: { count: number }) {
+  return (
+    <span className="sfb-left" title={`${count} left`}>
+      {count}
+      <span className="sfb-words"> left</span>
+    </span>
+  );
 }
 
 function Cost({ cost }: { cost: Partial<Hand> }) {

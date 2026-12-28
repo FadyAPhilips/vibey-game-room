@@ -44,6 +44,11 @@ export async function newPlayer(base: string, name: string) {
     cookie,
     get: (path: string) => get(`/rooms${path}`),
     post: (path: string, body?: unknown) => post(`/rooms${path}`, body),
+    /** Joins a room, ready to play. */
+    async enter(code: string) {
+      await post(`/rooms/${code}/join`);
+      return post(`/rooms/${code}/ready`, { ready: true });
+    },
     setPicture: (picture: unknown) => post('/players/picture', { picture }),
     setPhoto: (photo: Uint8Array<ArrayBuffer>) =>
       fetch(`${base}/api/players/photo`, {
@@ -61,7 +66,7 @@ export async function newPlayer(base: string, name: string) {
       get: (path = '') => get(`/creations${path}`),
       post: (path: string, body?: unknown) => post(`/creations${path}`, body),
     },
-    async watch(code: string, server = base) {
+    async watch(code: string, server = base, how: 'watch' | 'spectate' = 'watch') {
       const socket: Socket<ServerToClient, ClientToServer> = io(server, {
         transports: ['websocket'],
         forceNew: true,
@@ -86,8 +91,11 @@ export async function newPlayer(base: string, name: string) {
       socket.on('removed', () => {
         watcher.removed = true;
       });
-      watcher.allowed = await socket.timeout(3000).emitWithAck('watch', code);
+      watcher.allowed = await socket.timeout(3000).emitWithAck(how, code);
       return watcher;
+    },
+    spectate(code: string, server = base) {
+      return this.watch(code, server, 'spectate');
     },
   };
 }

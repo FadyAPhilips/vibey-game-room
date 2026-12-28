@@ -1,15 +1,20 @@
 import type { ClientToServer, ServerToClient } from '@vibey/protocol';
 import type { Server } from 'socket.io';
 import { Refusal } from '../http.ts';
-import type { Presence } from './presence.ts';
+import { Presence } from './presence.ts';
 import type { RoomStore } from './store.ts';
 
 export interface SocketData {
   userId: string;
   watching?: string;
+  /** Whether they only watch the match there. */
+  isSpectator?: boolean;
 }
 
 export type LiveServer = Server<ClientToServer, ServerToClient, Record<string, never>, SocketData>;
+
+/** Every one of them is sent every move, which counts towards what we can send in a month. */
+const MOST_SPECTATORS = 10;
 
 type RoomAction = (code: string) => Promise<boolean>;
 
@@ -25,14 +30,21 @@ export function createLiveRooms(
   /** Turn timers. */
   const clocks = new Map<string, NodeJS.Timeout>();
   const running = new Set<Promise<void>>();
+  /** Kept apart, because people watching don't keep a room or a match going. */
+  const spectating = new Presence();
   let closing = false;
 
   async function send(code: string) {
     try {
-      const view = await store.open(code);
+      const watching = spectating.usersIn(code);
+      const view = await store.open(code, watching);
       const members = new Set(view.players.map((player) => player.id));
       for (const socket of await io.in(code).fetchSockets()) {
-        if (members.has(socket.data.userId)) socket.emit('room', view.viewFor(socket.data.userId));
+        const { userId, isSpectator } = socket.data;
+        // They arrived while this was being prepared. An update of their own comes next.
+        if (isSpectator && !watching.includes(userId)) continue;
+        const mayWatch = isSpectator && view.spectators.some(({ id }) => id === userId);
+        if (members.has(userId) || mayWatch) socket.emit('room', view.viewFor(userId));
         else {
           socket.emit('removed');
           socket.disconnect();
@@ -133,40 +145,65 @@ export function createLiveRooms(
     }
   }
 
+  async function check(code: string, isAllowed: () => Promise<boolean>) {
+    try {
+      return await isAllowed();
+    } catch (error) {
+      if (!(error instanceof Refusal)) console.error(`Could not open room ${code}`, error);
+      return false;
+    }
+  }
+  const isPlayer = (code: string, userId: string) =>
+    check(code, async () => {
+      const { players } = await store.get(code, userId);
+      return players.some(({ id }) => id === userId);
+    });
+  const canSpectate = (code: string, userId: string) =>
+    check(code, async () => {
+      const { spectators } = await store.open(code, [userId]);
+      return spectators.length > 0;
+    });
+
+  function hasSpace(code: string, userId: string) {
+    const already = spectating.usersIn(code);
+    return already.length < MOST_SPECTATORS || already.includes(userId);
+  }
+
   io.on('connection', (socket) => {
     const stopWatching = () => {
       const code = socket.data.watching;
       if (!code) return;
       socket.data.watching = undefined;
-      presence.remove(code, socket.data.userId);
+      (socket.data.isSpectator ? spectating : presence).remove(code, socket.data.userId);
       publish(code);
     };
 
-    socket.on('watch', async (code, answer) => {
+    async function openRoom(code: unknown, answer: unknown, isSpectator: boolean) {
       if (typeof code !== 'string' || typeof answer !== 'function') return;
       if (socket.data.watching) return answer(false);
       const { userId } = socket.data;
-      // Claimed before the check below, so a second "watch" cannot slip in meanwhile.
+      // Claimed before the check below, so a second request cannot slip in meanwhile.
       socket.data.watching = code;
-      let isMember = false;
-      try {
-        const view = await store.get(code, userId);
-        isMember = view.players.some((player) => player.id === userId);
-      } catch (error) {
-        if (!(error instanceof Refusal)) console.error(`Could not open room ${code}`, error);
-      }
-      if (!isMember || !socket.connected) {
+      socket.data.isSpectator = isSpectator;
+      const isAllowed = await (isSpectator ? canSpectate(code, userId) : isPlayer(code, userId));
+      // Checked last, so that people who arrive together can't all take the same place.
+      const fits = !isSpectator || hasSpace(code, userId);
+      if (!isAllowed || !fits || !socket.connected) {
         socket.data.watching = undefined;
         return answer(false);
       }
-      presence.add(code, userId);
-      store.markUsed([code]).catch((error) => console.error(`Could not mark ${code}`, error));
+      (isSpectator ? spectating : presence).add(code, userId);
+      if (!isSpectator) {
+        store.markUsed([code]).catch((error) => console.error(`Could not mark ${code}`, error));
+      }
       socket.on('disconnect', stopWatching);
       await socket.join(code);
       answer(true);
-      // This checks membership again, in case the player was removed a moment ago.
+      // This checks again, in case the player was removed a moment ago.
       publish(code);
-    });
+    }
+    socket.on('watch', (code, answer) => openRoom(code, answer, false));
+    socket.on('spectate', (code, answer) => openRoom(code, answer, true));
   });
 
   return {

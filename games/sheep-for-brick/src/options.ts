@@ -25,6 +25,15 @@ export const OPTIONS: GameOption[] = [
     max: 15,
   },
   {
+    id: 'discardLimit',
+    type: 'number',
+    name: 'Card limit',
+    description: 'On a 7, anyone holding more cards than this discards half of them.',
+    default: 7,
+    min: 5,
+    max: 20,
+  },
+  {
     id: 'gentleStart',
     type: 'switch',
     name: 'Gentle start',
@@ -78,7 +87,7 @@ export const OPTIONS: GameOption[] = [
     type: 'choice',
     name: 'The Rogue',
     description:
-      'A second robber that hops to a random hex and blocks it. Each time, a random player loses a card to the bank.',
+      'A second robber that hops to a random hex and blocks it. Each time, a random player beside it loses a card to the bank.',
     default: 0,
     choices: [
       { value: 0, label: 'Off' },
@@ -92,7 +101,7 @@ export const OPTIONS: GameOption[] = [
     type: 'switch',
     name: 'The Merchant',
     description:
-      'A knight can move the Merchant instead of the robber. Everyone beside its hex chooses which resources they get from it.',
+      'It starts on the desert, and a knight can move it instead of the robber. Everyone beside its hex chooses which resources they get from it.',
     default: false,
   },
   {
@@ -121,6 +130,8 @@ export const OPTIONS: GameOption[] = [
 ];
 
 export interface HouseRules {
+  /** Missing in matches from before it could be chosen. */
+  discardLimit?: number;
   gentleStart: boolean;
   fairDice: boolean;
   protectTrailing: boolean;
@@ -137,6 +148,7 @@ export interface HouseRules {
 const ROGUE_PACES: (RoguePace | null)[] = [null, 'seven', 'round', 'roll'];
 
 export const houseRulesFrom = (options: Options): HouseRules => ({
+  discardLimit: Number(options.discardLimit),
   gentleStart: options.gentleStart === true,
   fairDice: options.fairDice === true,
   protectTrailing: options.protectTrailing === true,

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openTable, press, startMatch } from './players.ts';
+import { begin, openTable, press, startMatch } from './players.ts';
 
 const square = (page: Page, cell: number, mark: string) =>
   page.getByRole('button', {
@@ -36,10 +36,10 @@ test('two players meet through an invite link and play to a win', async ({ brows
   await press(ben, 'Look at the board');
   await expect(square(ben, 0, 'X')).toBeVisible();
   await press(ben, 'Play again');
-  await expect(ben.getByText('Waiting for the host to start.')).toBeVisible();
+  await expect(ben.getByRole('button', { name: 'Ready', exact: true })).toBeVisible();
   await ben.reload();
-  await expect(ben.getByText('Waiting for the host to start.')).toBeVisible();
-  await press(ana, 'Start match');
+  await expect(ben.getByRole('button', { name: 'Ready', exact: true })).toBeVisible();
+  await begin([ana, ben]);
   for (const page of [x, o]) await expect(square(page, 0, 'empty')).toBeVisible();
 });
 

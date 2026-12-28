@@ -1,0 +1,15 @@
+{
+  "name": "@vibey/trix",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui": "./src/Board.tsx"
+  },
+  "dependencies": {
+    "@vibey/avatars": "*",
+    "@vibey/engine": "*",
+    "react": "^19.3.1"
+  }
+}

@@ -38,6 +38,8 @@ const PLAYER_COLORS = [
 ];
 const BLACK = 4;
 export const colorOf = (seat: number) => PLAYER_COLORS[seat] ?? '#000';
+/** For text on a player's color. */
+export const inkOf = (seat: number) => ([1, 2, 5, 6].includes(seat) ? '#26221c' : '#ffffff');
 /** What a player's pieces are outlined with. Black pieces need a light line to show their shape. */
 export const outlineOf = (seat: number) => (seat === BLACK ? '#e9e0cf' : '#3a2a1e');
 

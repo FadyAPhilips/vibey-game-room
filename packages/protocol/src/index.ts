@@ -11,6 +11,8 @@ export interface Person {
 
 export interface RoomPlayer extends Person {
   online: boolean;
+  /** Whether they said they are ready for the next match. The host shows it by starting. */
+  ready: boolean;
 }
 
 /** Something a player made for a game, such as a map. */
@@ -28,6 +30,10 @@ export interface RoomView {
   gameId: string;
   hostId: string;
   isPublic: boolean;
+  /** Whether the host lets people watch. Not every game can be watched. */
+  allowSpectators: boolean;
+  /** Who is watching now. Always empty in lists of rooms. */
+  spectators: Person[];
   /** These can depend on the options. */
   minPlayers: number;
   maxPlayers: number;
@@ -39,7 +45,7 @@ export interface RoomView {
   paused: boolean;
   /** In the order they joined. */
   players: RoomPlayer[];
-  /** The current or latest match, as this player may see it. Left out for anyone not in it. */
+  /** The current or latest match, as this player may see it. Left out for anyone who is neither in it nor watching. */
   match?: MatchView;
 }
 
@@ -47,7 +53,7 @@ export interface MatchView {
   id: string;
   /** Everyone in the match, by seat. */
   players: Person[];
-  /** The seat of the player receiving this. */
+  /** The seat of the player receiving this, or SPECTATOR for someone watching. */
   seat: number;
   /** Seats that may act now. Empty while paused and once the match has ended. */
   active: number[];
@@ -75,6 +81,8 @@ export interface RoomLists {
   mine: RoomView[];
   /** Public rooms with space and someone in them. */
   open: RoomView[];
+  /** Public rooms with a match that this player can watch. */
+  watchable: RoomView[];
 }
 
 /** How the player reading this stands with someone. */
@@ -152,11 +160,13 @@ export interface ServerToClient {
   friends: () => void;
   /** The latest state of the room being watched. */
   room: (room: RoomView) => void;
-  /** The player is no longer in the room. */
+  /** The player is no longer in the room, or may no longer watch it. */
   removed: () => void;
 }
 
 export interface ClientToServer {
   /** Start receiving updates for a room the player has joined. Answers false if refused. */
   watch: (code: string, answer: (ok: boolean) => void) => void;
+  /** The same for someone who only watches the match. */
+  spectate: (code: string, answer: (ok: boolean) => void) => void;
 }

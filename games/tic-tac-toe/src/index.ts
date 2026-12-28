@@ -45,6 +45,7 @@ export const ticTacToe: Game<State, Move, View> = {
   description: 'Three in a row. Our test game for online play.',
   minPlayers: 2,
   maxPlayers: 2,
+  spectators: true,
   version: 1,
   setup: () => ({ cells: Array(9).fill(null) }),
   active: (state) =>
