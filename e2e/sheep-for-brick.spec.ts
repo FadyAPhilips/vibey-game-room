@@ -1,6 +1,14 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { State } from '../games/sheep-for-brick/src/index.ts';
-import { editMatch, openTable, press, setTimeLeft, startMatch, startTable } from './players.ts';
+import {
+  begin,
+  editMatch,
+  openTable,
+  press,
+  setTimeLeft,
+  startMatch,
+  startTable,
+} from './players.ts';
 
 const spots = (page: Page, piece: string) =>
   page.getByRole('button', { name: new RegExp(`^Build ${piece} `) });
@@ -202,7 +210,7 @@ test('development cards are bought, played and win the game', async ({ browser }
   await expect(second.getByText('played year of plenty and got 2 ore.')).toBeVisible();
 
   await first.getByRole('button', { name: /^Development card/ }).click();
-  await expect(points(first, '3/5')).toBeVisible();
+  await expect(points(first, '3(2)/5')).toBeVisible();
   // The second player can't tell that the new card is a point.
   await expect(points(second, '2/5')).toHaveCount(2);
 
@@ -328,7 +336,7 @@ test('the host sets up the game, and the rules apply to the match', async ({ bro
   await ana.reload();
   await expect(ana.getByRole('switch', { name: 'Catch-up tokens' })).toBeChecked();
 
-  await press(ana, 'Start match');
+  await begin(pages);
   for (const page of pages) await expect(points(page, '0/11')).toHaveCount(2);
   // The rules can be read during the match, but not changed.
   await press(ana, 'Rules');
@@ -371,7 +379,7 @@ test('the turn timer counts down, stops while paused, and ends the turn', async 
   await expect(ben.getByRole('listitem').filter({ hasText: 'Turn timer' })).toContainText(
     '1 minute',
   );
-  await press(ana, 'Start match');
+  await begin(pages);
   for (const page of pages) await expect(page.getByRole('timer')).toHaveText(/^0:5\d$/);
 
   await press(ana, 'Pause game');
@@ -421,7 +429,7 @@ test('the host picks a map, which sets how many can play', async ({ browser }) =
   await expect(ana.getByText('That only fits 4 players, and 5 are here.')).toBeVisible();
   await expect(ana.getByRole('heading', { name: 'Expanded map' })).toBeVisible();
 
-  await press(ana, 'Start match');
+  await begin(pages);
   for (const page of pages) await expect(points(page, '0/10')).toHaveCount(5);
   const counts = await Promise.all(pages.map((page) => spots(page, 'settlement').count()));
   expect(counts.sort()).toEqual([0, 0, 0, 0, 80]);
@@ -431,7 +439,7 @@ test('nothing covers the places to build on a map that fills the corner', async 
   const { pages } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben'], (host) =>
     host.getByRole('combobox', { name: 'Map' }).selectOption({ label: 'Islands (2–4 players)' }),
   );
-  await press(pages[0] as Page, 'Start match');
+  await begin(pages);
   const counts = await Promise.all(
     pages.map(async (page) => {
       await expect(points(page, '0/10')).toHaveCount(2);
@@ -507,7 +515,7 @@ test('a player draws a map, saves it and hosts a game on it', async ({ browser }
     await expect(host.getByRole('heading', { name: 'Two rows' })).toBeVisible();
   });
   await expect((pages[1] as Page).getByRole('heading', { name: 'Two rows' })).toBeVisible();
-  await press(pages[0] as Page, 'Start match');
+  await begin(pages);
   const counts = await Promise.all(
     pages.map(async (page) => {
       await expect(points(page, '0/10')).toHaveCount(2);
@@ -529,7 +537,7 @@ test('fog hides the map until someone builds, and chaos moves the numbers', asyn
     await expect(chaos).toBeChecked();
   });
   const [ana, ben] = pages as [Page, Page];
-  await press(ana, 'Start match');
+  await begin(pages);
   const unknown = (page: Page) => page.locator('.sfb-unknown');
   for (const page of pages) await expect(unknown(page)).toHaveCount(19);
 
@@ -569,7 +577,7 @@ test('a knight moves the Merchant, and the king needs a clear lead for a round',
     },
   );
   const [ana, ben] = pages as [Page, Page];
-  await press(ana, 'Start match');
+  await begin(pages);
   await expect(points(ana, '0/10')).toHaveCount(2);
   const turn = ana.getByRole('status').filter({ hasText: /^(Your turn|Waiting for Ben)$/ });
   await expect(turn).toBeVisible();
@@ -591,7 +599,8 @@ test('a knight moves the Merchant, and the king needs a clear lead for a round',
   await expect(robberSpots(first)).toHaveCount(18);
   await press(first, 'Move the Merchant instead');
   const merchantSpots = first.getByRole('button', { name: /^Move the merchant to / });
-  await expect(merchantSpots).toHaveCount(19);
+  // Everywhere but the desert, where it starts.
+  await expect(merchantSpots).toHaveCount(18);
   await merchantSpots.first().click();
   await expect(second.getByText(/^(Ana|Ben) moved the Merchant\.$/).first()).toBeVisible();
   await expect(second.locator('.sfb-merchant')).toBeAttached();

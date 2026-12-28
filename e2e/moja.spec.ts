@@ -1,6 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Card, State } from '../games/moja/src/index.ts';
-import { editMatch, openTable, press, setTimeLeft, startMatch, startTable } from './players.ts';
+import {
+  begin,
+  editMatch,
+  openTable,
+  press,
+  setTimeLeft,
+  startMatch,
+  startTable,
+} from './players.ts';
 
 const hand = (page: Page) => page.getByRole('region', { name: 'Your cards' });
 const inHand = (page: Page, name: string) =>
@@ -163,7 +171,7 @@ test('the host adds special cards, which explain themselves when played', async 
       await expect(option).toBeChecked();
     }
   });
-  await press(pages[0] as Page, 'Start match');
+  await begin(pages);
   await expect(hand(pages[0] as Page).getByRole('listitem')).toHaveCount(7);
   const special = (n: number, face: Card['face']): Card => ({ id: 2000 + n, color: null, face });
   await editMatch<State>(link, (state) => {
@@ -203,7 +211,7 @@ test('someone who runs out of time draws, and the next turn gets the full time',
   const { pages, link } = await openTable(browser, 'moja', ['Ana', 'Ben']);
   const [ana, ben] = pages as [Page, Page];
   await ana.getByRole('combobox', { name: 'Turn timer' }).selectOption('30 seconds');
-  await press(ana, 'Start match');
+  await begin(pages);
   for (const page of pages) await expect(page.getByRole('timer')).toHaveText(/^0:(30|2\d)$/);
 
   await setTimeLeft(link, 1500);
@@ -272,7 +280,7 @@ test('a match to points goes on until someone reaches the limit and loses', asyn
   const { pages, link } = await openTable(browser, 'moja', ['Ana', 'Ben']);
   const host = pages[0] as Page;
   await host.getByRole('combobox', { name: 'Match length' }).selectOption('100 points');
-  await press(host, 'Start match');
+  await begin(pages);
   for (const page of pages) await expect(hand(page).getByRole('listitem')).toHaveCount(7);
   const id = (id: number, color: Card['color'], face: Card['face']): Card => ({ id, color, face });
   /** Leaves the first player with one card to play, and the other with a wild and a skip. */

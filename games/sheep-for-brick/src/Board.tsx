@@ -1,9 +1,10 @@
 import { type BoardProps, SPECTATOR } from '@vibey/engine';
 import { type ReactNode, useState } from 'react';
 import { Icon } from './art.tsx';
+import { Bank } from './Bank.tsx';
 import './board.css';
 import { ResourceFace } from './CardFace.tsx';
-import { CardDetails, HeldCards, Kind, TakeForm } from './CardPanel.tsx';
+import { CardDetails, HeldCards, Kind, TakeForm, Tip } from './CardPanel.tsx';
 import { CARD_COST, type Card } from './cards.ts';
 import { DiceRoll } from './DiceRoll.tsx';
 import { lastRoll, useRoll, useSounds } from './feedback.ts';
@@ -218,13 +219,16 @@ export function Board(props: Props) {
         </div>
         {panel()}
       </div>
-      <PlayerCards
-        view={view}
-        seat={seat}
-        players={players}
-        pictures={pictures}
-        freshRoll={freshRoll}
-      />
+      <div className="sfb-side-bar">
+        <PlayerCards
+          view={view}
+          seat={seat}
+          players={players}
+          pictures={pictures}
+          freshRoll={freshRoll}
+        />
+        <Bank view={view} />
+      </div>
 
       {seat !== SPECTATOR && (
         <div className="sfb-bar">
@@ -268,17 +272,20 @@ export function Board(props: Props) {
                 >
                   <span>{option}</span>
                   <Cost cost={COSTS[option]} />
+                  <Left count={view.players[seat]?.left[option] ?? 0} />
                 </button>
               ))}
-              <button
-                type="button"
-                title={`${view.deckLeft} left`}
-                disabled={!canAct || !isBuilding || !view.canBuyCard}
-                onClick={() => send({ type: 'buy' })}
-              >
-                <span>Development card</span>
-                <Cost cost={CARD_COST} />
-              </button>
+              <Tip text="A random card: a knight, a victory point, road building, year of plenty or monopoly.">
+                <button
+                  type="button"
+                  disabled={!canAct || !isBuilding || !view.canBuyCard}
+                  onClick={() => send({ type: 'buy' })}
+                >
+                  <span>Development card</span>
+                  <Cost cost={CARD_COST} />
+                  <Left count={view.deckLeft} />
+                </button>
+              </Tip>
               <button
                 type="button"
                 className="sfb-trade"
@@ -291,10 +298,15 @@ export function Board(props: Props) {
               {isMyTurn && phase.name === 'rolling' && (
                 <button
                   type="button"
-                  className="sfb-main"
+                  className="sfb-main sfb-roll"
                   disabled={!canAct}
                   onClick={() => send({ type: 'roll' })}
                 >
+                  <svg viewBox="0 0 34 16" aria-hidden="true">
+                    <rect x="1" y="1" width="14" height="14" rx="3" />
+                    <rect x="19" y="1" width="14" height="14" rx="3" />
+                    <path d="M5 5h0M11 11h0M8 8h0M23 5h0M29 5h0M23 11h0M29 11h0" />
+                  </svg>
                   Roll the dice
                 </button>
               )}
@@ -355,6 +367,16 @@ function hintFor(
         ? 'Place your first settlement.'
         : 'Place your second settlement. It gives you a card from each hex it touches.';
   }
+}
+
+/** How many of a piece this player can still build, or how many cards the deck still has. */
+function Left({ count }: { count: number }) {
+  return (
+    <span className="sfb-left" title={`${count} left`}>
+      {count}
+      <span className="sfb-words"> left</span>
+    </span>
+  );
 }
 
 function Cost({ cost }: { cost: Partial<Hand> }) {

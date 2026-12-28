@@ -57,6 +57,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       .select({
         room,
         userId: user.id,
+        ready: roomMember.ready,
         name: user.name,
         image: user.image,
         matchId: match.id,
@@ -96,7 +97,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       }
       const online = presence.isOnline(code, row.userId);
       const picture = pictureOf({ id: row.userId, image: row.image });
-      view.players.push({ id: row.userId, name: row.name, picture, online });
+      view.players.push({ id: row.userId, name: row.name, picture, online, ready: row.ready });
     }
     return [...views.values()];
   }
@@ -200,13 +201,17 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
 
   const currentMembers = (tx: Tx, code: string) =>
     tx
-      .select({ userId: roomMember.userId })
+      .select({ userId: roomMember.userId, ready: roomMember.ready })
       .from(roomMember)
       .where(and(eq(roomMember.roomCode, code), eq(roomMember.removed, false)))
       .orderBy(asc(roomMember.joinedAt), asc(roomMember.userId));
 
   const memberRow = (code: string, userId: string) =>
     and(eq(roomMember.roomCode, code), eq(roomMember.userId, userId));
+
+  /** Everyone has to say again that they are ready. */
+  const clearReady = (tx: Tx, code: string) =>
+    tx.update(roomMember).set({ ready: false }).where(eq(roomMember.roomCode, code));
 
   function requireHost(locked: { hostId: string }, userId: string) {
     if (locked.hostId !== userId) throw new Refusal(403, 'Only the host can do that.');
@@ -415,6 +420,19 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
           throw new Refusal(409, `That only fits ${max} players, and ${length} are here.`);
         }
         await tx.update(room).set({ options }).where(eq(room.code, code));
+        // They agreed to other rules.
+        await clearReady(tx, code);
+      }),
+
+    setReady: (code: string, userId: string, ready: boolean) =>
+      change(code, async (tx) => {
+        if (await currentMatch(tx, code)) throw new Refusal(409, 'The match has already started.');
+        const changed = await tx
+          .update(roomMember)
+          .set({ ready })
+          .where(and(memberRow(code, userId), eq(roomMember.removed, false)))
+          .returning();
+        if (changed.length === 0) throw new Refusal(403, "You aren't in this room.");
       }),
 
     removePlayer: (code: string, userId: string, otherId: string) =>
@@ -446,6 +464,10 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         if (members.length < min) {
           throw new Refusal(409, `This game needs at least ${min} players.`);
         }
+        if (members.some((member) => !member.ready && member.userId !== userId)) {
+          throw new Refusal(409, 'Not everyone is ready yet.');
+        }
+        await clearReady(tx, code);
         const state = game.setup(members.length, random, options);
         await tx.insert(match).values({
           id: randomUUID(),

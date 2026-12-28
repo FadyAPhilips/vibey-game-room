@@ -8,7 +8,7 @@ export type RoguePace = 'roll' | 'round' | 'seven';
 
 /**
  * Moves the Rogue to a random hex, where it blocks what the next rolls would give. It also takes a
- * random card from a random player anywhere, for the bank.
+ * random card for the bank from a random player beside that hex, if anyone there has cards.
  */
 export function moveRogue(state: State, random: Random) {
   if (isGentle(state)) return;
@@ -22,8 +22,8 @@ export function moveRogue(state: State, random: Random) {
   if (places.length === 0) return;
   state.rogue = places[random.int(places.length)] as number;
 
-  const victims = state.hands.flatMap((hand, seat) =>
-    countCards(hand) > 0 && !isProtected(state, seat) ? [seat] : [],
+  const victims = ownersBeside(state, state.rogue).filter(
+    (seat) => countCards(state.hands[seat] as Hand) > 0,
   );
   const victim = victims.length > 0 ? (victims[random.int(victims.length)] as number) : null;
   if (victim === null) {

@@ -131,6 +131,8 @@ export const roomMember = pgTable(
     joinedAt: time('joined_at').notNull().defaultNow(),
     /** Set when the host removes someone. The row stays so the invite link stops working for them. */
     removed: boolean('removed').notNull().default(false),
+    /** For the next match. */
+    ready: boolean('ready').notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.roomCode, table.userId] }),

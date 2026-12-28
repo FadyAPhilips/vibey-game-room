@@ -184,6 +184,8 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
     );
   }
 
+  const isReady = room.players.some(({ id, ready }) => id === userId && ready);
+  const unready = room.players.filter(({ id, ready }) => !ready && id !== room.hostId);
   const start = !room.playing && (
     <section className="strip">
       {missing > 0 ? (
@@ -191,11 +193,32 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
           Waiting for {missing} more {missing === 1 ? 'player' : 'players'}.
         </p>
       ) : isHost ? (
-        <button type="button" disabled={busy} onClick={() => run(() => rooms.start(code))}>
-          Start match
-        </button>
+        <>
+          <button
+            type="button"
+            disabled={busy || unready.length > 0}
+            onClick={() => run(() => rooms.start(code))}
+          >
+            Start match
+          </button>
+          <p>
+            {unready.length > 0
+              ? `Waiting for ${unready.map(({ name }) => name).join(', ')} to be ready.`
+              : 'Everyone is ready.'}
+          </p>
+        </>
       ) : (
-        <p>Waiting for the host to start.</p>
+        isReady && <p>Waiting for the host to start.</p>
+      )}
+      {!isHost && (
+        <button
+          type="button"
+          className={isReady ? 'quiet' : undefined}
+          disabled={busy}
+          onClick={() => run(() => rooms.setReady(code, !isReady))}
+        >
+          {isReady ? 'Not ready' : 'Ready'}
+        </button>
       )}
     </section>
   );

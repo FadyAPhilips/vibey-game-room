@@ -44,6 +44,11 @@ export async function newPlayer(base: string, name: string) {
     cookie,
     get: (path: string) => get(`/rooms${path}`),
     post: (path: string, body?: unknown) => post(`/rooms${path}`, body),
+    /** Joins a room, ready to play. */
+    async enter(code: string) {
+      await post(`/rooms/${code}/join`);
+      return post(`/rooms/${code}/ready`, { ready: true });
+    },
     setPicture: (picture: unknown) => post('/players/picture', { picture }),
     setPhoto: (photo: Uint8Array<ArrayBuffer>) =>
       fetch(`${base}/api/players/photo`, {

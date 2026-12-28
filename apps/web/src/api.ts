@@ -87,6 +87,7 @@ export const rooms = {
     request(`/rooms/${code}/options`, { id, value }),
   removePlayer: (code: string, playerId: string) => request(`/rooms/${code}/remove`, { playerId }),
   makeHost: (code: string, playerId: string) => request(`/rooms/${code}/host`, { playerId }),
+  setReady: (code: string, ready: boolean) => request(`/rooms/${code}/ready`, { ready }),
   start: (code: string) => request(`/rooms/${code}/start`, {}),
   pause: (code: string) => request(`/rooms/${code}/pause`, {}),
   resume: (code: string) => request(`/rooms/${code}/resume`, {}),

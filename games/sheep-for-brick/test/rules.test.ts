@@ -1413,6 +1413,9 @@ test('the Rogue moves at the chosen pace, and takes a card for the bank', () => 
   expect(none.rogue).toBeUndefined();
 
   const onSeven = rolling({ rogue: 1 });
+  // Someone lives beside every hex.
+  onSeven.buildings = onSeven.buildings.map((_, i) => ({ seat: i % 2, isCity: false }));
+  onSeven.target = 1000;
   expect(count(play(onSeven, { type: 'roll' }, seededDice(3, 3)))).toBe(0);
   // Ten cards each, so the 7 also makes people discard, counted after the Rogue took one.
   const seven = play(onSeven, { type: 'roll' }, seededDice(3, 4));
@@ -1435,6 +1438,50 @@ test('the Rogue moves at the chosen pace, and takes a card for the bank', () => 
     expect(every.rogue).not.toBe(before);
     every = play(every, { type: 'end' });
   }
+});
+
+test('the Rogue only takes from someone beside its hex', () => {
+  let robbed = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const state: State = { ...sandbox({ rogue: 3 }), phase: { name: 'rolling' } };
+    const { corner } = paidHex(state);
+    state.buildings[corner] = { seat: 1, isCity: false };
+    const next = play(state, { type: 'roll' }, seeded(seed));
+    const entry = next.log?.find(({ type }) => type === 'rogue');
+    const isBeside = layOut(state.hexes).corners[corner]?.hexes.includes(next.rogue as number);
+    expect(entry).toMatchObject({ victim: isBeside ? 1 : null });
+    if (isBeside) robbed++;
+  }
+  expect(robbed).toBeGreaterThan(0);
+  expect(robbed).toBeLessThan(60);
+});
+
+test('the Merchant starts on the desert, unless that would give it away', () => {
+  const state = start(2, 1, { merchant: true });
+  expect(state.hexes[state.merchant as number]?.terrain).toBe('desert');
+  expect(start(2, 1, { merchant: true, fog: 2 }).merchant).toBeNull();
+  expect(start(2, 1).merchant).toBeNull();
+});
+
+test('the host chooses how many cards are safe from a 7', () => {
+  const roll = (discardLimit: number) => {
+    const state: State = { ...sandbox({ discardLimit }), phase: { name: 'rolling' } };
+    state.hands = [
+      { wood: 9, brick: 0, sheep: 0, wheat: 0, ore: 0 },
+      { wood: 8, brick: 0, sheep: 0, wheat: 0, ore: 0 },
+    ];
+    return play(state, { type: 'roll' }, seededDice(3, 4)).phase;
+  };
+  expect(roll(7)).toEqual({ name: 'discarding', owed: [4, 4] });
+  expect(roll(8)).toEqual({ name: 'discarding', owed: [4, 0] });
+  expect(roll(9).name).toBe('robbing');
+});
+
+test('a player sees their own points and what the others see', () => {
+  const state = sandbox();
+  (state.cards as Cards).held[0] = [{ card: 'point', isNew: true }];
+  expect(game.viewFor(state, 0).players[0]).toMatchObject({ points: 1, shownPoints: 0 });
+  expect(game.viewFor(state, 1).players[0]).toMatchObject({ points: 0, shownPoints: 0 });
 });
 
 test('the Rogue blocks its hex, and leaves protected players and a gentle start alone', () => {
@@ -1479,7 +1526,9 @@ test('a knight moves the robber or the Merchant, but a 7 only the robber', () =>
   const played = play(state, { type: 'play', card: 'knight' });
   const view = game.viewFor(played, 0);
   expect(view.targets).toHaveLength(18);
-  expect(view.merchantSpots).toHaveLength(19);
+  // Both start on the desert.
+  expect(state.merchant).toBe(state.robber);
+  expect(view.merchantSpots).toHaveLength(18);
   expect(game.viewFor(played, 1).merchantSpots).toEqual([]);
   const moved = play(played, { type: 'merchant', hex: 4 });
   expect(moved).toMatchObject({ merchant: 4, robber: state.robber, phase: { name: 'building' } });

@@ -56,10 +56,16 @@ export async function openTable(
   return { pages, link };
 }
 
+/** Everyone says they are ready, and then the host starts the match. */
+export async function begin([host, ...others]: Page[]) {
+  for (const page of others) await press(page, 'Ready');
+  await press(host as Page, 'Start match');
+}
+
 /** Opens a table, and the host starts a match with the usual rules. */
 export async function startTable(browser: Browser, gameId: string, names: string[]) {
   const table = await openTable(browser, gameId, names);
-  await press(table.pages[0] as Page, 'Start match');
+  await begin(table.pages);
   return table;
 }
 

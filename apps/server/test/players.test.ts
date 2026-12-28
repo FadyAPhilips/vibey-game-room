@@ -56,7 +56,7 @@ const friendsOf = (player: Player) => read<FriendsView>(player.friends.get());
 
 async function openRoom(host: Player, others: Player[], gameId = 'tic-tac-toe') {
   const { code } = await read<RoomView>(host.post('', { gameId, isPublic: false }));
-  for (const player of others) expect((await player.post(`/${code}/join`)).status).toBe(200);
+  for (const player of others) expect((await player.enter(code)).status).toBe(200);
   return code;
 }
 async function start(host: Player, code: string) {
@@ -67,6 +67,7 @@ async function start(host: Player, code: string) {
 }
 /** The first seat wins with a row. Returns the winner and the loser. */
 async function playToEnd(host: Player, other: Player, code: string) {
+  await other.enter(code);
   const { id, players } = await start(host, code);
   const seated = players.map((p) => (p.id === host.id ? host : other)) as [Player, Player];
   for (const [turn, cell] of [0, 3, 1, 4, 2].entries()) {

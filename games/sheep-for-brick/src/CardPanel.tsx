@@ -39,6 +39,24 @@ export function Kind({
   );
 }
 
+/** Explains something when someone points at it, for those who have a mouse. */
+export function Tip({ text, children }: { text: string; children: ReactNode }) {
+  return (
+    <span className="sfb-tipped">
+      {children}
+      <span role="tooltip" className="sfb-tip">
+        {text}
+      </span>
+    </span>
+  );
+}
+
+/** What a card does under the rules of this match. */
+const effectOf = (card: Card, { rules }: View) =>
+  card === 'knight' && rules?.merchant
+    ? 'Move the robber and steal a card, or move the Merchant.'
+    : CARDS[card].effect;
+
 /** The player's own development cards. Choosing one opens its details. */
 export function HeldCards({
   view,
@@ -59,17 +77,18 @@ export function HeldCards({
       <div className="sfb-held">
         {kinds.length === 0 && <p>No development cards yet</p>}
         {kinds.map(({ card, count }) => (
-          <button
-            key={card}
-            type="button"
-            aria-label={`${CARDS[card].name}: ${count}`}
-            aria-pressed={open === card}
-            onClick={() => onOpen(card)}
-          >
-            <Kind count={count} name={CARDS[card].name}>
-              <DevelopmentFace card={card} />
-            </Kind>
-          </button>
+          <Tip key={card} text={effectOf(card, view)}>
+            <button
+              type="button"
+              aria-label={`${CARDS[card].name}: ${count}`}
+              aria-pressed={open === card}
+              onClick={() => onOpen(card)}
+            >
+              <Kind count={count} name={CARDS[card].name}>
+                <DevelopmentFace card={card} />
+              </Kind>
+            </button>
+          </Tip>
         ))}
       </div>
     </section>
@@ -102,11 +121,7 @@ export function CardDetails({
   return (
     <section aria-label={CARDS[card].name} className="sfb-panel">
       <h3>{CARDS[card].name}</h3>
-      <p>
-        {card === 'knight' && view.rules?.merchant
-          ? 'Move the robber and steal a card, or move the Merchant.'
-          : CARDS[card].effect}
-      </p>
+      <p>{effectOf(card, view)}</p>
       {card !== 'point' && !canPlay && (
         <p>
           {isWaiting
