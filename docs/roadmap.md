@@ -107,10 +107,10 @@ The rules are in the [spec](games/sheep-for-brick.md).
 
 ## 7. Second game: Moja
 
-The draft rules are in the [spec](games/moja.md).
+The rules are in the [spec](games/moja.md).
 
 - [x] Choose our own name and house rules
-- [ ] Agree the lines marked as proposed in the spec
+- [x] Agree the rules
 - [x] Let a game say whose turn it is, separately from who may act
 - [x] Rules and a plain board: the first playable version
 - [x] Calling "Moja!" and catching
