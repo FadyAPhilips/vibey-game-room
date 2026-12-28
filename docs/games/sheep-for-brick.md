@@ -163,7 +163,10 @@ Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes
 
 - Only the two players involved see which card was stolen.
 - Nobody sees the order of the development deck, or of the dice deck if fairer dice is on.
-- The game log shows what each player gained from rolls and trades, because everyone could see it happen.
+- The game log shows what each player gained from rolls and trades, because everyone could see it happen. It uses pictures, and only things no picture explains well are written out. Screen readers get sentences.
+- Each player's panel, and their name wherever it appears, has the color of their pieces.
+- A banner announces the longest road, the largest army and robberies, one after another, without blocking anything. The stolen card flies from the victim to the thief, or into the sea for the Rogue. Only those two see which card a player stole.
+- The end of a match shows how often each number was rolled, and each player's cards from rolls, trades, thefts and cards missed because of a blocked hex.
 
 ## House rules
 

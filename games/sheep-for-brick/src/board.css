@@ -305,6 +305,81 @@
     transition: none !important;
   }
 }
+.sfb-tag {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 8rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.35rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.sfb-figure {
+  flex: none;
+  width: 1.4rem;
+  height: 1.5rem;
+}
+.sfb-hidden-card {
+  display: inline-grid;
+  place-items: center;
+  width: 1.2rem;
+  height: 1.5rem;
+  border: 2px solid #8a6337;
+  border-radius: 0.25rem;
+  background: #fff6df;
+  color: var(--ink);
+  font-weight: 700;
+}
+/* News, across the middle of the island. */
+.sfb-banner {
+  position: absolute;
+  top: 38%;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.sfb-banner > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  background: rgb(23 57 47 / 94%);
+  font-size: 1.4rem;
+  animation: sfb-announce 0.45s ease-out;
+}
+.sfb-banner :is(.sfb-sign, .sfb-figure) {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+@keyframes sfb-announce {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.sfb-flying {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 3.2rem;
+  border: 2px solid #8a6337;
+  border-radius: 0.4rem;
+  background: #fff6df;
+  opacity: 0;
+  pointer-events: none;
+}
+.sfb-flying .sfb-hidden-card {
+  border: 0;
+}
 /* Clicks go through to the board behind it. */
 .sfb-status {
   position: absolute;
@@ -422,6 +497,35 @@
   background: #122d25;
   font-size: 0.85rem;
 }
+.sfb-log li {
+  position: relative;
+}
+.sfb-pictures {
+  display: grid;
+  gap: 0.25rem;
+}
+.sfb-pictures > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.sfb-pictures > .sfb-got {
+  padding-left: 0.6rem;
+}
+.sfb-pictures strong {
+  font-size: 0.95rem;
+}
+.sfb-found {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+.sfb-found .sfb-scene {
+  width: 1.4rem;
+  height: 1.5rem;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
 .sfb-log ol {
   display: flex;
   flex-direction: column-reverse;
@@ -451,12 +555,31 @@
   display: grid;
   gap: 0.5rem;
   padding: 0.6rem 0.7rem;
-  border: 2px solid transparent;
   border-radius: 0.6rem;
-  background: var(--felt-light);
 }
+/* With a gap, so it also shows around a white panel. */
 .sfb-players .sfb-turn {
-  border-color: var(--accent);
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.sfb-turn-sign {
+  position: absolute;
+  top: -0.45rem;
+  left: -0.45rem;
+  display: grid;
+  padding: 0.12rem;
+  border-radius: 0.3rem;
+  background: #fff;
+  color: #26221c;
+}
+.sfb-lit {
+  animation: sfb-lit 0.45s ease-in-out 4 alternate;
+}
+@keyframes sfb-lit {
+  to {
+    transform: scale(1.04);
+    filter: brightness(1.35);
+  }
 }
 .sfb-name {
   display: flex;
@@ -484,7 +607,9 @@
   gap: 0.25rem;
   font-size: 0.9rem;
 }
-.sfb-stat svg {
+/* A small drawn sign, in the color of the text around it. */
+.sfb-sign {
+  flex: none;
   width: 1.15rem;
   height: 1.15rem;
   fill: none;
@@ -494,7 +619,10 @@
   stroke-linejoin: round;
 }
 .sfb-award {
-  color: var(--accent);
+  padding: 0 0.3rem;
+  border-radius: 0.3rem;
+  background: #26221c;
+  color: #ffd257;
   font-weight: 700;
 }
 
@@ -986,6 +1114,71 @@
   background: none;
 }
 
+.sfb-pictures .sfb-face {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+/* On the screen that says who won. */
+.sfb-summary {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.sfb-summary :is(h3, ol) {
+  margin: 0;
+}
+.sfb-chart {
+  display: grid;
+  grid-template-columns: repeat(11, 1fr);
+  gap: 0.35rem;
+  align-items: end;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.sfb-chart li {
+  position: relative;
+  display: grid;
+}
+.sfb-column {
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+.sfb-total {
+  border-top: 1px solid rgb(255 255 255 / 50%);
+}
+.sfb-table {
+  overflow-x: auto;
+}
+.sfb-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  text-align: center;
+}
+.sfb-table tbody tr {
+  border-top: 1px solid rgb(255 255 255 / 20%);
+}
+.sfb-table :is(td, th) {
+  padding: 0.3rem 0.2rem;
+}
+.sfb-table tbody th {
+  font-weight: 400;
+  text-align: left;
+}
+.sfb-table tbody svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  vertical-align: middle;
+}
+.sfb-table .sfb-tag {
+  max-width: 5rem;
+}
+.sfb-most {
+  color: #ffd257;
+  font-weight: 700;
+}
+
 /* On small screens the game fills the screen: players on top, then the board, then the cards. */
 @media (max-width: 56rem) {
   .sfb {
@@ -1156,7 +1349,18 @@
     width: 2rem;
     height: 2rem;
   }
-  .sfb-stat svg {
+  .sfb-banner > div {
+    padding: 0.5rem;
+    font-size: 1.05rem;
+  }
+  .sfb-offerer {
+    display: none;
+  }
+  .sfb-players .sfb-turn {
+    outline-width: 2px;
+    outline-offset: 1px;
+  }
+  .sfb-stat .sfb-sign {
     width: 0.85rem;
     height: 0.85rem;
   }

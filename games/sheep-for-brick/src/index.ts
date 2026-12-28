@@ -42,7 +42,7 @@ import {
   targetsFor,
 } from './robber.ts';
 import { moveRogue } from './rogue.ts';
-import { newTally, STATS, statsFor, type Tally } from './stats.ts';
+import { countMissed, newTally, STATS, statsFor, type Tally } from './stats.ts';
 import { addTime, countdownsFor, forcedMove, randomCards } from './timer.ts';
 import {
   addTokens,
@@ -137,6 +137,8 @@ export interface State extends Table {
   cards?: Cards;
   /** What each seat did, for their profile. Older saved matches don't have them. */
   tallies?: Tally[];
+  /** How often each total from 2 to 12 was rolled. Older matches start counting when they go on. */
+  rolled?: number[];
   /** The results still to come with fairer dice. Secret. */
   diceDeck?: Dice[];
   /** How many turns have ended. */
@@ -191,6 +193,8 @@ export interface View extends Omit<Table, 'hexes'> {
   /** How many of each this player gives the bank for one resource. */
   rates: Record<Good, number>;
   log: LogEntry[];
+  /** How the match went, once it is over. */
+  result: { rolled: number[] | null; stats: Record<string, number>[] } | null;
   /** Whether a 7 and knights still do nothing. */
   isGentle: boolean;
   /** Where this player could move the robber right now. */
@@ -206,6 +210,8 @@ export const COSTS: Record<Piece, Partial<Hand>> = {
   settlement: { wood: 1, brick: 1, sheep: 1, wheat: 1 },
   city: { wheat: 2, ore: 3 },
 };
+/** From 2 to 12. */
+const TOTALS = 11;
 const PIECES: Record<Piece, number> = { road: 15, settlement: 5, city: 4 };
 
 const handOf = (count: number): Hand => ({
@@ -316,14 +322,17 @@ function produce(state: State, rolled: number): { gains: Hand[]; choices: number
   const { corners } = layOut(state.hexes);
   const gains = state.hands.map(() => handOf(0));
   const choices = state.hands.map(() => 0);
+  const missed = state.hands.map(() => 0);
   for (const [corner, { hexes }] of corners.entries()) {
     const building = state.buildings[corner];
     if (!building) continue;
     for (const hex of hexes) {
       const { terrain, token } = state.hexes[hex] as Hex;
-      if (token !== rolled || isBlocked(state, hex) || terrain === 'desert') continue;
+      if (token !== rolled || terrain === 'desert') continue;
       const count = building.isCity ? 2 : 1;
-      if (hex === state.merchant) choices[building.seat] = (choices[building.seat] ?? 0) + count;
+      if (isBlocked(state, hex)) missed[building.seat] = (missed[building.seat] ?? 0) + count;
+      else if (hex === state.merchant)
+        choices[building.seat] = (choices[building.seat] ?? 0) + count;
       else (gains[building.seat] as Hand)[terrain] += count;
     }
   }
@@ -335,6 +344,7 @@ function produce(state: State, rolled: number): { gains: Hand[]; choices: number
       for (const gain of owed) gain[resource] = owed.length > 1 ? 0 : state.bank[resource];
     for (const [seat, gain] of gains.entries()) take(state, seat, resource, gain[resource]);
   }
+  countMissed(state, missed);
   return { gains, choices };
 }
 
@@ -398,7 +408,7 @@ export const sheepForBrick: Game<State, Move, View> = {
   maxPlayers: PLAYERS.max,
   playersFor,
   spectators: true,
-  version: 10,
+  version: 11,
 
   upgrade(old) {
     // There was one offer at a time.
@@ -444,6 +454,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       tokens: Array.from({ length: playerCount }, () => 0),
       turnsTaken: 0,
       tallies: Array.from({ length: playerCount }, newTally),
+      rolled: Array(TOTALS).fill(0),
       turnSeconds: Number(options.turnSeconds),
       bonusSeconds: 0,
     };
@@ -515,6 +526,8 @@ export const sheepForBrick: Game<State, Move, View> = {
         const dice = rollDice(state, random);
         const isSeven = dice[0] + dice[1] === 7;
         const rolled = dice[0] + dice[1];
+        state.rolled ??= Array(TOTALS).fill(0);
+        state.rolled[rolled - 2] = (state.rolled[rolled - 2] ?? 0) + 1;
         const { gains, choices } = produce(state, rolled);
         const matching = state.hexes.flatMap(({ token }, hex) => (token === rolled ? [hex] : []));
         const blocked = matching.filter((hex) => isBlocked(state, hex));
@@ -645,6 +658,8 @@ export const sheepForBrick: Game<State, Move, View> = {
       }),
       rates: ratesFor(state, seat),
       log: logFor(state, seat),
+      result:
+        winner === undefined ? null : { rolled: state.rolled ?? null, stats: statsFor(state) },
       targets: state.phase.name === 'robbing' && seat === state.turn ? targetsFor(state) : [],
       merchantSpots: seat === state.turn ? merchantSpotsFor(state) : [],
       spots: spotsFor(state, seat),

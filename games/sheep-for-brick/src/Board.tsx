@@ -1,5 +1,6 @@
 import { type BoardProps, SPECTATOR } from '@vibey/engine';
 import { type ReactNode, useState } from 'react';
+import { Banner, FlyingCard, seatInNews, useNews } from './Announcement.tsx';
 import { Icon } from './art.tsx';
 import { Bank } from './Bank.tsx';
 import './board.css';
@@ -10,7 +11,7 @@ import { DiceRoll } from './DiceRoll.tsx';
 import { lastRoll, useRoll, useSounds } from './feedback.ts';
 import { Island } from './Island.tsx';
 import { COSTS, type Hand, type Move, type Piece, type View } from './index.ts';
-import { describeEntry, LogPanel } from './LogPanel.tsx';
+import { LogLine, LogPanel } from './LogPanel.tsx';
 import { fillsTopLeft, RESOURCES } from './map.ts';
 import { choiceFor } from './merchant.ts';
 import { PlayerCards } from './PlayerCards.tsx';
@@ -27,6 +28,7 @@ export function Board(props: Props) {
   const { view, status, rolling } = useRoll(props.view, props.status);
   const canAct = props.canAct && !rolling;
   useSounds(view.log, seat, rolling !== null, playSound);
+  const news = useNews(view.log);
   /** Only what happens from now on is worth an animation. */
   const [firstId] = useState(view.log.at(-1)?.id ?? 0);
   const [chosen, setChosen] = useState<Piece | null>(null);
@@ -184,6 +186,9 @@ export function Board(props: Props) {
   const hint = isMyTurn && canAct && !target ? hintFor(view, piece, moving) : null;
   return (
     <div className="sfb">
+      {(news?.type === 'robber' || news?.type === 'rogue') && (
+        <FlyingCard key={news.id} news={news} />
+      )}
       {showLog && <LogPanel log={log} nameOf={nameOf} />}
       <div className={fillsTopLeft(view.hexes) ? 'sfb-sea sfb-strip' : 'sfb-sea'}>
         {robberSpots ? (
@@ -211,12 +216,17 @@ export function Board(props: Props) {
             onPick={pick}
           />
         )}
+        <Banner news={news} nameOf={nameOf} />
         {rolling && <DiceRoll key={rolling.id} dice={rolling.dice} />}
         <div className={isMyTurn ? 'sfb-status sfb-mine' : 'sfb-status'}>
           <h2 role="status">{status}</h2>
           {view.roll && <Dice dice={view.roll.dice} />}
           {hint && <p>{hint}</p>}
-          {!showLog && latest && <p className="sfb-latest">{describeEntry(latest, nameOf)}</p>}
+          {!showLog && latest && (
+            <p className="sfb-latest">
+              <LogLine entry={latest} nameOf={nameOf} />
+            </p>
+          )}
         </div>
         {panel()}
       </div>
@@ -270,6 +280,7 @@ export function Board(props: Props) {
           players={players}
           pictures={pictures}
           freshRoll={freshRoll}
+          lit={seatInNews(news)}
           onBlock={
             seat !== SPECTATOR && canAct
               ? (other, isBlocked) => play({ type: 'block', seat: other, isBlocked })

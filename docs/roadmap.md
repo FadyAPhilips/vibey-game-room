@@ -150,10 +150,10 @@ From players who are used to Colonist.
 - [x] Answers to offers as ✓ or ✗ beside each player's picture
 - [x] Block trades from a player
 - [x] Icons instead of sentences in trading
-- [ ] Icons instead of sentences in the log
-- [ ] Clear player colors on their panel, and on their name in the log and trades
-- [ ] Announce the longest road and largest army, and show robberies, with sounds and animations
-- [ ] More stats at the end of a match, such as the dice rolled
+- [x] Icons instead of sentences in the log
+- [x] Clear player colors on their panel, and on their name in the log and trades
+- [x] Announce the longest road and largest army, and show robberies, with sounds and animations
+- [x] More stats at the end of a match, such as the dice rolled
 
 ## 9. More games
 

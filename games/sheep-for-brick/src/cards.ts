@@ -102,7 +102,6 @@ export function applyCardMove(state: State, seat: number, move: CardMove, random
       }
       state.knights ??= state.hands.map(() => 0);
       state.knights[seat] = (state.knights[seat] ?? 0) + 1;
-      updateLargestArmy(state, seat);
       break;
     case 'roads':
       state.phase = { name: 'roads', left: 2, next };
@@ -135,5 +134,8 @@ export function applyCardMove(state: State, seat: number, move: CardMove, random
     }
   }
   addToLog(state, { type: 'play', seat, card: move.card, gained });
-  if (move.card === 'knight') startMovingRobber(state, next);
+  if (move.card === 'knight') {
+    updateLargestArmy(state, seat);
+    startMovingRobber(state, next);
+  }
 }
