@@ -179,3 +179,39 @@ test('everyone in a room sees a new profile picture, and only the drawn ones are
   expect(pictureOf(await view(ana, code))).toBe('fox');
   for (const screen of screens) screen.close();
 });
+
+test('a room without a match closes once everyone has gone, but not for a quick refresh', async () => {
+  const quick = createServer(testConfig, { games: [trio], graceMs: 100, emptyMs: 250 });
+  const url = await listen(quick);
+  const [ana, ben] = (await Promise.all(['ana', 'ben'].map((name) => newPlayer(url, name)))) as [
+    Player,
+    Player,
+  ];
+  const open = async () =>
+    ((await (await ana.post('', { gameId: 'trio', isPublic: false })).json()) as RoomView).code;
+  const status = async (code: string) => (await ana.get(`/${code}`)).status;
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 500));
+
+  const code = await open();
+  (await ana.watch(code, url)).close();
+  const back = await ana.watch(code, url);
+  await wait();
+  expect(await status(code)).toBe(200);
+  back.close();
+  await vi.waitFor(async () => expect(await status(code)).toBe(404));
+
+  // A match that isn't finished keeps the room.
+  const playing = await open();
+  await ben.post(`/${playing}/join`);
+  expect((await ana.post(`/${playing}/start`)).status).toBe(200);
+  (await ana.watch(playing, url)).close();
+  await wait();
+  expect(await status(playing)).toBe(200);
+
+  // Once it is over, there is nothing to come back to.
+  const screen = await ana.watch(playing, url);
+  expect((await ana.post(`/${playing}/end`)).status).toBe(200);
+  screen.close();
+  await vi.waitFor(async () => expect(await status(playing)).toBe(404));
+  await quick.close();
+});

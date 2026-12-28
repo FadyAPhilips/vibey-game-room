@@ -5,7 +5,7 @@ import type { Countdown } from '@vibey/engine';
  * such as a player's turn while others discard.
  */
 export interface Clock {
-  countdowns: { id: string; left: number }[];
+  countdowns: { id: string; left: number; bonus?: number }[];
   /** When the last countdown started running, or null while stopped. Times are in milliseconds. */
   startedAt: number | null;
 }
@@ -17,6 +17,10 @@ export function timeLeft(clock: Clock | null, now: number): number | null {
   const passed = clock.startedAt === null ? 0 : now - clock.startedAt;
   return Math.max(0, running.left - passed);
 }
+
+/** What has been added to the time so far, in seconds. */
+export const bonusOf = (clock: Clock | null) =>
+  Math.max(0, ...(clock?.countdowns.map(({ bonus = 0 }) => bonus) ?? []));
 
 export function stopClock(clock: Clock | null, now: number): Clock | null {
   const left = timeLeft(clock, now);
@@ -36,9 +40,11 @@ export function updateClock(clock: Clock | null, wanted: Countdown[], now: numbe
   if (wanted.length === 0) return null;
   const saved = stopClock(clock, now)?.countdowns ?? [];
   return {
-    countdowns: wanted.map(
-      ({ id, seconds }) => saved.find((found) => found.id === id) ?? { id, left: seconds * 1000 },
-    ),
+    countdowns: wanted.map(({ id, seconds, bonus = 0 }) => {
+      const found = saved.find((countdown) => countdown.id === id);
+      if (!found) return { id, left: (seconds + bonus) * 1000, bonus };
+      return { id, left: found.left + (bonus - (found.bonus ?? 0)) * 1000, bonus };
+    }),
     startedAt: now,
   };
 }

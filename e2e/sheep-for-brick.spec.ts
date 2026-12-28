@@ -390,6 +390,20 @@ test('the turn timer counts down, stops while paused, and ends the turn', async 
     await expect(points(page, '1/10')).toHaveCount(1);
     await expect(page.getByRole('timer')).toHaveText(/^(1:00|0:5\d)$/);
   }
+
+  // Doing something gives the turn more time, and everyone sees it.
+  await editMatch<State>(link, (state) => {
+    state.phase = { name: 'building' };
+    state.hands = state.hands.map(() => ({ wood: 0, brick: 0, sheep: 1, wheat: 1, ore: 1 }));
+  });
+  await Promise.all(pages.map((page) => page.reload()));
+  // Only the player whose turn it is can press it.
+  await Promise.any(
+    pages.map((page) => page.getByRole('button', { name: /^Development card/ }).click()),
+  );
+  await Promise.all(pages.map((page) => expect(page.getByText('+20s')).toBeVisible()));
+  if (process.env.SHOTS) await ben.screenshot({ path: `${process.env.SHOTS}/bonus.png` });
+  for (const page of pages) await expect(page.getByRole('timer')).toHaveText(/^1:[01]\d$/);
 });
 
 test('the host picks a map, which sets how many can play', async ({ browser }) => {

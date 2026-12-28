@@ -1,7 +1,11 @@
 import type { Game, Options } from '@vibey/engine';
-import type { MatchView, RoomView } from '@vibey/protocol';
+import type { MatchHistory, MatchView, RoomView } from '@vibey/protocol';
 import { ticTacToe } from '@vibey/tic-tac-toe';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { openDatabase } from '../src/db/index.ts';
+import { room } from '../src/db/schema.ts';
+import { bonusOf, timeLeft, updateClock } from '../src/rooms/clock.ts';
 import { createServer } from '../src/server.ts';
 import { listen, newPlayer } from './helpers.ts';
 import { highCard } from './high-card.ts';
@@ -61,6 +65,7 @@ const start = () =>
       optional,
       interrupting,
       lasting,
+      { ...timed('stuck', 0.05), id: 'stuck', timeUp: (state: unknown) => state },
       timed('quick', 0.3),
       timed('slow', 60),
     ],
@@ -486,4 +491,74 @@ test('time stops while paused, and carries on after a restart', async () => {
   await move(0, { swap: false });
   expect(await left()).toBeGreaterThan(paused);
   for (const screen of screens) screen.close();
+});
+
+test('rooms nobody opens are cleaned up, and paused games are kept for longer', async () => {
+  const db = openDatabase(testConfig.databaseUrl);
+  const unusedFor = (days: number, ...codes: string[]) =>
+    db
+      .update(room)
+      .set({ usedAt: new Date(Date.now() - days * 24 * 60 * 60 * 1000) })
+      .where(inArray(room.code, codes));
+  const paused = await startMatch('tic-tac-toe', 2);
+  await paused.host.post(`/${paused.code}/pause`);
+  const [ana, ben] = [await newPlayer(base, 'ana'), await newPlayer(base, 'ben')];
+  const openRoom = async () =>
+    ((await (await ana.post('', { gameId: 'trio', isPublic: false })).json()) as RoomView).code;
+  const [empty, recent, reopened, open] = [
+    await openRoom(),
+    await openRoom(),
+    await openRoom(),
+    await openRoom(),
+  ];
+  const statusOf = async (player: Player, code: string) => (await player.get(`/${code}`)).status;
+
+  const screen = await ana.watch(open);
+  await unusedFor(0.9, recent);
+  await unusedFor(1.1, empty, reopened, open);
+  await unusedFor(29, paused.code);
+  // Opening a room starts its time again, even after leaving.
+  (await ana.watch(reopened)).close();
+  await vi.waitFor(async () => {
+    const [row] = await db.select().from(room).where(eq(room.code, reopened));
+    expect(Date.now() - (row?.usedAt.getTime() ?? 0)).toBeLessThan(60_000);
+  });
+  await server.cleanUp();
+  expect(await statusOf(ana, empty)).toBe(404);
+  for (const code of [recent, reopened, open]) expect(await statusOf(ana, code)).toBe(200);
+  expect((await matchOf(paused.host, paused.code)).paused).toBe(true);
+  expect((await ben.post(`/${empty}/join`)).status).toBe(404);
+
+  await unusedFor(31, paused.code);
+  await server.cleanUp();
+  expect(await statusOf(paused.host, paused.code)).toBe(404);
+  const history = await paused.host.players.get(`${paused.host.id}/matches`);
+  expect(((await history.json()) as MatchHistory).matches).toMatchObject([
+    { id: paused.matchId, outcome: 'unfinished', leftBy: null },
+  ]);
+  screen.close();
+  await db.$client.end();
+});
+
+test('a timed match pauses once everyone keeps missing their turn', async () => {
+  // This one also stands for a game that is stuck: its time runs out and nothing changes.
+  const { code, host, seated } = await startMatch('stuck', 2);
+  const screens = await Promise.all(seated.map((player) => player.watch(code)));
+  await vi.waitFor(() => expect(screens[0]?.latest?.match?.paused).toBe(true), 4000);
+  expect(screens[0]?.latest?.match?.ended).toBe(false);
+  expect((await host.post(`/${code}/resume`)).status).toBe(200);
+  for (const screen of screens) screen.close();
+});
+
+test('a game can add time to a countdown that is running', () => {
+  const turn = (bonus: number) => [{ id: 'turn', seconds: 60, bonus }];
+  let clock = updateClock(null, turn(0), 0);
+  clock = updateClock(clock, turn(20), 10_000);
+  expect(timeLeft(clock, 10_000)).toBe(70_000);
+  // The same bonus is not added twice, also not after waiting for something else.
+  clock = updateClock(clock, [...turn(20), { id: 'choice', seconds: 30 }], 15_000);
+  expect(timeLeft(clock, 20_000)).toBe(25_000);
+  clock = updateClock(clock, turn(60), 20_000);
+  expect(timeLeft(clock, 20_000)).toBe(105_000);
+  expect(bonusOf(clock)).toBe(60);
 });

@@ -12,7 +12,7 @@ Some games will not finish in one sitting. Players want to come back to them lat
 - A paused game keeps its full state, seats, options and log in the database. It needs no running server.
 - Paused games appear in each player's launcher and in that game's menu.
 - Seats stay reserved for the same accounts. Once all of them are back, the host resumes play.
-- Paused games do not expire. Any player can end one, for example when someone cannot return.
+- Paused games are kept for 30 days after someone last opens them ([0018](0018-room-cleanup.md)). Any player can end one, for example when someone cannot return.
 - Leaving the room or being removed still ends the match ([0008](0008-matches.md)), unless the game carries on ([0015](0015-leaving-a-match.md)).
 
 ## Consequences

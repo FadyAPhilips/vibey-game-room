@@ -64,6 +64,20 @@
       "when": 1798356765762,
       "tag": "0008_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798427509529,
+      "tag": "0009_used_rooms",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798430191753,
+      "tag": "0010_traffic",
+      "breakpoints": true
     }
   ]
 }

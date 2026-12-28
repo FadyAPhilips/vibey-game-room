@@ -11,20 +11,32 @@ import {
   readOptions,
 } from '@vibey/engine';
 import type { MatchView, RoomLists, RoomView } from '@vibey/protocol';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { newCode } from '../codes.ts';
 import { toCreation } from '../creations/store.ts';
 import type { Database, Tx } from '../db/index.ts';
 import { creation, invitation, match, room, roomMember, user } from '../db/schema.ts';
 import { Refusal } from '../http.ts';
 import { saveResult } from '../players/results.ts';
-import { startClock, stopClock, timeLeft, updateClock } from './clock.ts';
+import { bonusOf, startClock, stopClock, timeLeft, updateClock } from './clock.ts';
+import { createMatches } from './matches.ts';
 import type { Presence } from './presence.ts';
 
 const random = createRandom((max) => randomInt(max));
 
+/** A timed match pauses after this many missed turns for each player, without any move. */
+const MISSED_TURNS = 4;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long a room stays once nobody has it open. */
+const KEPT_MS = DAY_MS;
+/** The same for a room with an unfinished match. The site tells players about this. */
+const KEPT_IN_MATCH_MS = 30 * DAY_MS;
+
 export function createRoomStore(db: Database, presence: Presence, games: Game[]) {
+  const matches = createMatches(db);
   const findGame = (id: string) => games.find((game) => game.id === id);
+  /** How often time ran out in a room since anyone last did something. */
+  const missed = new Map<string, number>();
 
   /** A match from before a rules update, made ready for the current rules. */
   function upgraded(row: typeof match.$inferSelect | undefined) {
@@ -88,13 +100,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     timeLeft: number | null;
     viewFor: (userId: string) => MatchView | undefined;
   }> {
-    const [latest] = await db
-      .select()
-      .from(match)
-      .where(eq(match.roomCode, code))
-      .orderBy(desc(match.startedAt))
-      .limit(1);
-    const row = upgraded(latest);
+    const row = upgraded(await matches.latest(code));
     const game = row && findGame(row.gameId);
     if (!game) return { timeLeft: null, viewFor: () => undefined };
 
@@ -117,6 +123,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       scores: (winners && game.scores?.(row.state)) ?? null,
       paused: !row.endedAt && row.pausedAt !== null,
       timeLeft: row.endedAt ? null : timeLeft(row.clock, Date.now()),
+      bonusTime: bonusOf(row.clock),
       ended: row.endedAt !== null,
       leftBy: row.leftBy && playerOf(row.leftBy).name,
     };
@@ -174,13 +181,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     if (locked.hostId !== userId) throw new Refusal(403, 'Only the host can do that.');
   }
 
-  async function currentMatch(tx: Tx, code: string) {
-    const [current] = await tx
-      .select()
-      .from(match)
-      .where(and(eq(match.roomCode, code), isNull(match.endedAt)));
-    return upgraded(current);
-  }
+  const currentMatch = async (tx: Tx, code: string) => upgraded(await matches.current(tx, code));
 
   async function requireMatch(tx: Tx, code: string) {
     const current = await currentMatch(tx, code);
@@ -188,14 +189,11 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     return current;
   }
 
-  const updateMatch = (tx: Tx, id: string, values: Partial<typeof match.$inferInsert>) =>
-    tx.update(match).set(values).where(eq(match.id, id));
-
   /** Saves the match after something happened in it, and ends it if someone has won. */
   async function saveState(tx: Tx, game: Game, current: typeof match.$inferSelect, state: unknown) {
     const now = Date.now();
     const clock = updateClock(current.clock, game.countdowns?.(state) ?? [], now);
-    await updateMatch(tx, current.id, {
+    await matches.update(tx, current.id, {
       state,
       gameVersion: current.gameVersion,
       clock: current.pausedAt ? stopClock(clock, now) : clock,
@@ -206,14 +204,14 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
   /** Ends the match, and keeps the result for the players' profiles. */
   async function endMatch(tx: Tx, current: typeof match.$inferSelect, leftBy: string | null) {
     const endedAt = new Date();
-    await updateMatch(tx, current.id, { endedAt, leftBy });
+    await matches.update(tx, current.id, { endedAt, leftBy });
     // Nobody can join during a match, so whoever isn't here now has left it.
     const members = (await currentMembers(tx, current.roomCode)).map(({ userId }) => userId);
     await saveResult(tx, findGame(current.gameId), { ...current, endedAt, leftBy }, members);
   }
 
   const pauseMatch = (tx: Tx, { id, clock }: typeof match.$inferSelect) =>
-    updateMatch(tx, id, { pausedAt: new Date(), clock: stopClock(clock, Date.now()) });
+    matches.update(tx, id, { pausedAt: new Date(), clock: stopClock(clock, Date.now()) });
 
   /** Carries on without someone who left the room, or ends the match if the game can't. */
   async function leaveMatch(tx: Tx, code: string, userId: string) {
@@ -428,6 +426,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         if (current.pausedAt) throw new Refusal(409, 'This game is paused.');
         try {
           await saveState(tx, game, current, playMove(game, current.state, seat, input, random));
+          missed.delete(code);
         } catch (error) {
           if (error instanceof IllegalMove) throw new Refusal(409, error.message);
           throw error;
@@ -441,6 +440,14 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         const game = findGame(locked.gameId);
         if (!current || current.pausedAt || !game?.timeUp) return false;
         if (timeLeft(current.clock, Date.now()) !== 0) return false;
+        // Nobody is playing, or the game is stuck. Going on would keep the database busy for nothing.
+        const count = (missed.get(code) ?? 0) + 1;
+        if (count > MISSED_TURNS * current.seats.length) {
+          missed.delete(code);
+          await pauseMatch(tx, current);
+          return true;
+        }
+        missed.set(code, count);
         await saveState(tx, game, current, game.timeUp(current.state, random));
         return true;
       }),
@@ -450,7 +457,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
       change(code, async (tx) => {
         const current = await currentMatch(tx, code);
         if (!current || current.pausedAt) return false;
-        await updateMatch(tx, current.id, { clock: startClock(current.clock, Date.now()) });
+        await matches.update(tx, current.id, { clock: startClock(current.clock, Date.now()) });
         return true;
       }),
 
@@ -473,7 +480,7 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         // Resuming twice must not start the clock again.
         if (!current.pausedAt) return;
         const clock = startClock(current.clock, Date.now());
-        await updateMatch(tx, current.id, { pausedAt: null, clock });
+        await matches.update(tx, current.id, { pausedAt: null, clock });
       }),
 
     /** Any player may give up on a paused game, in case someone cannot come back. */
@@ -493,6 +500,42 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         const members = await currentMembers(tx, code);
         if (members.some((member) => presence.isOnline(code, member.userId))) return false;
         await pauseMatch(tx, current);
+        return true;
+      }),
+
+    /** Keeps these rooms from being cleaned up for now. */
+    async markUsed(codes: string[]) {
+      if (codes.length === 0) return;
+      await db.update(room).set({ usedAt: new Date() }).where(inArray(room.code, codes));
+    },
+
+    /** Rooms that nobody has opened for long enough to maybe be cleaned up. */
+    async unusedRooms() {
+      const rows = await db
+        .select({ code: room.code })
+        .from(room)
+        .where(lt(room.usedAt, new Date(Date.now() - KEPT_MS)));
+      return rows.map((row) => row.code);
+    },
+
+    /** Deletes the room if everyone has gone and there is no match to come back to. */
+    closeIfEmpty: (code: string) =>
+      change(code, async (tx) => {
+        if (presence.activeRooms().includes(code) || (await currentMatch(tx, code))) return false;
+        await tx.delete(room).where(eq(room.code, code));
+        return true;
+      }),
+
+    /** Deletes the room if it is still unused. An unfinished match goes into the history. */
+    closeIfUnused: (code: string) =>
+      change(code, async (tx, locked) => {
+        if (presence.activeRooms().includes(code)) return false;
+        const current = await currentMatch(tx, code);
+        const kept = current ? KEPT_IN_MATCH_MS : KEPT_MS;
+        if (Date.now() - locked.usedAt.getTime() < kept) return false;
+        if (current) await endMatch(tx, current, null);
+        await tx.delete(room).where(eq(room.code, code));
+        missed.delete(code);
         return true;
       }),
 

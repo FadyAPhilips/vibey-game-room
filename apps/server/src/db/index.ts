@@ -3,8 +3,18 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import * as schema from './schema.ts';
 
+export const SLOWEST_QUERY_MS = 30_000;
+
 export function openDatabase(url: string) {
-  const db = drizzle(url, { schema });
+  const db = drizzle({
+    connection: {
+      connectionString: url,
+      connectionTimeoutMillis: 10_000,
+      // For when the database never answers. It stops slow queries itself: see migrate.ts.
+      query_timeout: SLOWEST_QUERY_MS + 5000,
+    },
+    schema,
+  });
   // The database may close connections nobody is using. Without this, that would stop the server.
   db.$client.on('error', (error) => console.error('Lost a database connection', error.message));
   return db;

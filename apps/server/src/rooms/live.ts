@@ -18,7 +18,7 @@ export function createLiveRooms(
   io: LiveServer,
   store: RoomStore,
   presence: Presence,
-  graceMs: number,
+  { graceMs, emptyMs }: { graceMs: number; emptyMs: number },
 ) {
   const publishing = new Map<string, Promise<void>>();
   const timers = new Map<string, NodeJS.Timeout>();
@@ -42,6 +42,7 @@ export function createLiveRooms(
       const hostIsAway = !presence.isOnline(code, view.hostId);
       afterGrace('host', code, hostIsAway && !isEmpty, store.replaceAwayHost);
       afterGrace('pause', code, isEmpty && view.playing && !view.paused, store.pauseIfEmpty);
+      afterGrace('close', code, isEmpty && !view.playing, store.closeIfEmpty, emptyMs);
       setClock(code, view.timeLeft);
     } catch (error) {
       if (error instanceof Refusal && error.status === 404) {
@@ -64,7 +65,13 @@ export function createLiveRooms(
    * Runs an action once something has been true for a while, so a refresh or a brief dropout
    * changes nothing. The action checks again for itself and returns whether it changed the room.
    */
-  function afterGrace(name: string, code: string, isNeeded: boolean, action: RoomAction) {
+  function afterGrace(
+    name: string,
+    code: string,
+    isNeeded: boolean,
+    action: RoomAction,
+    waitMs = graceMs,
+  ) {
     const key = `${name}:${code}`;
     if (!isNeeded) {
       clearTimeout(timers.get(key));
@@ -75,7 +82,7 @@ export function createLiveRooms(
     const timer = setTimeout(() => {
       timers.delete(key);
       track(runAction(code, action));
-    }, graceMs);
+    }, waitMs);
     timers.set(key, timer);
   }
 
@@ -114,6 +121,18 @@ export function createLiveRooms(
     }
   }
 
+  async function closeUnusedRooms() {
+    try {
+      await store.markUsed(presence.activeRooms());
+      for (const code of await store.unusedRooms()) {
+        if (closing) return;
+        await runAction(code, store.closeIfUnused);
+      }
+    } catch (error) {
+      console.error('Could not clean up rooms', error);
+    }
+  }
+
   io.on('connection', (socket) => {
     const stopWatching = () => {
       const code = socket.data.watching;
@@ -141,6 +160,7 @@ export function createLiveRooms(
         return answer(false);
       }
       presence.add(code, userId);
+      store.markUsed([code]).catch((error) => console.error(`Could not mark ${code}`, error));
       socket.on('disconnect', stopWatching);
       await socket.join(code);
       answer(true);
@@ -157,6 +177,12 @@ export function createLiveRooms(
      */
     async continueMatches() {
       for (const code of await store.roomsInPlay()) await runAction(code, store.restartClock);
+    },
+    /** Deletes rooms nobody has opened for a long time. Run this once a day. */
+    cleanUp() {
+      const run = closeUnusedRooms();
+      track(run);
+      return run;
     },
     /** Finishes work already under way, so the database can be closed safely. */
     async close() {

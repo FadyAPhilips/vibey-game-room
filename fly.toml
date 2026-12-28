@@ -9,6 +9,8 @@ kill_timeout = 15
   APP_URL = "https://vibey-game-room.fly.dev"
   PORT = "8080"
   ADDRESS_HEADER = "fly-client-ip"
+  # The site closes for the rest of the month after sending this much. See docs/decisions/0019-cost-limits.md.
+  MONTHLY_GB = "40"
 
 [deploy]
   # Updates the database first. If that fails, the old version keeps running.

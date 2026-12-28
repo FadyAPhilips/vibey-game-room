@@ -11,6 +11,7 @@ export function MyRooms({ rooms }: { rooms: RoomView[] }) {
       {paused.length > 0 && (
         <section>
           <h2>Paused games</h2>
+          <p>They are kept for 30 days after someone last opens them.</p>
           <RoomList rooms={paused} />
         </section>
       )}

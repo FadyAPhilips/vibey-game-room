@@ -2,6 +2,7 @@ import type { Options } from '@vibey/engine';
 import type { Outcome } from '@vibey/protocol';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   customType,
   index,
@@ -107,8 +108,13 @@ export const room = pgTable(
     /** What the host chose, by option id. Options left alone are missing. */
     options: jsonb('options').$type<Options>().notNull().default({}),
     createdAt: createdAt(),
+    /** When someone last had it open, give or take a day. */
+    usedAt: time('used_at').notNull().defaultNow(),
   },
-  (table) => [index('room_host_id_idx').on(table.hostId)],
+  (table) => [
+    index('room_host_id_idx').on(table.hostId),
+    index('room_used_at_idx').on(table.usedAt),
+  ],
 );
 
 export const roomMember = pgTable(
@@ -239,6 +245,12 @@ export const friendLink = pgTable('friend_link', {
     .primaryKey()
     .references(() => user.id, { onDelete: 'cascade' }),
   code: text('code').notNull().unique(),
+});
+
+/** How much the server sent in each month, such as 2026-12. See limits.ts. */
+export const traffic = pgTable('traffic', {
+  month: text('month').primaryKey(),
+  bytes: bigint('bytes', { mode: 'number' }).notNull(),
 });
 
 /** Friends invited to a room who haven't answered yet. */

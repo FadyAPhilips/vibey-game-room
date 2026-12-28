@@ -1271,6 +1271,42 @@ test('rolling, discarding and the robber have their own time, and the turn waits
   expect(timeUp(roads).roads.filter((owner) => owner === 0)).toHaveLength(4);
 });
 
+test('building, trading and cards give the turn more time, up to a limit', () => {
+  const bonus = (from: State) => game.countdowns?.(from)[0]?.bonus;
+  const state = sandbox({ turnSeconds: 60 });
+  state.hands[0] = some({ wood: 40, sheep: 1, wheat: 1, ore: 1 });
+  (state.cards as Cards).held[0] = [{ card: 'knight', isNew: false }];
+  expect(bonus(state)).toBe(0);
+
+  expect(bonus(play(state, { type: 'buy' }))).toBe(20);
+  expect(bonus(play(state, { type: 'trade', give: 'wood', get: 'ore' }))).toBe(20);
+  expect(play(state, { type: 'play', card: 'knight' }).bonusSeconds).toBe(40);
+
+  // An offer gives nothing until someone takes it.
+  const offered = play(state, {
+    type: 'offer',
+    terms: { give: some({ wood: 1 }), get: some({ ore: 1 }) },
+  } as Move);
+  expect(bonus(offered)).toBe(0);
+  const id = offered.offer?.id as number;
+  expect(bonus(play(offered, { type: 'cancel', offer: id }))).toBe(0);
+  const reply = { type: 'reply', offer: id, reply: { type: 'accept' } } as Move;
+  expect(bonus(playMove(game, offered, 1, reply, seeded(1)))).toBe(20);
+
+  let busy = state;
+  for (let i = 0; i < 8; i++) busy = play(busy, { type: 'trade', give: 'wood', get: 'ore' });
+  expect(bonus(busy)).toBe(120);
+  expect(play(busy, { type: 'end' }).bonusSeconds).toBe(0);
+
+  // Starting pieces give none, and pieces built later do.
+  const placed = placeAll();
+  expect(placed.bonusSeconds).toBe(0);
+  const builder: State = { ...placed, turn: 0, phase: { name: 'building' }, turnSeconds: 60 };
+  builder.hands[0] = some({ wood: 5, brick: 5 });
+  const edge = spots(builder).road[0] as number;
+  expect(bonus(play(builder, { type: 'road', edge }))).toBe(20);
+});
+
 test('a game nobody plays keeps going by itself', () => {
   const on = { gentleStart: true, fairDice: true, protectTrailing: true, catchUp: true };
   for (const chosen of [{}, on]) {
