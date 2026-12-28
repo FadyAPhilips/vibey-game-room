@@ -1,5 +1,5 @@
 import type { Game, Options } from '@vibey/engine';
-import type { MatchHistory, MatchView, RoomView } from '@vibey/protocol';
+import type { MatchHistory, MatchView, RoomLists, RoomView } from '@vibey/protocol';
 import { ticTacToe } from '@vibey/tic-tac-toe';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
@@ -66,6 +66,7 @@ const start = () =>
       interrupting,
       lasting,
       { ...timed('stuck', 0.05), id: 'stuck', timeUp: (state: unknown) => state },
+      { ...highCard, id: 'watched', spectators: true },
       timed('quick', 0.3),
       timed('slow', 60),
     ],
@@ -561,4 +562,77 @@ test('a game can add time to a countdown that is running', () => {
   clock = updateClock(clock, turn(60), 20_000);
   expect(timeLeft(clock, 20_000)).toBe(105_000);
   expect(bonusOf(clock)).toBe(60);
+});
+
+test('people with the link can watch, and see only what is public', async () => {
+  const { code, host, seated } = await startMatch('watched', 2);
+  const [eve, fay] = (await Promise.all(['eve', 'fay'].map((name) => newPlayer(base, name)))) as [
+    Player,
+    Player,
+  ];
+  // Opening the link shows who is there, and no match yet.
+  expect((await (await eve.get(`/${code}`)).json()).match).toBeUndefined();
+  const player = await host.watch(code);
+  const screen = await eve.spectate(code);
+  expect(screen.allowed).toBe(true);
+  await vi.waitFor(() => expect(screen.latest?.match).toBeDefined());
+  expect(screen.latest?.match).toMatchObject({ seat: -1, view: { done: [false, false] } });
+  expect(screen.latest?.match?.view).not.toHaveProperty('myCard');
+  // The players know, and a player is not a spectator too.
+  await vi.waitFor(() =>
+    expect(player.latest?.spectators.map(({ name }) => name)).toEqual(['eve']),
+  );
+  expect((await host.spectate(code)).allowed).toBe(false);
+
+  // Watching gives no say in the match, and moves are seen as they happen.
+  const id = screen.latest?.match?.id;
+  const move = { matchId: id, move: { swap: false } };
+  expect((await eve.post(`/${code}/move`, move)).status).toBe(403);
+  await seated[0]?.post(`/${code}/move`, move);
+  await vi.waitFor(() => expect(screen.latest?.match?.view).toMatchObject({ done: [true, false] }));
+
+  // Only the host decides, and turning it off sends them out.
+  const allow = (who: Player, allowed: boolean) => who.post(`/${code}/spectators`, { allowed });
+  expect((await allow(eve, true)).status).toBe(403);
+  expect((await allow(host, false)).status).toBe(200);
+  await vi.waitFor(() => expect(screen.removed).toBe(true));
+  expect((await fay.spectate(code)).allowed).toBe(false);
+  await allow(host, true);
+  const again = await fay.spectate(code);
+  expect(again.allowed).toBe(true);
+
+  // Someone the host removes can't come back to watch.
+  const guest = seated.find((one) => one !== host) as Player;
+  await host.post(`/${code}/remove`, { playerId: guest.id });
+  expect((await guest.spectate(code)).allowed).toBe(false);
+  for (const one of [player, again]) one.close();
+});
+
+test('a game that does not support it cannot be watched', async () => {
+  const { code } = await startMatch('high-card', 2);
+  const eve = await newPlayer(base, 'eve');
+  expect((await eve.spectate(code)).allowed).toBe(false);
+});
+
+test('people watching do not keep a match going, and only so many fit', async () => {
+  const quick = createServer(testConfig, { games: [ticTacToe], graceMs: 200 });
+  const url = await listen(quick);
+  const everyone = await Promise.all(Array.from({ length: 13 }, (_, i) => newPlayer(url, `p${i}`)));
+  const [ana, ben, ...others] = everyone as [Player, Player, ...Player[]];
+  const room = await ana.post('', { gameId: 'tic-tac-toe', isPublic: true });
+  const { code } = (await room.json()) as RoomView;
+  await ben.post(`/${code}/join`);
+  await ana.post(`/${code}/start`);
+  const player = await ana.watch(code, url);
+
+  const screens = await Promise.all(others.map((one) => one.spectate(code, url)));
+  expect(screens.filter(({ allowed }) => allowed)).toHaveLength(10);
+  const lists = (await (await (others[0] as Player).get('')).json()) as RoomLists;
+  expect(lists.watchable.map((one) => one.code)).toContain(code);
+  expect(lists.open.map((one) => one.code)).not.toContain(code);
+
+  player.close();
+  const inside = screens.find(({ allowed }) => allowed);
+  await vi.waitFor(() => expect(inside?.latest?.match?.paused).toBe(true));
+  await quick.close();
 });

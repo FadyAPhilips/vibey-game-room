@@ -5,6 +5,7 @@ import {
   playMove,
   type Random,
   readOptions,
+  SPECTATOR,
 } from '@vibey/engine';
 import { expect, test } from 'vitest';
 import { roadLengthOf, updateLongestRoad } from '../src/awards.ts';
@@ -1753,4 +1754,18 @@ test('a match saved before stats were counted still ends with the ones it has', 
   // Every stat has a name to show.
   const known = game.stats?.map(({ id }) => id).sort();
   expect(Object.keys(statsFor({ ...older, tallies })[0] ?? {}).sort()).toEqual(known);
+});
+
+test('someone watching sees no cards, and not what was stolen', () => {
+  const state = sandbox();
+  (state.cards as Cards).held[0] = [{ card: 'point', isNew: true }];
+  state.log = [{ id: 1, type: 'robber', seat: 0, victim: 1, resource: 'ore' }];
+  const view = game.viewFor(state, SPECTATOR);
+  expect(cards(view.hand)).toBe(0);
+  expect(view).toMatchObject({ held: [], canBuyCard: false, targets: [], merchantSpots: [] });
+  expect(view.log).toMatchObject([{ resource: null }]);
+  expect(Object.values(view.spots).flat()).toEqual([]);
+  // The hidden point stays hidden.
+  expect(view.players[0]?.points).toBe(0);
+  expect(game.viewFor(state, 0).players[0]?.points).toBe(1);
 });

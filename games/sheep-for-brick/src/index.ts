@@ -395,6 +395,7 @@ export const sheepForBrick: Game<State, Move, View> = {
   minPlayers: PLAYERS.min,
   maxPlayers: PLAYERS.max,
   playersFor,
+  spectators: true,
   version: 8,
   options: OPTIONS,
   creations: CUSTOM_MAPS as CreationKind,
@@ -608,7 +609,8 @@ export const sheepForBrick: Game<State, Move, View> = {
       held: cards?.held[seat] ?? [],
       deckLeft: cards?.deck.length ?? DECK_SIZE,
       canBuyCard: canBuyCard(state, seat),
-      hand: hands[seat] as Hand,
+      // Someone watching has none.
+      hand: hands[seat] ?? handOf(0),
       players: hands.map((hand, player) => ({
         cards: countCards(hand),
         developmentCards: cards?.held[player]?.length ?? 0,

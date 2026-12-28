@@ -57,6 +57,14 @@ export function roomRoutes(
     return c.json({ ok: true });
   });
 
+  app.post('/:code/spectators', async (c) => {
+    const code = c.req.param('code');
+    const body = await readBody(c);
+    await store.setSpectators(code, c.get('userId'), flag(body.allowed));
+    publish(code);
+    return c.json({ ok: true });
+  });
+
   app.post('/:code/options', async (c) => {
     const code = c.req.param('code');
     const body = await readBody(c);

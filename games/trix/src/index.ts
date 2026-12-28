@@ -303,6 +303,7 @@ export const trix: Game<State, Move, View> = {
     'The trick-taking card game from Egypt and the Middle East. Four players, four kingdoms.',
   minPlayers: PLAYERS,
   maxPlayers: PLAYERS,
+  spectators: true,
   options: OPTIONS,
   stats: [
     { id: 'firsts', name: 'First out in Trix', show: 'total' },

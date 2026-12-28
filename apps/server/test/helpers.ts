@@ -61,7 +61,7 @@ export async function newPlayer(base: string, name: string) {
       get: (path = '') => get(`/creations${path}`),
       post: (path: string, body?: unknown) => post(`/creations${path}`, body),
     },
-    async watch(code: string, server = base) {
+    async watch(code: string, server = base, how: 'watch' | 'spectate' = 'watch') {
       const socket: Socket<ServerToClient, ClientToServer> = io(server, {
         transports: ['websocket'],
         forceNew: true,
@@ -86,8 +86,11 @@ export async function newPlayer(base: string, name: string) {
       socket.on('removed', () => {
         watcher.removed = true;
       });
-      watcher.allowed = await socket.timeout(3000).emitWithAck('watch', code);
+      watcher.allowed = await socket.timeout(3000).emitWithAck(how, code);
       return watcher;
+    },
+    spectate(code: string, server = base) {
+      return this.watch(code, server, 'spectate');
     },
   };
 }

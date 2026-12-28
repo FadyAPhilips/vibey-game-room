@@ -1,4 +1,4 @@
-import { createRandom, playMove, readOptions } from '@vibey/engine';
+import { createRandom, playMove, readOptions, SPECTATOR } from '@vibey/engine';
 import { expect, test } from 'vitest';
 import {
   ACE,
@@ -277,6 +277,12 @@ test('nobody is sent the cards of another player', () => {
     // Nor anything that would do the counting for them.
     expect(view).not.toHaveProperty('penaltyLeft');
   }
+});
+
+test("someone watching sees nobody's cards", () => {
+  const state = playing('queens', start().hands);
+  expect(game.viewFor(state, SPECTATOR)).toMatchObject({ hand: [], playable: [], choices: [] });
+  expect(game.viewFor(start(), SPECTATOR).choices).toEqual([]);
 });
 
 test('refuses moves that make no sense', () => {

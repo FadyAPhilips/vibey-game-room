@@ -3,6 +3,9 @@ import type { GameOption, Options } from './options.ts';
 
 export * from './options.ts';
 
+/** The seat of someone who only watches. No player has it, so nothing on the table is theirs. */
+export const SPECTATOR = -1;
+
 /** What the launcher and lobby need to know about a game, before any match starts. */
 export interface GameInfo {
   /** Used in URLs and saved matches, so never change it once released. */
@@ -20,6 +23,11 @@ export interface GameInfo {
   creations?: CreationKind;
   /** For games with points where fewer are better. */
   lowestScoreWins?: boolean;
+  /**
+   * Whether people can watch. If so, `viewFor` and the board must work for the seat SPECTATOR, with
+   * nothing in that view that is hidden from any player.
+   */
+  spectators?: boolean;
   /** What profiles show about this game, besides wins and scores. Never change an id once released. */
   stats?: StatInfo[];
 }
@@ -157,7 +165,7 @@ export function playMove<State, Move>(
 /** What a game's board component receives. */
 export interface BoardProps<View = unknown, Move = unknown> {
   view: View;
-  /** The seat of the player looking at the board. */
+  /** The seat of the player looking at the board, or SPECTATOR in games that people can watch. */
   seat: number;
   /** Everyone's names, by seat. */
   players: string[];

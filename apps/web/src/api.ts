@@ -81,6 +81,8 @@ export const rooms = {
   close: (code: string) => request(`/rooms/${code}/close`, {}),
   setPublic: (code: string, isPublic: boolean) =>
     request(`/rooms/${code}/visibility`, { isPublic }),
+  setSpectators: (code: string, allowed: boolean) =>
+    request(`/rooms/${code}/spectators`, { allowed }),
   setOption: (code: string, id: string, value: OptionChoice) =>
     request(`/rooms/${code}/options`, { id, value }),
   removePlayer: (code: string, playerId: string) => request(`/rooms/${code}/remove`, { playerId }),

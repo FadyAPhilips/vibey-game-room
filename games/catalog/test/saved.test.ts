@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import type { Game } from '@vibey/engine';
+import { type Game, SPECTATOR } from '@vibey/engine';
 import { expect, test } from 'vitest';
 import { games } from '../src/index.ts';
 import { playOn } from './play.ts';
@@ -12,6 +12,15 @@ const saved = readdirSync(folder).map((file) => {
   const { start, playing } = JSON.parse(readFileSync(new URL(file, folder), 'utf8'));
   return { file, game, version: Number(version), start, playing };
 });
+
+/**
+ * Parts that every player sees differently, and that spectators get a version of. The game's own
+ * tests must check that nothing hidden is in there.
+ */
+const OWN_VERSION: Record<string, string[]> = { 'sheep-for-brick': ['log', 'players', 'rates'] };
+/** Such as no cards, or a list of moves without any. */
+const isEmpty = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null ? Object.values(value).every(isEmpty) : !value;
 
 test.each(saved)('a match saved as $file can still be played', ({ game, version, playing }) => {
   const isOld = version < game.version;
@@ -33,3 +42,19 @@ test.each(games)('$name has not changed what it saves without a new version', (g
   const fields = (state: unknown) => Object.keys(state as object).sort();
   expect(fields(newMatch(game)), changed).toEqual(fields(current?.start));
 });
+
+test.each(games.filter((game) => game.spectators))(
+  '$name hides from spectators what players hide',
+  (game) => {
+    const states = saved.filter((match) => match.game === game && match.version === game.version);
+    for (const state of states.flatMap(({ start, playing }) => [start, playing])) {
+      const viewOf = (seat: number) => game.viewFor(state, seat) as Record<string, unknown>;
+      const isPublic = (field: string, value: unknown) =>
+        [0, 1].every((seat) => JSON.stringify(viewOf(seat)[field]) === JSON.stringify(value));
+      const other = Object.entries(viewOf(SPECTATOR))
+        .filter(([field, value]) => !isPublic(field, value) && !isEmpty(value))
+        .map(([field]) => field);
+      expect(OWN_VERSION[game.id] ?? []).toEqual(expect.arrayContaining(other));
+    }
+  },
+);

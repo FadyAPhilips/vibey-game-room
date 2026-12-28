@@ -1,4 +1,4 @@
-import type { BoardProps } from '@vibey/engine';
+import { type BoardProps, SPECTATOR } from '@vibey/engine';
 import { type ReactNode, useState } from 'react';
 import { Icon } from './art.tsx';
 import './board.css';
@@ -226,102 +226,104 @@ export function Board(props: Props) {
         freshRoll={freshRoll}
       />
 
-      <div className="sfb-bar">
-        <section aria-label="Your cards">
-          <h3>Your cards</h3>
-          <ul className="sfb-hand">
-            {RESOURCES.map((resource) => {
-              const gain = freshRoll?.gains[seat]?.[resource];
-              return (
-                <li
-                  key={gain ? `${resource} ${freshRoll?.id}` : resource}
-                  className={view.hand[resource] === 0 ? 'sfb-none' : undefined}
-                  data-gain={gain ? `+${gain}` : undefined}
-                >
-                  <Kind count={view.hand[resource]} name={resource}>
-                    <ResourceFace resource={resource} />
+      {seat !== SPECTATOR && (
+        <div className="sfb-bar">
+          <section aria-label="Your cards">
+            <h3>Your cards</h3>
+            <ul className="sfb-hand">
+              {RESOURCES.map((resource) => {
+                const gain = freshRoll?.gains[seat]?.[resource];
+                return (
+                  <li
+                    key={gain ? `${resource} ${freshRoll?.id}` : resource}
+                    className={view.hand[resource] === 0 ? 'sfb-none' : undefined}
+                    data-gain={gain ? `+${gain}` : undefined}
+                  >
+                    <Kind count={view.hand[resource]} name={resource}>
+                      <ResourceFace resource={resource} />
+                    </Kind>
+                  </li>
+                );
+              })}
+              {view.rules?.catchUp && (
+                <li className={view.tokens?.[seat] ? undefined : 'sfb-none'}>
+                  <Kind count={view.tokens?.[seat] ?? 0} name="tokens">
+                    <ResourceFace resource="token" />
                   </Kind>
                 </li>
-              );
-            })}
-            {view.rules?.catchUp && (
-              <li className={view.tokens?.[seat] ? undefined : 'sfb-none'}>
-                <Kind count={view.tokens?.[seat] ?? 0} name="tokens">
-                  <ResourceFace resource="token" />
-                </Kind>
-              </li>
-            )}
-          </ul>
-        </section>
-        <HeldCards view={view} open={openCard} onOpen={(card) => open({ card })} />
-        <section aria-label="Actions" className="sfb-actions">
-          <h3>Actions</h3>
-          <div>
-            {BUILDABLE.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={piece === option}
-                disabled={!canAct || !isBuilding || spots[option].length === 0}
-                onClick={() => open({ piece: option })}
-              >
-                <span>{option}</span>
-                <Cost cost={COSTS[option]} />
-              </button>
-            ))}
-            <button
-              type="button"
-              title={`${view.deckLeft} left`}
-              disabled={!canAct || !isBuilding || !view.canBuyCard}
-              onClick={() => send({ type: 'buy' })}
-            >
-              <span>Development card</span>
-              <Cost cost={CARD_COST} />
-            </button>
-            <button
-              type="button"
-              className="sfb-trade"
-              aria-pressed={isTrading}
-              disabled={!canAct || !isBuilding}
-              onClick={() => open({ trade: true })}
-            >
-              Trade
-            </button>
-            {isMyTurn && phase.name === 'rolling' && (
+              )}
+            </ul>
+          </section>
+          <HeldCards view={view} open={openCard} onOpen={(card) => open({ card })} />
+          <section aria-label="Actions" className="sfb-actions">
+            <h3>Actions</h3>
+            <div>
+              {BUILDABLE.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={piece === option}
+                  disabled={!canAct || !isBuilding || spots[option].length === 0}
+                  onClick={() => open({ piece: option })}
+                >
+                  <span>{option}</span>
+                  <Cost cost={COSTS[option]} />
+                </button>
+              ))}
               <button
                 type="button"
-                className="sfb-main"
-                disabled={!canAct}
-                onClick={() => send({ type: 'roll' })}
+                title={`${view.deckLeft} left`}
+                disabled={!canAct || !isBuilding || !view.canBuyCard}
+                onClick={() => send({ type: 'buy' })}
               >
-                Roll the dice
+                <span>Development card</span>
+                <Cost cost={CARD_COST} />
               </button>
-            )}
-            {isRobbing && hasMerchant && moving && targets.length > 0 && (
               <button
                 type="button"
-                className="sfb-main"
-                onClick={() => {
-                  setTarget(null);
-                  setKnightMoves(moving === 'robber' ? 'merchant' : 'robber');
-                }}
+                className="sfb-trade"
+                aria-pressed={isTrading}
+                disabled={!canAct || !isBuilding}
+                onClick={() => open({ trade: true })}
               >
-                Move the {moving === 'robber' ? 'Merchant' : 'robber'} instead
+                Trade
               </button>
-            )}
-            {isMyTurn && phase.name === 'building' && (
-              <button
-                type="button"
-                className="sfb-main"
-                disabled={!canAct || Boolean(offer)}
-                onClick={() => send({ type: 'end' })}
-              >
-                End turn
-              </button>
-            )}
-          </div>
-        </section>
-      </div>
+              {isMyTurn && phase.name === 'rolling' && (
+                <button
+                  type="button"
+                  className="sfb-main"
+                  disabled={!canAct}
+                  onClick={() => send({ type: 'roll' })}
+                >
+                  Roll the dice
+                </button>
+              )}
+              {isRobbing && hasMerchant && moving && targets.length > 0 && (
+                <button
+                  type="button"
+                  className="sfb-main"
+                  onClick={() => {
+                    setTarget(null);
+                    setKnightMoves(moving === 'robber' ? 'merchant' : 'robber');
+                  }}
+                >
+                  Move the {moving === 'robber' ? 'Merchant' : 'robber'} instead
+                </button>
+              )}
+              {isMyTurn && phase.name === 'building' && (
+                <button
+                  type="button"
+                  className="sfb-main"
+                  disabled={!canAct || Boolean(offer)}
+                  onClick={() => send({ type: 'end' })}
+                >
+                  End turn
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

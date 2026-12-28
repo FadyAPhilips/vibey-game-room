@@ -126,7 +126,8 @@ The draft rules are in the [spec](games/moja.md).
 
 Ideas that need fleshing out before anyone builds them, in the order they build on each other.
 
-- [ ] Spectators: anyone with the link can watch, unless the host turns it off, and sees only what is public
+- [x] Spectators: anyone with the link can watch, unless the host turns it off, and sees only what is public ([0020](decisions/0020-spectators.md))
+- [ ] Spectators in Moja
 - [ ] Groups: people who always play together, with a scoreboard for each game and across all games
 - [ ] Game nights: a tournament over several games, with points for each place
 - [ ] Chips: earned by winning, never bought or cashed out, with a top-up for anyone who runs out

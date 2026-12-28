@@ -105,6 +105,8 @@ export const room = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     isPublic: boolean('is_public').notNull().default(false),
+    /** Whether people with the link can watch, in games that allow it. */
+    allowSpectators: boolean('allow_spectators').notNull().default(true),
     /** What the host chose, by option id. Options left alone are missing. */
     options: jsonb('options').$type<Options>().notNull().default({}),
     createdAt: createdAt(),

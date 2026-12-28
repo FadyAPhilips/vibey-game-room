@@ -1,3 +1,4 @@
+import { SPECTATOR } from '@vibey/engine';
 import { useState } from 'react';
 import { Icon } from './art.tsx';
 import type { Hand, Move, View } from './index.ts';
@@ -233,7 +234,7 @@ export function OpenOffer({
   const [isCountering, setIsCountering] = useState(false);
   const isMine = seat === view.turn;
   const { give, get } = isMine ? offer : flip(offer);
-  const canReply = !isMine && !offer.replies[seat];
+  const canReply = seat !== SPECTATOR && !isMine && !offer.replies[seat];
   const isAffordable = canPay(ownedBy(view, seat), give);
   const answer = (reply: Reply) => play({ type: 'reply', offer: offer.id, reply });
 
