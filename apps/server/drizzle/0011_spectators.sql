@@ -1,0 +1,1 @@
+ALTER TABLE "room" ADD COLUMN "allow_spectators" boolean DEFAULT true NOT NULL;

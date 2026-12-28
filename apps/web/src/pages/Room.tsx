@@ -1,18 +1,20 @@
 import { gamesWithLog, previews } from '@vibey/catalog/ui';
-import type { ClientToServer, RoomView, ServerToClient } from '@vibey/protocol';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { RoomView } from '@vibey/protocol';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
-import { io, type Socket } from 'socket.io-client';
 import { messageFrom, rooms } from '../api.ts';
 import { Countdown } from '../components/Countdown.tsx';
 import { GameSetup } from '../components/GameSetup.tsx';
 import { InviteFriends } from '../components/InviteFriends.tsx';
 import { Match } from '../components/Match.tsx';
 import { MatchEnd } from '../components/MatchEnd.tsx';
+import { Notice } from '../components/Notice.tsx';
 import { PauseControls } from '../components/PauseControls.tsx';
 import { RoomPlayers } from '../components/RoomPlayers.tsx';
 import { TopBar } from '../components/TopBar.tsx';
 import { useCreations } from '../components/useCreations.ts';
+import { useLiveRoom } from '../components/useLiveRoom.ts';
+import { Spectators, WatchedRoom } from '../components/WatchedRoom.tsx';
 import { findGame } from '../games.ts';
 import { isMuted, playSound, setMuted, YOUR_TURN } from '../sound.ts';
 
@@ -26,6 +28,7 @@ function RoomLoader({ code, userId }: { code: string; userId: string }) {
   const [room, setRoom] = useState<RoomView>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [isWatching, setIsWatching] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -57,6 +60,20 @@ function RoomLoader({ code, userId }: { code: string; userId: string }) {
     return <JoinedRoom initial={room} userId={userId} />;
   }
 
+  if (isWatching) {
+    return (
+      <WatchedRoom
+        initial={room}
+        userId={userId}
+        busy={busy}
+        error={error}
+        onJoin={join}
+        onJoined={setRoom}
+      />
+    );
+  }
+
+  const canWatch = room.playing && room.allowSpectators && findGame(room.gameId)?.spectators;
   const host = room.players.find((player) => player.id === room.hostId);
   const isFull = room.players.length >= room.maxPlayers;
   return (
@@ -66,16 +83,19 @@ function RoomLoader({ code, userId }: { code: string; userId: string }) {
       </p>
       {error && <p role="alert">{error}</p>}
       <button type="button" onClick={join} disabled={busy || isFull || room.playing}>
-        {isFull ? 'Room is full' : room.playing ? 'Match in progress' : 'Join room'}
-      </button>
+        {room.playing ? 'Match in progress' : isFull ? 'Room is full' : 'Join room'}
+      </button>{' '}
+      {canWatch && (
+        <button type="button" onClick={() => setIsWatching(true)}>
+          Watch
+        </button>
+      )}
     </Notice>
   );
 }
 
 function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) {
-  const [room, setRoom] = useState(initial);
-  const [connected, setConnected] = useState(false);
-  const [isOut, setIsOut] = useState(false);
+  const { room, connected, isOut } = useLiveRoom(initial, 'watch');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -89,27 +109,6 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
   const [doneId, setDoneId] = useState(() => sessionStorage.getItem(doneKey));
   /** The finished match whose result they closed to look at the board. */
   const [closedId, setClosedId] = useState<string>();
-
-  useEffect(() => {
-    const socket: Socket<ServerToClient, ClientToServer> = io({
-      forceNew: true,
-      transports: ['websocket'],
-    });
-    // Also runs after a reconnection, which brings the room up to date again.
-    socket.on('connect', () => {
-      socket.emit('watch', code, (ok) => {
-        setConnected(ok);
-        if (!ok) setIsOut(true);
-      });
-    });
-    socket.on('disconnect', () => setConnected(false));
-    socket.on('room', setRoom);
-    socket.on('removed', () => setIsOut(true));
-    return () => {
-      socket.off();
-      socket.disconnect();
-    };
-  }, [code]);
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -238,6 +237,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
       {match && (
         <button type="button" popoverTarget="room-players" onClick={closeMenu}>
           Players {count}
+          {room.spectators.length > 0 && ` · ${room.spectators.length} watching`}
         </button>
       )}
       {isHost && match && !match.ended && !match.paused && (
@@ -279,6 +279,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
         <>
           <div id="room-players" className="dropdown" popover="auto">
             {controls}
+            <Spectators people={room.spectators} />
           </div>
           {setup && (
             <div id="room-rules" className="dropdown" popover="auto">
@@ -321,6 +322,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
             <section aria-label="Players">
               <h2>Players {count}</h2>
               {controls}
+              <Spectators people={room.spectators} />
             </section>
             <InviteFriends room={room} />
             {Preview && (
@@ -339,15 +341,5 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
         </main>
       )}
     </div>
-  );
-}
-
-/** A page about a room the player isn't in. */
-function Notice({ title, children }: { title: string | undefined; children: ReactNode }) {
-  return (
-    <>
-      <TopBar back={{ to: '/', label: 'All games' }} title={title} />
-      <main>{children}</main>
-    </>
   );
 }

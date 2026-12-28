@@ -469,6 +469,19 @@ main .strip {
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+.spectators {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+  margin-top: 0.8rem;
+}
+.watching {
+  padding: 0.3rem 0.7rem;
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--ink);
+}
 .added-time {
   position: absolute;
   top: 100%;

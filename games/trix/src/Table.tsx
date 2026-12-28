@@ -3,10 +3,12 @@ import { ACE, cardOf, LOWEST, nameOf, SUITS, signOf } from './cards.ts';
 import type { View } from './index.ts';
 
 const RANKS = Array.from({ length: ACE - LOWEST + 1 }, (_, i) => LOWEST + i);
+/** Who sits at the bottom: this player, or the first one for someone watching. */
+export const nearestTo = (seat: number) => Math.max(seat, 0);
 /** Where a card lies, seen from this player. Play goes counter-clockwise, so the next is on the right. */
 export const SIDES = ['bottom', 'right', 'top', 'left'] as const;
 export const sideOf = (player: number, seat: number, playerCount: number) =>
-  SIDES[(player - seat + playerCount) % playerCount];
+  SIDES[(player - nearestTo(seat) + playerCount) % playerCount];
 
 /** The cards of this trick, or of the last one until someone leads again. */
 export function Trick({ view, seat, players }: { view: View; seat: number; players: string[] }) {

@@ -1,5 +1,5 @@
 import { Avatar } from '@vibey/avatars/ui';
-import type { BoardProps } from '@vibey/engine';
+import { type BoardProps, SPECTATOR } from '@vibey/engine';
 import { type ReactNode, useEffect, useState } from 'react';
 import './board.css';
 import { CardFace } from './CardFace.tsx';
@@ -9,7 +9,7 @@ import { ABOUT, namesOf } from './contracts.ts';
 import { KINGDOMS, type Move, type News, type View } from './index.ts';
 import { ScoreSheet, signed } from './ScoreSheet.tsx';
 import { useSounds } from './sounds.ts';
-import { Columns, sideOf, Trick } from './Table.tsx';
+import { Columns, nearestTo, sideOf, Trick } from './Table.tsx';
 
 const PLACES = ['First', 'Second', 'Third', 'Last'];
 const NEWS_SHOWN = 3;
@@ -47,8 +47,10 @@ export function Board({
   const waitingFor = players.flatMap((name, player) =>
     dealOver?.ready.includes(player) || player === seat ? [] : [name],
   );
-  // From this player, in turn order.
-  const others = [1, 2, 3].map((steps) => (seat + steps) % players.length);
+  const isWatching = seat === SPECTATOR;
+  const nearest = nearestTo(seat);
+  // From the bottom, in turn order.
+  const others = [1, 2, 3].map((steps) => (nearest + steps) % players.length);
 
   return (
     <div className={view.choices.length > 0 ? 'trix trix-owning' : 'trix'}>
@@ -101,18 +103,33 @@ export function Board({
         ))}
       </ul>
 
-      <section aria-label="Your cards" className={isMyTurn ? 'trix-mine trix-turn' : 'trix-mine'}>
+      <section
+        aria-label={isWatching ? players[nearest] : 'Your cards'}
+        className={
+          isMyTurn || (isWatching && isPlaying && view.turn === nearest)
+            ? 'trix-mine trix-turn'
+            : 'trix-mine'
+        }
+      >
         <div className="trix-bar">
-          <Avatar picture={pictures[seat] ?? 'sheep'} className="trix-avatar" />
+          <Avatar picture={pictures[nearest] ?? 'sheep'} className="trix-avatar" />
+          {isWatching && (
+            <strong>
+              {players[nearest]}
+              {owner === nearest && <Crown />} <small>{cardCount(view.counts[nearest] ?? 0)}</small>
+            </strong>
+          )}
           <div>
             <h2 role="status">{isBreak ? 'Deal over' : status}</h2>
-            <p>
-              {isMyTurn && hintFor(view)}
-              {isBreak && isReady && `Waiting for ${waitingFor.join(', ')}.`}
-              {isBreak && !isReady && 'The next deal starts by itself when time runs out.'}
-            </p>
+            {!isWatching && (
+              <p>
+                {isMyTurn && hintFor(view)}
+                {isBreak && isReady && `Waiting for ${waitingFor.join(', ')}.`}
+                {isBreak && !isReady && 'The next deal starts by itself when time runs out.'}
+              </p>
+            )}
           </div>
-          <Score view={view} player={seat} />
+          <Score view={view} player={nearest} />
           {!dealOver && (
             <button
               type="button"
@@ -123,7 +140,7 @@ export function Board({
               Scores
             </button>
           )}
-          {isBreak && !isReady && (
+          {isBreak && !isReady && !isWatching && (
             <button type="button" disabled={!canAct} onClick={() => play({ type: 'ready' })}>
               Next deal
             </button>
@@ -136,7 +153,7 @@ export function Board({
             onAnnounce={(chosen) => play({ type: 'announce', contracts: chosen })}
           />
         )}
-        <ul className="trix-hand" hidden={dealOver !== null}>
+        <ul className="trix-hand" hidden={dealOver !== null || isWatching}>
           {sorted(view.hand).map((card) => {
             const canPlay = isMyTurn && view.playable.includes(card);
             return (
@@ -185,19 +202,23 @@ function Player({
       {avatar}
       <strong>
         {name}
-        {view.owner === player && (
-          <span className="trix-owner" role="img" aria-label="Owns this kingdom">
-            ♛
-          </span>
-        )}
+        {view.owner === player && <Crown />}
       </strong>
       <span className="trix-count">
-        {place >= 0 && !view.dealOver
-          ? PLACES[place]
-          : `${count} ${count === 1 ? 'card' : 'cards'}`}
+        {place >= 0 && !view.dealOver ? PLACES[place] : cardCount(count)}
       </span>
       <Score view={view} player={player} />
     </section>
+  );
+}
+
+const cardCount = (count: number) => `${count} ${count === 1 ? 'card' : 'cards'}`;
+
+function Crown() {
+  return (
+    <span className="trix-owner" role="img" aria-label="Owns this kingdom">
+      ♛
+    </span>
   );
 }
 

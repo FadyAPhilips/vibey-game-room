@@ -18,7 +18,7 @@ const ICONS = {
   road: 'M3.5 1.5 1.5 8.5M6.5 1.5l2 7M5 2v1.2M5 4.5v1.2M5 7v1.5',
 };
 
-/** Everyone's scores, starting with this player and then in turn order. */
+/** Everyone's scores in turn order, starting with this player, or the first one for spectators. */
 export function PlayerCards({
   view,
   seat,
@@ -33,7 +33,7 @@ export function PlayerCards({
   /** A roll that just happened, to show what everyone got. */
   freshRoll: (LogEntry & { type: 'roll' }) | null;
 }) {
-  const order = view.players.map((_, i) => (seat + i) % view.players.length);
+  const order = view.players.map((_, i) => (Math.max(seat, 0) + i) % view.players.length);
   return (
     <ul aria-label="Players" className="sfb-players">
       {order.map((player) => {

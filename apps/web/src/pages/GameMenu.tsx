@@ -71,6 +71,13 @@ function Menu({ game }: { game: GameInfo }) {
         {lists && lists.open.length > 0 && <RoomList rooms={lists.open} />}
         {lists?.open.length === 0 && <p className="empty">No public rooms are open right now.</p>}
       </section>
+
+      {lists && lists.watchable.length > 0 && (
+        <section>
+          <h2>Matches to watch</h2>
+          <RoomList rooms={lists.watchable} action="See" />
+        </section>
+      )}
     </>
   );
 }
