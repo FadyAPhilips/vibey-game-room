@@ -22,5 +22,6 @@ One short file per decision. To change an accepted decision, add a new record an
 | [0016](0016-profiles-and-friends.md) | Profiles, friends and match history               | Accepted |
 | [0017](0017-uploaded-photos.md)      | Players can upload a profile picture              | Accepted |
 | [0018](0018-room-cleanup.md)         | Cleaning up unused rooms                          | Accepted |
+| [0019](0019-cost-limits.md)          | Limits that keep the site free                    | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.
