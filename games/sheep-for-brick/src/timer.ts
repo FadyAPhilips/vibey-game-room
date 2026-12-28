@@ -8,15 +8,25 @@ import { cardsOf, targetsFor } from './robber.ts';
 const ROLL_SECONDS = 10;
 const CHOICE_SECONDS = 30;
 
+/** Doing something gives the turn more time, up to a limit. */
+const ACTION_BONUS = 20;
+const CARD_BONUS = 40;
+const MOST_BONUS = 120;
+
+export function addTime(state: State, action: 'build' | 'buy' | 'trade' | 'card') {
+  const seconds = action === 'card' ? CARD_BONUS : ACTION_BONUS;
+  state.bonusSeconds = Math.min(MOST_BONUS, (state.bonusSeconds ?? 0) + seconds);
+}
+
 /**
  * The turn starts after rolling, and waits while someone discards, chooses cards, moves the robber or
  * places free roads. Rolling waits in the same way when a card is played first.
  */
 export function countdownsFor(state: State): Countdown[] {
-  const { phase, turn, turnsTaken = 0, turnSeconds } = state;
+  const { phase, turn, turnsTaken = 0, turnSeconds, bonusSeconds = 0 } = state;
   if (!turnSeconds) return [];
   const roll = { id: 'roll', seconds: ROLL_SECONDS };
-  const own = { id: `turn-${turnsTaken}`, seconds: turnSeconds };
+  const own = { id: `turn-${turnsTaken}`, seconds: turnSeconds, bonus: bonusSeconds };
   switch (phase.name) {
     case 'placing':
       return [{ id: `place-${phase.round}-${turn}`, seconds: turnSeconds }];

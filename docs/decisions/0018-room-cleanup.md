@@ -8,7 +8,8 @@ A room only closes when the host closes it or the last player leaves. Most peopl
 
 ## Decision
 
-- A room is deleted once nobody has had it open for a day.
+- A room without a match is deleted once nobody has had it open for 5 minutes. That leaves time to refresh, or to send the invite link from another app on a phone.
+- If the server restarts meanwhile, a daily check deletes it once it has been unused for a day.
 - If its match is unfinished, it is kept for 30 days instead. The launcher says so above the paused games.
 - Opening the room starts its time again.
 - Results stay in the players' match history. An unfinished match is saved there as ended early, which counts for nobody.

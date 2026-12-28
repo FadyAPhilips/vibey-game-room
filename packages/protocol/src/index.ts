@@ -62,6 +62,8 @@ export interface MatchView {
   paused: boolean;
   /** Milliseconds left on the turn timer when this was sent, or null without one. */
   timeLeft: number | null;
+  /** Seconds added to this turn so far. */
+  bonusTime: number;
   /** True once the match is over, including when it was ended early. */
   ended: boolean;
   /** Who ended the match early by leaving or being removed. */

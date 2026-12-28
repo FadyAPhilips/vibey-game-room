@@ -132,6 +132,8 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
 export interface Countdown {
   id: string;
   seconds: number;
+  /** Seconds added to it so far, for games where actions give more time. It never goes down. */
+  bonus?: number;
 }
 
 /** A move the rules forbid. The player sees the message. */

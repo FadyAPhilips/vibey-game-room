@@ -143,6 +143,7 @@ Players act outside their own turn to discard after a 7, to choose cards from th
 Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes _(choices proposed)_.
 
 - The turn's time starts after rolling. When it runs out, the turn ends.
+- Actions add time to the turn, up to 2 minutes in total. Building, buying a development card and completing a trade each add 20 seconds, and playing a development card adds 40. Only offering a trade adds nothing.
 - Rolling has its own 10 seconds, after which the server rolls and the turn starts.
 - Discarding, choosing cards from the Merchant, moving a piece and placing free roads have their own 30 seconds, and do not use up the turn's time. After that the server chooses at random, and the turn goes on.
 - Placing a first settlement and its road takes the same time as a turn. After that they are placed at random.

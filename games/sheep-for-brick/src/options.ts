@@ -108,7 +108,7 @@ export const OPTIONS: GameOption[] = [
     type: 'choice',
     name: 'Turn timer',
     description:
-      'Starts after you roll. Rolling has its own 10 seconds; the robber, discards and free roads have 30.',
+      'Starts after you roll. Building, trading and buying a card add 20 seconds, and playing a card adds 40, up to 2 minutes a turn.',
     default: 0,
     choices: [
       { value: 0, label: 'Off' },

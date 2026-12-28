@@ -43,7 +43,7 @@ import {
 } from './robber.ts';
 import { moveRogue } from './rogue.ts';
 import { newTally, STATS, statsFor, type Tally } from './stats.ts';
-import { countdownsFor, forcedMove, randomCards } from './timer.ts';
+import { addTime, countdownsFor, forcedMove, randomCards } from './timer.ts';
 import {
   addTokens,
   applyTradeMove,
@@ -138,6 +138,8 @@ export interface State extends Table {
   winner?: number;
   /** How long a turn may last. Zero or missing without a turn timer. */
   turnSeconds?: number;
+  /** What this turn's actions have added to its time so far. */
+  bonusSeconds?: number;
 }
 
 export type Move =
@@ -393,7 +395,7 @@ export const sheepForBrick: Game<State, Move, View> = {
   minPlayers: PLAYERS.min,
   maxPlayers: PLAYERS.max,
   playersFor,
-  version: 7,
+  version: 8,
   options: OPTIONS,
   creations: CUSTOM_MAPS as CreationKind,
   stats: [...STATS],
@@ -429,6 +431,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       turnsTaken: 0,
       tallies: Array.from({ length: playerCount }, newTally),
       turnSeconds: Number(options.turnSeconds),
+      bonusSeconds: 0,
     };
     cardsIn(state, random, plan.deck);
     return state;
@@ -476,6 +479,8 @@ export const sheepForBrick: Game<State, Move, View> = {
       move.type === 'cancel'
     ) {
       applyTradeMove(state, seat, move, random);
+      // A finished trade closes the offer, just like withdrawing it.
+      if (before.offer && !state.offer && move.type !== 'cancel') addTime(state, 'trade');
       return state;
     }
     if (move.type === 'discard') {
@@ -524,6 +529,7 @@ export const sheepForBrick: Game<State, Move, View> = {
         state.turnsTaken = (state.turnsTaken ?? 0) + 1;
         state.phase = { name: 'rolling' };
         state.played = false;
+        state.bonusSeconds = 0;
         judgeKing(state);
         if (
           state.rules?.rogue === 'round' &&
@@ -536,6 +542,7 @@ export const sheepForBrick: Game<State, Move, View> = {
       case 'buy':
       case 'play':
         applyCardMove(state, seat, move, random);
+        addTime(state, move.type === 'buy' ? 'buy' : 'card');
         if (state.phase.name === 'roads' && spotsFor(state, seat).road.length === 0) {
           throw new IllegalMove('You have nowhere to place a road.');
         }
@@ -548,6 +555,7 @@ export const sheepForBrick: Game<State, Move, View> = {
         break;
       case 'trade':
         tradeWithBank(state, seat, move.give, move.get);
+        addTime(state, 'trade');
         break;
       case 'road':
         build(state, seat, 'road', move.edge);
@@ -555,6 +563,9 @@ export const sheepForBrick: Game<State, Move, View> = {
       default:
         build(state, seat, move.type, move.corner);
     }
+    // Not for starting pieces, or for free roads, whose card already gave more time.
+    const isPiece = move.type === 'road' || move.type === 'settlement' || move.type === 'city';
+    if (isPiece && before.phase.name === 'building') addTime(state, 'build');
     if (state.rules?.fog) logExplored(before, state, seat);
     updateLongestRoad(state);
     if (state.rules?.kingOfTheHill && !winners(state)) crown(state);
