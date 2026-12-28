@@ -135,7 +135,7 @@ Ideas that need fleshing out before anyone builds them, in the order they build 
 
 ## 9. More games
 
-- [ ] Trix ([spec](games/trix.md))
+- [x] Trix ([spec](games/trix.md))
 - [ ] Poker, once there are chips
 - [ ] Our own take on Monopoly Deal, the card game
 

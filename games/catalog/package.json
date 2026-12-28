@@ -12,6 +12,7 @@
     "@vibey/moja": "*",
     "@vibey/sheep-for-brick": "*",
     "@vibey/tic-tac-toe": "*",
+    "@vibey/trix": "*",
     "react": "^19.3.1"
   }
 }
