@@ -1,10 +1,15 @@
+import type { ReactNode } from 'react';
+import { DevelopmentFace } from './CardFace.tsx';
 import { CARDS } from './CardPanel.tsx';
 import type { Hand } from './index.ts';
 import type { LogEntry } from './log.ts';
-import { listCards } from './TradePanel.tsx';
+import { countCards } from './robber.ts';
+import { HexPicture } from './scenery.tsx';
+import { Figure, HiddenCard, NameTag, PieceIcon, SignIcon } from './signs.tsx';
+import { Cards, listCards, Mark, NOTHING } from './TradePanel.tsx';
 
 /** `nameOf` gives "You" for the player reading it. */
-export function describeEntry(entry: LogEntry, nameOf: (seat: number) => string): string {
+function describeEntry(entry: LogEntry, nameOf: (seat: number) => string): string {
   const name = nameOf(entry.seat);
   /** For the middle of a sentence. */
   const other = (seat: number) => (nameOf(seat) === 'You' ? 'you' : nameOf(seat));
@@ -53,6 +58,13 @@ export function describeEntry(entry: LogEntry, nameOf: (seat: number) => string)
       return `${name} reached ${entry.points} points! A clear lead one round from now wins the game.`;
     case 'dethroned':
       return `${name} had no clear lead after a full round, so the game goes on.`;
+    case 'award': {
+      const award = entry.award === 'road' ? 'longest road' : 'largest army';
+      const from = entry.from === null ? '' : ` from ${other(entry.from)}`;
+      return `${name} took the ${award}${from}.`;
+    }
+    case 'lost':
+      return `${name} lost the longest road.`;
     case 'buy':
       return `${name} bought a development card.`;
     case 'play': {
@@ -71,6 +83,163 @@ export function describeEntry(entry: LogEntry, nameOf: (seat: number) => string)
   }
 }
 
+/** Entries that no picture explains well keep their sentence. */
+function isSpelledOut({ type }: LogEntry) {
+  return ['chaos', 'king', 'dethroned', 'gentle', 'stuck', 'timeout', 'win'].includes(type);
+}
+
+/** What happened, in pictures. Screen readers get the sentence instead. */
+export function LogLine({ entry, nameOf }: { entry: LogEntry; nameOf: (seat: number) => string }) {
+  const words = describeEntry(entry, nameOf);
+  const name = nameOf(entry.seat);
+  const tag = (seat: number) => <NameTag seat={seat}>{nameOf(seat)}</NameTag>;
+  if (isSpelledOut(entry)) {
+    return words.startsWith(name) ? (
+      <>
+        {tag(entry.seat)}
+        {words.slice(name.length)}
+      </>
+    ) : (
+      words
+    );
+  }
+  return (
+    <>
+      <span className="sfb-words">{words}</span>
+      <span aria-hidden="true" className="sfb-pictures">
+        <span>{pictureOf(entry, tag)}</span>
+        {entry.type === 'roll' &&
+          entry.gains.map((gain, seat) => {
+            const choices = entry.choices?.[seat] ?? 0;
+            return countCards(gain) + choices > 0 ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: seats never move
+              <span key={seat} className="sfb-got">
+                {tag(seat)}
+                <Cards goods={gain} />
+                {choices > 0 && (
+                  <>
+                    <Figure name="merchant" /> {choices}
+                  </>
+                )}
+              </span>
+            ) : null;
+          })}
+      </span>
+    </>
+  );
+}
+
+function pictureOf(entry: LogEntry, tag: (seat: number) => ReactNode): ReactNode {
+  const who = tag(entry.seat);
+  switch (entry.type) {
+    case 'roll':
+      return (
+        <>
+          {who} <SignIcon name="dice" /> <strong>{entry.dice[0] + entry.dice[1]}</strong>
+        </>
+      );
+    case 'build':
+      return (
+        <>
+          {who} <PieceIcon piece={entry.piece} seat={entry.seat} />
+        </>
+      );
+    case 'explore':
+      return (
+        <>
+          {who}
+          {entry.hexes.map(({ terrain, token }, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a list that never changes
+            <span key={i} className="sfb-found">
+              <HexPicture terrain={terrain} />
+              {token && <strong>{token}</strong>}
+            </span>
+          ))}
+        </>
+      );
+    case 'bank':
+      return (
+        <>
+          {who} <Cards goods={entry.give} /> <Mark name="bank" /> <Cards goods={entry.get} />
+        </>
+      );
+    case 'trade':
+      return (
+        <>
+          {who} <Cards goods={entry.give} /> <Mark name="swap" /> <Cards goods={entry.get} />
+          {tag(entry.other)}
+        </>
+      );
+    case 'discard':
+      return (
+        <>
+          {who} <SignIcon name="cards" /> <strong>−{entry.count}</strong>
+        </>
+      );
+    case 'robber':
+    case 'rogue':
+      return (
+        <>
+          {entry.type === 'robber' && who} <Figure name={entry.type} />
+          {entry.victim !== null && (
+            <>
+              {entry.resource ? (
+                <Cards goods={{ ...NOTHING, [entry.resource]: 1 }} />
+              ) : (
+                <HiddenCard />
+              )}
+              <Mark name="from" /> {tag(entry.victim)}
+            </>
+          )}
+        </>
+      );
+    case 'merchant':
+      return (
+        <>
+          {who} <Figure name="merchant" />
+        </>
+      );
+    case 'choose':
+      return (
+        <>
+          {who} <Figure name="merchant" /> <Cards goods={entry.cards} />
+        </>
+      );
+    case 'buy':
+      return (
+        <>
+          {who} <SignIcon name="development" /> <strong>+1</strong>
+        </>
+      );
+    case 'play':
+      return (
+        <>
+          {who} <DevelopmentFace card={entry.card} />
+          {entry.gained && <Cards goods={entry.gained} />}
+        </>
+      );
+    case 'award':
+      return (
+        <>
+          {who} <SignIcon name={entry.award === 'road' ? 'road' : 'knights'} /> <strong>+2</strong>
+          {entry.from !== null && (
+            <>
+              {tag(entry.from)} <strong>−2</strong>
+            </>
+          )}
+        </>
+      );
+    case 'lost':
+      return (
+        <>
+          {who} <SignIcon name="road" /> <strong>−2</strong>
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
 export function LogPanel({ log, nameOf }: { log: LogEntry[]; nameOf: (seat: number) => string }) {
   return (
     <section aria-label="Game log" className="sfb-log">
@@ -79,7 +248,9 @@ export function LogPanel({ log, nameOf }: { log: LogEntry[]; nameOf: (seat: numb
       {/* Newest first here and turned around by the styles, which keeps it scrolled to the end. */}
       <ol>
         {log.toReversed().map((entry) => (
-          <li key={entry.id}>{describeEntry(entry, nameOf)}</li>
+          <li key={entry.id}>
+            <LogLine entry={entry} nameOf={nameOf} />
+          </li>
         ))}
       </ol>
     </section>

@@ -79,6 +79,13 @@ function soundOf(entry: LogEntry, seat: number): Sound | null {
       return notes(523, 659, 784, 1047);
     case 'dethroned':
       return ominous;
+    case 'award': {
+      const fanfare =
+        entry.award === 'road' ? notes(523, 659, 784, 1047) : notes(392, 392, 587, 784);
+      return entry.from === seat ? [...fanfare, ...ominous] : fanfare;
+    }
+    case 'lost':
+      return entry.seat === seat ? ominous : null;
     case 'buy':
       return whoosh;
     case 'play':

@@ -4,6 +4,7 @@ import { SPECTATOR } from '@vibey/engine';
 import { colorOf, Icon } from './art.tsx';
 import type { Hand, Move, View } from './index.ts';
 import { RESOURCES } from './map.ts';
+import { NameTag } from './signs.tsx';
 import {
   canPay,
   describeGood,
@@ -43,6 +44,7 @@ const MARKS = {
     'M3.500 1.800a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3M.8 8.300c0-3.600 5.400-3.600 5.400 0M6.500 2a1.400 1.400 0 0 1 0 2.700M7.300 5.800c1.300.2 1.900 1.100 1.900 2.500',
   bank: 'M1.200 3.800 5 1.500l3.800 2.300zM2.300 4v3.500M5 4v3.500M7.700 4v3.500M1.200 8.300h7.600',
   arrow: 'M1.500 5h7M5.800 2.300 8.500 5 5.800 7.700',
+  from: 'M8.500 5h-7M4.200 2.300 1.500 5l2.700 2.700',
   swap: 'M1.500 3.500h6.500M6 1.500l2 2-2 2M8.500 6.800H2M4 4.800l-2 2 2 2',
 };
 
@@ -198,7 +200,7 @@ export function TradeRow({
   );
 }
 
-function Cards({ goods }: { goods: Goods }) {
+export function Cards({ goods }: { goods: Goods }) {
   return (
     <span className="sfb-goods">
       <span className="sfb-words">{listCards(goods)}</span>
@@ -272,6 +274,11 @@ export function Offers({
             aria-label={`${isMine ? 'Your offer' : `Offer from ${players[view.turn]}`}: ${listCards(offer.give)} for ${listCards(offer.get)}`}
             className={isNew ? 'sfb-offer sfb-new' : 'sfb-offer'}
           >
+            {!isMine && (
+              <span className="sfb-offerer">
+                <NameTag seat={view.turn}>{players[view.turn]}</NameTag>
+              </span>
+            )}
             <div className="sfb-terms">
               {!isMine && face(view.turn)}
               <Cards goods={offer.give} />

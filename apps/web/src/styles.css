@@ -511,8 +511,8 @@ main .strip {
   color: #fff;
 }
 .match-end {
-  overflow: hidden;
-  width: min(28rem, 100vw - 2rem);
+  overflow: hidden auto;
+  width: min(32rem, 100vw - 2rem);
   padding: 1.5rem;
   border: 3px solid var(--accent);
   border-radius: 1rem;

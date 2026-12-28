@@ -1132,7 +1132,17 @@ test('the longest road needs 5, survives a tie, and is lost when it is cut', () 
       expect(roadLengthOf(next, seat)).toBe(wanted);
     }
     updateLongestRoad(next);
-    return next.longestRoad;
+    const { longestRoad } = next;
+    // Everyone hears about a change, and about nothing else.
+    const news =
+      longestRoad === holder
+        ? []
+        : longestRoad === null
+          ? [{ type: 'lost', seat: holder }]
+          : [{ type: 'award', award: 'road', seat: longestRoad, from: holder }];
+    expect(next.log).toMatchObject(news);
+    expect(next.log).toHaveLength(news.length);
+    return longestRoad;
   };
   expect(award(null, 4, 3)).toBeNull();
   expect(award(1, ...lines)).toBe(1);
@@ -1913,6 +1923,48 @@ test('a match saved before stats were counted still ends with the ones it has', 
   // Every stat has a name to show.
   const known = game.stats?.map(({ id }) => id).sort();
   expect(Object.keys(statsFor({ ...older, tallies })[0] ?? {}).sort()).toEqual(known);
+});
+
+test('the largest army is announced when it changes hands, not when it grows', () => {
+  const knight = (army: number[], holder: number | null) => {
+    const state = { ...sandbox(), knights: army, largestArmy: holder };
+    (state.cards as Cards).held[0] = [{ card: 'knight', isNew: false }];
+    return play(state, { type: 'play', card: 'knight' }).log;
+  };
+  expect(knight([1, 0], null)).toMatchObject([{ type: 'play' }]);
+  expect(knight([2, 0], null)).toMatchObject([
+    { type: 'play' },
+    { type: 'award', award: 'army', seat: 0, from: null },
+  ]);
+  expect(knight([2, 3], 1)).toHaveLength(1);
+  expect(knight([3, 3], 1)).toMatchObject([{ type: 'play' }, { seat: 0, from: 1 }]);
+  expect(knight([3, 0], 0)).toHaveLength(1);
+});
+
+test('rolls and what blocked hexes would have given are counted, and shown at the end', () => {
+  const state: State = { ...sandbox(), phase: { name: 'rolling' } };
+  const hex = state.hexes.findIndex(({ token }) => token === 6);
+  const corner = layOut(state.hexes).corners.findIndex(({ hexes }) => hexes.includes(hex));
+  state.buildings[corner] = { seat: 1, isCity: true };
+  const open = play(state, { type: 'roll' }, dice(3, 3));
+  expect(open.tallies?.map(({ missed }) => missed)).toEqual([0, 0]);
+  const rolled = play({ ...state, robber: hex }, { type: 'roll' }, dice(3, 3));
+  expect(rolled.tallies?.map(({ missed }) => missed)).toEqual([0, 2]);
+  expect(rolled.rolled).toEqual([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
+  expect(game.viewFor(rolled, 0).result).toBeNull();
+
+  const over = { ...rolled, target: 0 };
+  expect(game.viewFor(over, 1).result).toMatchObject({
+    rolled: rolled.rolled,
+    stats: [{ missed: 0 }, { missed: 2 }],
+  });
+
+  // A match from before this starts counting rolls, and leaves out the stat it can't know.
+  const { rolled: _, tallies, ...older } = { ...state, robber: hex };
+  const kept = tallies?.map(({ missed: _missed, ...tally }) => tally);
+  const next = play({ ...older, tallies: kept }, { type: 'roll' }, dice(3, 3));
+  expect(next.rolled?.[4]).toBe(1);
+  expect(statsFor(next)[1]).not.toHaveProperty('missed');
 });
 
 test('someone watching sees no cards, and not what was stolen', () => {

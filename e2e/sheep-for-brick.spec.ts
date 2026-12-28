@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { State } from '../games/sheep-for-brick/src/index.ts';
+import { layOut } from '../games/sheep-for-brick/src/map.ts';
 import {
   begin,
   editMatch,
@@ -665,4 +666,54 @@ test('a knight moves the Merchant, and the king needs a clear lead for a round',
   await second.reload();
   await press(second, 'End turn');
   await expect(first.getByText(/won the game!/).first()).toBeVisible();
+});
+
+test('awards and robberies are announced, and the end shows how the match went', async ({
+  browser,
+}) => {
+  const { first, second, link } = await startMatch(browser, 'sheep-for-brick');
+  await editMatch<State>(link, (state) => {
+    const { corners } = layOut(state.hexes);
+    const other = 1 - state.turn;
+    state.phase = { name: 'building' };
+    state.knights = [2, 2];
+    state.robber = -1;
+    // Beside every hex, so there is always someone to rob.
+    state.buildings = corners.map((_, corner) =>
+      corner % 2 === 0 ? { seat: other, isCity: false } : null,
+    );
+    state.target = 100;
+    state.hands = state.hands.map(() => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 2 }));
+    if (state.cards) state.cards.held[state.turn] = [{ card: 'knight', isNew: false }];
+    state.rolled = [1, 3, 4, 6, 9, 11, 8, 7, 5, 2, 1];
+  });
+  for (const page of [first, second]) await page.reload();
+
+  await playCard(first, 'Knight');
+  for (const page of [first, second]) {
+    await expect(page.getByText(/(have|has) the largest army \+2$/)).toBeVisible();
+  }
+  await robberSpots(first).first().click();
+  await expect(second.getByText(/robbed you$/)).toBeVisible();
+  await expect(first.getByText(/^You robbed (Ana|Ben)$/)).toBeVisible();
+  // They go away by themselves.
+  await expect(second.getByText(/robbed you$/)).toBeHidden();
+  await expect(second.getByText(/^(Ana|Ben) took the largest army\.$/)).toBeVisible();
+
+  await editMatch<State>(link, (state) => {
+    // Another knight brings the army, and with it the win.
+    state.target = 2;
+    state.largestArmy = null;
+    state.played = false;
+    if (state.cards) state.cards.held[state.turn] = [{ card: 'knight', isNew: false }];
+  });
+  await first.reload();
+  await playCard(first, 'Knight');
+  for (const page of [first, second]) {
+    const end = page.getByRole('dialog');
+    await expect(end.getByRole('region', { name: 'Dice rolled' })).toBeVisible();
+    await expect(end.getByTitle('7: rolled 11 times')).toBeVisible();
+    const stolen = end.getByRole('row', { name: 'Cards stolen' }).getByRole('cell');
+    await expect(stolen.filter({ hasText: '1' })).toHaveCount(1);
+  }
 });

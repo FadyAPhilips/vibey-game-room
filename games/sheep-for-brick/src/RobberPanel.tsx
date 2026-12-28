@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { colorOf, inkOf } from './art.tsx';
 import type { Hand } from './index.ts';
 import { countCards } from './robber.ts';
 import { NOTHING, Side } from './TradePanel.tsx';
@@ -73,7 +74,12 @@ export function VictimChoice({
       <h3>Steal a card from</h3>
       <div className="sfb-buttons">
         {victims.map((victim) => (
-          <button key={victim} type="button" onClick={() => onChoose(victim)}>
+          <button
+            key={victim}
+            type="button"
+            style={{ background: colorOf(victim), color: inkOf(victim) }}
+            onClick={() => onChoose(victim)}
+          >
             {players[victim]}
           </button>
         ))}
