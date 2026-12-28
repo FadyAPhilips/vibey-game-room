@@ -15,4 +15,4 @@
 
 - Rooms and their players are stored in Postgres, so they survive a server restart.
 - Who is present is held in the server's memory, so this design assumes one server (see [0003](0003-hosting.md)).
-- Rooms where nobody clicked "Leave" stay in the database until we add a cleanup.
+- Rooms where nobody clicked "Leave" are cleaned up later ([0018](0018-room-cleanup.md)).

@@ -30,7 +30,7 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 - [x] Save after every move, and resume after a server restart
 - [x] Reconnect to a game in progress
 - [x] Pause a game, list paused games, and resume them ([0006](decisions/0006-pausing-games.md))
-- [ ] Load a game saved by an older version
+- [x] Load a game saved by an older version, with a saved match of each released version in the tests
 - [x] Keep the two-player browser check in the repo with Playwright
 - [x] Automated tests using a small dummy game: 10 players and hidden information
 
@@ -40,9 +40,9 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 - [x] First release to Fly.io and Neon
 - [x] Email verification, password reset and stronger passwords ([0014](decisions/0014-verified-emails.md))
 - [x] Send emails from the online version, with Gmail for now
-- [ ] Clean up abandoned rooms
+- [x] Clean up abandoned rooms ([0018](decisions/0018-room-cleanup.md))
 - [x] Rate limits on login and room creation
-- [ ] Database backups
+- [ ] Database backups, before friends start playing regularly
 
 ## 6. First full game: Sheep for Brick
 
@@ -121,9 +121,25 @@ The draft rules are in the [spec](games/moja.md).
 - [x] Artwork, animations and a phone layout
 - [x] Card sounds
 
+## 8. Playing together
+
+Ideas that need fleshing out before anyone builds them, in the order they build on each other.
+
+- [ ] Spectators: anyone with the link can watch, unless the host turns it off, and sees only what is public
+- [ ] Groups: people who always play together, with a scoreboard for each game and across all games
+- [ ] Game nights: a tournament over several games, with points for each place
+- [ ] Chips: earned by winning, never bought or cashed out, with a top-up for anyone who runs out
+- [ ] Stake mode: everyone puts in chips, and the winner takes them
+- [ ] Something to spend chips on, for looks only
+
+## 9. More games
+
+- [ ] Trix ([spec](games/trix.md))
+- [ ] Poker, once there are chips
+- [ ] Our own take on Monopoly Deal, the card game
+
 ## Later
 
 - [x] Phone layout, upright and on its side
 - [x] Profiles with stats and match history, friends and room invitations ([0016](decisions/0016-profiles-and-friends.md))
 - [x] Profile pictures of the player's own ([0017](decisions/0017-uploaded-photos.md))
-- [ ] Spectators

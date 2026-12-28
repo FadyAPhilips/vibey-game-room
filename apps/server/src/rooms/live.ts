@@ -114,6 +114,18 @@ export function createLiveRooms(
     }
   }
 
+  async function closeUnusedRooms() {
+    try {
+      await store.markUsed(presence.activeRooms());
+      for (const code of await store.unusedRooms()) {
+        if (closing) return;
+        await runAction(code, store.closeIfUnused);
+      }
+    } catch (error) {
+      console.error('Could not clean up rooms', error);
+    }
+  }
+
   io.on('connection', (socket) => {
     const stopWatching = () => {
       const code = socket.data.watching;
@@ -141,6 +153,7 @@ export function createLiveRooms(
         return answer(false);
       }
       presence.add(code, userId);
+      store.markUsed([code]).catch((error) => console.error(`Could not mark ${code}`, error));
       socket.on('disconnect', stopWatching);
       await socket.join(code);
       answer(true);
@@ -157,6 +170,12 @@ export function createLiveRooms(
      */
     async continueMatches() {
       for (const code of await store.roomsInPlay()) await runAction(code, store.restartClock);
+    },
+    /** Deletes rooms nobody has opened for a long time. Run this every hour. */
+    cleanUp() {
+      const run = closeUnusedRooms();
+      track(run);
+      return run;
     },
     /** Finishes work already under way, so the database can be closed safely. */
     async close() {

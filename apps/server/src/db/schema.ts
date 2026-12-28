@@ -107,8 +107,13 @@ export const room = pgTable(
     /** What the host chose, by option id. Options left alone are missing. */
     options: jsonb('options').$type<Options>().notNull().default({}),
     createdAt: createdAt(),
+    /** When someone last had it open, give or take an hour. */
+    usedAt: time('used_at').notNull().defaultNow(),
   },
-  (table) => [index('room_host_id_idx').on(table.hostId)],
+  (table) => [
+    index('room_host_id_idx').on(table.hostId),
+    index('room_used_at_idx').on(table.usedAt),
+  ],
 );
 
 export const roomMember = pgTable(
