@@ -14,4 +14,4 @@
 
 - A game without a timer needs no changes.
 - The timers themselves are kept in the server's memory, and set again from the saved match. This works for one server. Running several would need another way to share them.
-- A player who is away does not hold up the others: their turns end by themselves. If everyone leaves, the match pauses as described in [0006](0006-pausing-games.md).
+- A player who is away does not hold up the others: their turns end by themselves. If nobody does anything for several rounds, the match pauses ([0019](0019-cost-limits.md)). If everyone leaves, it pauses as described in [0006](0006-pausing-games.md).

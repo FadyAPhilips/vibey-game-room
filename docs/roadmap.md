@@ -42,6 +42,7 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 - [x] Send emails from the online version, with Gmail for now
 - [x] Clean up abandoned rooms ([0018](decisions/0018-room-cleanup.md))
 - [x] Rate limits on login and room creation
+- [x] Limits that keep the site free ([0019](decisions/0019-cost-limits.md))
 - [ ] Database backups, before friends start playing regularly
 
 ## 6. First full game: Sheep for Brick

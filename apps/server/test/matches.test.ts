@@ -64,6 +64,7 @@ const start = () =>
       optional,
       interrupting,
       lasting,
+      { ...timed('stuck', 0.05), id: 'stuck', timeUp: (state: unknown) => state },
       timed('quick', 0.3),
       timed('slow', 60),
     ],
@@ -536,4 +537,14 @@ test('rooms nobody opens are cleaned up, and paused games are kept for longer', 
   ]);
   screen.close();
   await db.$client.end();
+});
+
+test('a timed match pauses once everyone keeps missing their turn', async () => {
+  // This one also stands for a game that is stuck: its time runs out and nothing changes.
+  const { code, host, seated } = await startMatch('stuck', 2);
+  const screens = await Promise.all(seated.map((player) => player.watch(code)));
+  await vi.waitFor(() => expect(screens[0]?.latest?.match?.paused).toBe(true), 4000);
+  expect(screens[0]?.latest?.match?.ended).toBe(false);
+  expect((await host.post(`/${code}/resume`)).status).toBe(200);
+  for (const screen of screens) screen.close();
 });

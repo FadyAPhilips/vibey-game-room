@@ -75,6 +75,7 @@ export async function newPlayer(base: string, name: string) {
         removed: false,
         allowed: false,
         close: () => socket.disconnect(),
+        connected: () => socket.connected,
       };
       socket.on('room', (room) => {
         watcher.latest = room;

@@ -1,4 +1,5 @@
 import type { Server as HttpServer } from 'node:http';
+import type { Socket } from 'node:net';
 import { createAdaptorServer } from '@hono/node-server';
 import { games as allGames } from '@vibey/catalog';
 import { Hono } from 'hono';
@@ -11,6 +12,7 @@ import { createCreationStore } from './creations/store.ts';
 import { openDatabase } from './db/index.ts';
 import { friendRoutes } from './friends/routes.ts';
 import { createFriendStore } from './friends/store.ts';
+import { createTraffic, createVisitorLimits } from './limits.ts';
 import { playerRoutes } from './players/routes.ts';
 import { createPlayerStore } from './players/store.ts';
 import { createLiveRooms, type LiveServer } from './rooms/live.ts';
@@ -34,11 +36,33 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
 
   const app = new Hono();
   const http = createAdaptorServer({ fetch: app.fetch }) as HttpServer;
+  const visitors = createVisitorLimits(http, config.addressHeader);
+  const traffic =
+    config.monthlyBytes === undefined
+      ? undefined
+      : createTraffic(db, config.monthlyBytes, () => io.disconnectSockets(true));
+  if (traffic) {
+    http.on('connection', traffic.watch);
+    // What is sent to the database counts too.
+    db.$client.on('connect', (client) => traffic.watch(client.connection.stream as Socket));
+  }
   const io: LiveServer = new SocketServer(http, {
     // WebSocket only: browsers always send their origin with it, unlike the default polling.
     // CORS does not cover WebSockets, so other sites are refused here.
     transports: ['websocket'],
-    allowRequest: (req, done) => done(null, req.headers.origin === config.appUrl),
+    // A whole board shrinks to a fraction. Not remembering earlier messages saves memory.
+    perMessageDeflate: {
+      threshold: 1024,
+      serverNoContextTakeover: true,
+      zlibDeflateOptions: { level: 6 },
+    },
+    allowRequest: (req, done) =>
+      done(
+        null,
+        req.headers.origin === config.appUrl &&
+          !traffic?.isFull() &&
+          visitors.allows((name) => req.headers[name]),
+      ),
   });
   io.use(async (socket, next) => {
     try {
@@ -60,6 +84,19 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
   const store = createRoomStore(db, presence, games);
   const live = createLiveRooms(io, store, presence, graceMs);
 
+  // Before the limits, so our host never takes a closed site for a broken one.
+  app.get('/api/health', (c) => c.json({ ok: true }));
+  app.use(async (c, next) => {
+    const refuse = (message: string, status: 429 | 503) =>
+      c.req.path.startsWith('/api/') ? c.json({ message }, status) : c.text(message, status);
+    if (traffic?.isFull()) {
+      return refuse('The game room is closed until next month, to keep it free.', 503);
+    }
+    if (!visitors.allows((name) => c.req.header(name))) {
+      return refuse("That's a lot of requests. Try again later.", 429);
+    }
+    await next();
+  });
   app.use(
     '/api/*',
     bodyLimit({
@@ -67,7 +104,6 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
       onError: (c) => c.json({ message: 'That is too large.' }, 413),
     }),
   );
-  app.get('/api/health', (c) => c.json({ ok: true }));
   app.get('/api/login-options', (c) =>
     c.json({ discord: Boolean(config.discord), email: Boolean(config.sendMail) }),
   );
@@ -97,6 +133,7 @@ export function createServer(config: Config, { games = allGames, graceMs = GRACE
     async close() {
       await io.close();
       await live.close();
+      await traffic?.close();
       await db.$client.end();
     },
   };

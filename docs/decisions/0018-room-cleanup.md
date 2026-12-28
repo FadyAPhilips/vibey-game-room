@@ -15,6 +15,6 @@ A room only closes when the host closes it or the last player leaves. Most peopl
 
 ## Consequences
 
-- The server checks every hour, and notes which rooms are open. The time a room was last used can be an hour off.
+- The server checks once a day, and notes which rooms are open. A room can therefore stay up to a day longer.
 - The invite link of a deleted room stops working.
 - Nobody is told before a paused game is deleted.

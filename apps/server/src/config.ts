@@ -16,7 +16,17 @@ export interface Config {
    * are counted by address.
    */
   addressHeader?: string;
+  /** The most the server may send in a month. The site closes for the rest of it after that. */
+  monthlyBytes?: number;
   discord?: { clientId: string; clientSecret: string };
+}
+
+/** Stops the server from starting with a limit it can't read, rather than having none. */
+function monthlyBytesFrom(gigabytes: string | undefined) {
+  if (!gigabytes) return;
+  const bytes = Number(gigabytes) * 1e9;
+  if (!(bytes > 0)) throw new Error('MONTHLY_GB must be a number of gigabytes.');
+  return bytes;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -43,6 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     isLeaked: isLeakedPassword,
     webFolder,
     addressHeader: env.ADDRESS_HEADER || undefined,
+    monthlyBytes: monthlyBytesFrom(env.MONTHLY_GB),
     discord: clientId && clientSecret ? { clientId, clientSecret } : undefined,
   };
 }

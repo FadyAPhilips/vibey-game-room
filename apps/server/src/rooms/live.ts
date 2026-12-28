@@ -171,7 +171,7 @@ export function createLiveRooms(
     async continueMatches() {
       for (const code of await store.roomsInPlay()) await runAction(code, store.restartClock);
     },
-    /** Deletes rooms nobody has opened for a long time. Run this every hour. */
+    /** Deletes rooms nobody has opened for a long time. Run this once a day. */
     cleanUp() {
       const run = closeUnusedRooms();
       track(run);
