@@ -51,7 +51,16 @@ export function Island({
   >;
   /** A roll that just happened, to show the cards on their way. */
   freshRoll: (LogEntry & { type: 'roll' }) | null;
-  spots: { piece: Piece | HexPiece; places: number[] } | null;
+  /**
+   * `verb` is for spots that aren't for building or moving a piece. `first` is a hex that was
+   * already chosen.
+   */
+  spots: {
+    piece: Piece | HexPiece | 'hex';
+    places: number[];
+    verb?: string;
+    first?: number | null;
+  } | null;
   onPick: (place: number) => void;
 }) {
   const { hexes, ports, robber, rogue, merchant, buildings, roads, roll, phase, rules } = view;
@@ -125,16 +134,24 @@ export function Island({
   };
   const describeCorner = (corner: Corner | undefined) =>
     corner?.hexes.map(describeHex).join(', ') ?? '';
-  const isHexPiece = (piece: Piece | HexPiece): piece is HexPiece => piece in HEX_PIECES;
-  const positionOf = (piece: Piece | HexPiece, place: number) => {
+  type Spot = Piece | HexPiece | 'hex';
+  const isHexPiece = (piece: Spot): piece is HexPiece => piece in HEX_PIECES;
+  const positionOf = (piece: Spot, place: number) => {
+    if (piece === 'hex') {
+      // Around its number.
+      const { x, y } = middleOfHex(place);
+      return { x, y: y + 0.24 };
+    }
     if (isHexPiece(piece)) return standsAt(piece, place);
     return piece === 'road' ? middleOf(place) : at(place);
   };
-  const describe = (piece: Piece | HexPiece, place: number) => {
-    if (isHexPiece(piece)) return `Move the ${piece} to ${describeHex(place)}`;
+  const describe = (piece: Spot, place: number, verb = `Build ${piece}`) => {
+    if (piece === 'hex') return `${verb} ${describeHex(place)}`;
+    if (isHexPiece(piece))
+      return `Move ${HEX_PIECES[piece].name.replace('The', 'the')} to ${describeHex(place)}`;
     return piece === 'road'
-      ? `Build road between ${edges[place]?.ends.map((end) => describeCorner(corners[end])).join(' and ')}`
-      : `Build ${piece} at ${describeCorner(corners[place])}`;
+      ? `${verb} between ${edges[place]?.ends.map((end) => describeCorner(corners[end])).join(' and ')}`
+      : `${verb} at ${describeCorner(corners[place])}`;
   };
 
   return (
@@ -321,16 +338,21 @@ export function Island({
 
         {spots?.places.map((place) => {
           const { x, y } = positionOf(spots.piece, place);
+          const style = {
+            left: `${((x - left) / width) * 100}%`,
+            top: `${((y - top) / height) * 100}%`,
+            '--ring': `${(0.84 / width) * 100}%`,
+          };
+          if (place === spots.first) {
+            return <span key={place} className="sfb-spot sfb-ring sfb-first" style={style} />;
+          }
           return (
             <button
               key={place}
               type="button"
-              className="sfb-spot"
-              aria-label={describe(spots.piece, place)}
-              style={{
-                left: `${((x - left) / width) * 100}%`,
-                top: `${((y - top) / height) * 100}%`,
-              }}
+              className={spots.piece === 'hex' ? 'sfb-spot sfb-ring' : 'sfb-spot'}
+              aria-label={describe(spots.piece, place, spots.verb)}
+              style={style}
               onClick={() => onPick(place)}
             />
           );

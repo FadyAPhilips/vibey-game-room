@@ -5,9 +5,9 @@ import {
   type Game,
   IllegalMove,
   isCreation,
-  isValidOption,
   playerLimits,
   playMove,
+  readOption,
   readOptions,
   SPECTATOR,
 } from '@vibey/engine';
@@ -406,8 +406,9 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
         const game = findGame(locked.gameId);
         const option = game?.options?.find((found) => found.id === id);
         const isMade = option?.type === 'choice' && option.creations;
-        const chosen = isMade ? await findCreation(tx, game, userId, value) : value;
-        if (!game || !option || !(isCreation(chosen) || isValidOption(option, chosen))) {
+        const found = isMade ? await findCreation(tx, game, userId, value) : value;
+        const chosen = isMade && isCreation(found) ? found : option && readOption(option, found);
+        if (!game || chosen === undefined) {
           throw new Refusal(400, "That isn't a choice in this game.");
         }
         if (await currentMatch(tx, code)) {

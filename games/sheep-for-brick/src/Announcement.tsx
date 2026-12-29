@@ -1,5 +1,7 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './art.tsx';
+import { DevelopmentFace } from './CardFace.tsx';
+import { CARDS } from './cardNames.ts';
 import type { LogEntry } from './log.ts';
 import { Figure, HiddenCard, NameTag, SignIcon } from './signs.tsx';
 
@@ -8,11 +10,25 @@ const SHOWN_MS = 2500;
 /** Someone who was away doesn't need all they missed. */
 const MOST_WAITING = 3;
 
-type News = LogEntry & { type: 'award' | 'lost' | 'robber' | 'rogue' | 'king' };
+type News = LogEntry & {
+  type: 'award' | 'lost' | 'robber' | 'rogue' | 'king' | CardNews;
+};
+/** Our own development cards that do something to someone. */
+type CardNews = 'deny' | 'thief' | 'spy' | 'demolish' | 'masquerade' | 'tax' | 'festival';
+const CARD_NEWS: string[] = [
+  'deny',
+  'thief',
+  'spy',
+  'demolish',
+  'masquerade',
+  'tax',
+  'festival',
+] satisfies CardNews[];
 const isNews = (entry: LogEntry): entry is News =>
   entry.type === 'award' ||
   entry.type === 'lost' ||
   entry.type === 'king' ||
+  CARD_NEWS.includes(entry.type) ||
   ((entry.type === 'robber' || entry.type === 'rogue') && entry.victim !== null);
 
 /** What to announce now, one thing after another. Nothing from before the page opened. */
@@ -29,8 +45,11 @@ export function useNews(log: LogEntry[]): News | null {
 }
 
 /** The player it happened to, whose panel lights up. */
-export const seatInNews = (news: News | null) =>
-  news && (news.type === 'robber' || news.type === 'rogue' ? news.victim : news.seat);
+export function seatInNews(news: News | null) {
+  if (!news) return null;
+  if (news.type === 'deny') return news.other;
+  return 'victim' in news ? news.victim : news.seat;
+}
 
 /** A band across the island. Clicks go through it. */
 export function Banner({ news, nameOf }: { news: News | null; nameOf: (seat: number) => string }) {
@@ -66,6 +85,58 @@ function wordsFor(news: News, nameOf: (seat: number) => string): ReactNode {
         <>
           <SignIcon name="crown" />
           {who} {isMe ? 'are' : 'is'} king of the hill
+        </>
+      );
+    case 'deny':
+      return (
+        <>
+          <DevelopmentFace card="deny" />
+          {who} denied {tag(news.other)} the {CARDS[news.card].name}
+        </>
+      );
+    case 'thief':
+      return (
+        <>
+          <DevelopmentFace card="thief" />
+          {who} took a development card from {tag(news.victim)}
+        </>
+      );
+    case 'spy':
+      return (
+        <>
+          <DevelopmentFace card="spy" />
+          {who} spied on {tag(news.victim)}
+        </>
+      );
+    case 'demolish':
+      return (
+        <>
+          <DevelopmentFace card="demolish" />
+          {who} demolished a {news.piece} of {tag(news.victim)}
+        </>
+      );
+    case 'masquerade':
+      return (
+        <>
+          <DevelopmentFace card="masquerade" />
+          {who} swapped cards with {tag(news.victim)}
+        </>
+      );
+    case 'tax':
+      return (
+        <>
+          <DevelopmentFace card="tax" />
+          {who} collected taxes from
+          {news.taken.map(({ seat }) => (
+            <Fragment key={seat}> {tag(seat)}</Fragment>
+          ))}
+        </>
+      );
+    case 'festival':
+      return (
+        <>
+          <DevelopmentFace card="festival" />
+          {who} {isMe ? 'hold' : 'holds'} a festival
         </>
       );
     case 'robber':

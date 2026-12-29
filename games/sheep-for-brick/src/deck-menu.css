@@ -1,0 +1,80 @@
+.deck-menu,
+.deck-advanced {
+  display: grid;
+  gap: 0.6rem;
+}
+.deck-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+}
+.deck-row > :first-child {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+.deck-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup .deck-cards .deck-row {
+  flex-wrap: nowrap;
+  min-height: 0;
+  padding: 0.45rem 0.6rem;
+  background: var(--felt);
+}
+.deck-advanced {
+  padding-top: 0.6rem;
+  border-top: 1px solid rgb(255 255 255 / 20%);
+}
+.deck-advanced h4 {
+  margin: 0.4rem 0 0;
+}
+.deck-row input {
+  width: 9rem;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+}
+.deck-row .stepper {
+  gap: 0.25rem;
+}
+.setup .deck-row .stepper button {
+  width: 2rem;
+  padding: 0.35rem 0;
+}
+.deck-row .stepper input {
+  width: 3.2rem;
+  padding: 0.35rem 0;
+  text-align: center;
+  appearance: textfield;
+}
+.deck-share {
+  width: 2.4rem;
+  font-size: 0.85rem;
+  text-align: right;
+}
+.deck-problem {
+  color: #ffc2b5;
+}
+.deck-problem:empty {
+  display: none;
+}
+.deck-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup .deck-list li {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  background: none;
+}

@@ -1,19 +1,13 @@
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Icon } from './art.tsx';
 import { DevelopmentFace } from './CardFace.tsx';
-import { type Card, canPlayCard, plentyFrom } from './cards.ts';
+import { type Aim, CustomChoice, hasTarget } from './CustomCards.tsx';
+import { CARDS } from './cardNames.ts';
+import { type Card, canPlayCard, isPassive, isSimple, plentyFrom } from './cards.ts';
 import type { Hand, Move, View } from './index.ts';
 import { RESOURCES } from './map.ts';
 import { countCards } from './robber.ts';
 import { NOTHING, Side } from './TradePanel.tsx';
-
-export const CARDS: Record<Card, { name: string; effect: string }> = {
-  knight: { name: 'Knight', effect: 'Move the robber and steal a card.' },
-  point: { name: 'Victory point', effect: 'Counts by itself. Only you can see it.' },
-  roads: { name: 'Road building', effect: 'Place 2 roads for free.' },
-  plenty: { name: 'Year of plenty', effect: 'Take any 2 resources from the bank.' },
-  monopoly: { name: 'Monopoly', effect: 'Take all of one resource from everyone.' },
-};
 
 /** Cards of one kind in a player's hand, as a stack of at most three with their number. */
 export function Kind({
@@ -34,7 +28,10 @@ export function Kind({
         </span>
       ))}
       <strong>{count}</strong>
-      <span className="sfb-label">{name}</span>
+      <span className="sfb-label">
+        {/* Long words would stick out of the card. */}
+        {/\w{10}/.test(name) ? <small>{name}</small> : name}
+      </span>
     </span>
   );
 }
@@ -52,10 +49,12 @@ export function Tip({ text, children }: { text: string; children: ReactNode }) {
 }
 
 /** What a card does under the rules of this match. */
-const effectOf = (card: Card, { rules }: View) =>
-  card === 'knight' && rules?.merchant
-    ? 'Move the robber and steal a card, or move the Merchant.'
+function effectOf(card: Card, { rules }: View) {
+  const others = [rules?.merchant && 'the Merchant', rules?.rogue && 'the Rogue'].filter(Boolean);
+  return card === 'knight' && others.length > 0
+    ? `Move the robber and steal a card, or move ${others.join(' or ')}.`
     : CARDS[card].effect;
+}
 
 /** The player's own development cards. Choosing one opens its details. */
 export function HeldCards({
@@ -100,20 +99,30 @@ export function CardDetails({
   card,
   view,
   seat,
+  players,
   canAct,
   play,
+  onAim,
   onClose,
 }: {
   card: Card;
   view: View;
   seat: number;
+  players: string[];
   canAct: boolean;
   play: (move: Move) => void;
+  /** For cards that are used on the island. */
+  onAim: (aim: Aim) => void;
   onClose: () => void;
 }) {
   const isReady = view.held.some((held) => held.card === card && !held.isNew);
   const isWaiting = card === 'knight' && view.isGentle;
-  const canPlay = canAct && isReady && !isWaiting && canPlayCard(view, seat);
+  // One of these replaces the roll, and the other needs one first.
+  const isTooSoon = card === 'personal' && view.phase.name === 'rolling';
+  const isTooLate = card === 'loaded' && view.phase.name === 'building';
+  const isAllowed = canAct && isReady && !isWaiting && canPlayCard(view, seat);
+  const isUseful = hasTarget(card, view.cardTargets);
+  const canPlay = isAllowed && !isTooSoon && !isTooLate && isUseful && !isPassive(card);
   function playCard(move: Move) {
     onClose();
     play(move);
@@ -122,11 +131,17 @@ export function CardDetails({
     <section aria-label={CARDS[card].name} className="sfb-panel">
       <h3>{CARDS[card].name}</h3>
       <p>{effectOf(card, view)}</p>
-      {card !== 'point' && !canPlay && (
+      {!isPassive(card) && !canPlay && (
         <p>
           {isWaiting
             ? "Knights can't be played until everyone has had two turns."
-            : whyNot(view, seat, isReady)}
+            : !isAllowed
+              ? whyNot(view, seat, isReady)
+              : isTooSoon
+                ? 'Roll the dice for your turn first.'
+                : isTooLate
+                  ? 'You can only play it before you roll.'
+                  : 'There is nothing to use it on right now.'}
         </p>
       )}
       {canPlay && card === 'plenty' && (
@@ -151,8 +166,20 @@ export function CardDetails({
           ))}
         </div>
       )}
+      {canPlay && (
+        <CustomChoice
+          card={card}
+          view={view}
+          players={players}
+          onPlay={playCard}
+          onAim={(aim) => {
+            onClose();
+            onAim(aim);
+          }}
+        />
+      )}
       <div className="sfb-buttons">
-        {canPlay && (card === 'knight' || card === 'roads') && (
+        {canPlay && isSimple(card) && (
           <button type="button" onClick={() => playCard({ type: 'play', card })}>
             Play
           </button>

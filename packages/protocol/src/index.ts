@@ -38,7 +38,7 @@ export interface RoomView {
   minPlayers: number;
   maxPlayers: number;
   /** The value of every option the game has. They can't change during a match. */
-  options: Record<string, boolean | number | Creation>;
+  options: Record<string, boolean | number | Creation | Record<string, unknown>>;
   /** Whether a match is going on. Nobody can join until it ends. */
   playing: boolean;
   /** Whether that match is paused. */

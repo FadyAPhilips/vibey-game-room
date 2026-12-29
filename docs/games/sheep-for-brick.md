@@ -5,11 +5,9 @@ Our own version of the classic island trading and building game, with the famili
 **Players:** 2 to 8, depending on the map
 **Status:** the core game is playable with 2 to 4 players on the regular map, and 5 or 6 on the expanded map. The host can choose the points to win and the house rules. The turn timer works too. Players can also draw their own maps, for up to 8 players
 
-Lines marked _(proposed)_ are our suggestion and have not been agreed yet.
-
 ## Goal and end of game
 
-The first player to reach the target on their own turn wins at once. The target is 10 points, and the host can choose another from 5 to 15 _(range proposed)_. There is no overall time limit.
+The first player to reach the target on their own turn wins at once. The target is 10 points, and the host can choose another from 5 to 15. There is no overall time limit.
 
 | Points | For                                                            |
 | ------ | -------------------------------------------------------------- |
@@ -48,18 +46,18 @@ Lake and Islands have 5 wheat, 4 each of the other resources and 1 desert. Their
 
 There is no 7 token. A map is data: its hexes, tokens, ports and player limits. The rules read whichever map they are given, so custom maps need no new rules.
 
-On all the built-in maps, hexes, tokens and ports are shuffled for every game. A 6 or 8 is never placed next to another 6 or 8 _(proposed)_.
+On all the built-in maps, hexes, tokens and ports are shuffled for every game. A 6 or 8 is never placed next to another 6 or 8.
 
 ### Water and islands
 
 - Any shape works, with lakes, bays and separate islands.
 - Nobody can cross water. To use an island, place one of your starting settlements there and expand from it. Ships may come later, with the other expansions.
-- Settlements must be two steps apart even where only water lies between them _(proposed)_.
-- Ports face the open sea, never a lake _(proposed)_.
+- Settlements must be two steps apart even where only water lies between them.
+- Ports face the open sea, never a lake.
 
 ### Custom maps
 
-Players make their own maps in an editor in the browser. Everything in this section is _(proposed)_.
+Players make their own maps in an editor in the browser.
 
 - The maker draws land, desert and water on a canvas of 11 by 9 hexes, and sets the smallest and largest number of players, from 2 to 8.
 - The maker can also fix the resource or number of any hex, and put ports anywhere on the coast. Everything they leave open is shuffled for each game.
@@ -86,7 +84,7 @@ Players make their own maps in an editor in the browser. Everything in this sect
 1. Seats are shuffled, and each player gets a colour, 15 roads, 5 settlements and 4 cities.
 2. In turn order, each player places a settlement and a road touching it. Then everyone does it again in reverse order.
 3. Each player receives one resource for every land hex around their second settlement.
-4. The robber starts on the desert. With two deserts, it starts on one chosen at random. On a custom map without a desert, or in full fog, it starts off the board _(proposed)_.
+4. The robber starts on the desert. With two deserts, it starts on one chosen at random. On a custom map without a desert, or in full fog, it starts off the board.
 
 Settlements must always be at least two edges apart, including during setup.
 
@@ -121,7 +119,7 @@ You cannot build a road past an opponent's settlement or city.
 
 ### Rolling a 7
 
-1. Everyone with more resource cards than the limit discards half, rounded down. The host sets the limit from 5 to 20, and it is usually 7. They choose at the same time.
+1. Everyone with more resource cards than the limit discards half, rounded down. The host sets the limit from 5 to 20, and it is usually 7. They choose at the same time. Catch-up tokens are counted separately, against the same limit.
 2. The player who rolled moves the robber to another land hex, which stops producing.
 3. They steal one random resource card from a player with a building on that hex.
 
@@ -137,19 +135,53 @@ You cannot build a road past an opponent's settlement or city.
 
 You may play one per turn, before or after rolling, but not on the turn you bought it. Victory point cards are never played: they count by themselves.
 
+### Custom development cards
+
+Off by default. The host switches them on, and then chooses which ones are in the deck. 3 to 5 kinds at a time works best.
+
+| Card             | Usual number | Effect                                                                                                                                           |
+| ---------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Deny Development | 4            | When another player plays a development card, cancel it                                                                                          |
+| Personal Roll    | 4            | After your roll, roll again. Only you get what it gives. Blocked hexes stay blocked, and a 7 is rolled again                                     |
+| Card Thief       | 2            | Take a random development card from a player. It may be a victory point. Only you two know which it was                                          |
+| Demolitionist    | 2            | Remove an opponent's road at the end of a line, or turn an opponent's city back into a settlement. Nothing is refunded, and settlements are safe |
+| Loaded Dice      | 2            | Instead of rolling, choose the total, from 2 to 12 but not 7                                                                                     |
+| Festival         | 2            | Choose a hex that isn't blocked. It pays everyone beside it right away                                                                           |
+| Tax Collector    | 2            | Everyone with more resource cards than you gives you a random one                                                                                |
+| Surveyor         | 2            | Swap the numbers of two hexes. A 6 may end up beside an 8                                                                                        |
+| Merchant Fleet   | 2            | Trade 2:1 with the bank for the rest of the turn. Tokens keep their usual rate                                                                   |
+| Spy              | 2            | See the resource cards of a player and take one you choose                                                                                       |
+| Masquerade       | 2            | Swap all your resource cards with another player, even if you have none. Tokens stay where they are                                              |
+
+- **Denying:** if Deny Development is in the deck, everyone has 5 seconds to answer each card that is played. It goes ahead sooner once everyone who holds development cards lets it. If nobody else holds any, there is no wait. A denied card does nothing and goes back into the deck at a random place. A denied knight doesn't count towards the largest army. It was still that player's one card for the turn. A Deny Development can't be denied, and playing it doesn't use up the one card of your own turn.
+- A stolen card can't be played on the turn it was stolen, like one that was just bought.
+- A card can't be played when there is nothing to use it on.
+- With the Demolitionist, a city can only become a settlement if its owner has a settlement piece left. Hexes that were discovered in the fog stay visible.
+- With the Surveyor, both hexes must have numbers that everyone can see, and the numbers must be different.
+- A festival on the Merchant's hex lets everyone there choose their cards.
+
+### The deck
+
+- Knights and victory points keep the share of the deck they have on that map, rounded down. Adding custom cards also adds knights and victory points. For example, the first four custom cards on the regular map make a deck of 75: 42 knights, 15 victory points, 6 other original cards and 12 custom cards.
+- Larger maps have more of each custom card, like the other cards: 3 instead of 2 on the expanded map.
+- Under "Advanced", the host can set the exact number of every card, including the original ones. Knights and victory points then stay as they were set, until the host makes them automatic again.
+- The host can save a deck under a name and use it in any room. Only the deck is saved, not the other options. A saved deck has the same numbers on every map.
+- Everyone in the room sees how many of each card there are, and can look it up during the match.
+
 ### Out of turn
 
-Players act outside their own turn to discard after a 7, to choose cards from the Merchant and to answer trade offers. There is no extra building round in larger games, so the turn timer is the way to keep waits short.
+Players act outside their own turn to discard after a 7, to choose cards from the Merchant, to deny a development card and to answer trade offers. There is no extra building round in larger games, so the turn timer is the way to keep waits short.
 
 ### Turn timer
 
-Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes _(choices proposed)_.
+Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes.
 
 - The turn's time starts after rolling. When it runs out, the turn ends.
 - Actions add time to the turn, up to 2 minutes in total. Building, buying a development card and completing a trade each add 20 seconds, and playing a development card adds 40. Only offering a trade adds nothing.
 - Rolling has its own 10 seconds, after which the server rolls and the turn starts.
-- Discarding, choosing cards from the Merchant, moving a piece and placing free roads have their own 30 seconds, and do not use up the turn's time. After that the server chooses at random, and the turn goes on.
+- Discarding, choosing cards, moving a piece and placing free roads have their own 30 seconds, and do not use up the turn's time. After that the server chooses at random, and the turn goes on.
 - Placing a first settlement and its road takes the same time as a turn. After that they are placed at random.
+- The 5 seconds to deny a card also run without a turn timer. The turn's time waits for them.
 - The timer stops while the game is paused. If the server restarts, the countdown goes back to what it was after the last move.
 
 ## Hidden information
@@ -161,7 +193,7 @@ Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes
 | Played knights, longest road and points on the board                        | Their total including victory point cards |
 | How many development cards are left; how many of each resource the bank has |                                           |
 
-- Only the two players involved see which card was stolen.
+- Only the two players involved see which card was stolen, by the robber, a Card Thief, a Spy or a Tax Collector.
 - Nobody sees the order of the development deck, or of the dice deck if fairer dice is on.
 - The game log shows what each player gained from rolls and trades, because everyone could see it happen. It uses pictures, and only things no picture explains well are written out. Screen readers get sentences.
 - Each player's panel, and their name wherever it appears, has the color of their pieces.
@@ -170,7 +202,7 @@ Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes
 
 ## House rules
 
-Every house rule is a switch the host sets before starting. All are off by default _(proposed)_.
+Every house rule is a switch the host sets before starting. All are off by default.
 
 | Rule                        | Always on or lobby option | Added in version |
 | --------------------------- | ------------------------- | ---------------- |
@@ -185,18 +217,19 @@ Every house rule is a switch the host sets before starting. All are off by defau
 | The Rogue                   | Lobby option              | 6                |
 | The Merchant                | Lobby option              | 6                |
 | King of the hill            | Lobby option              | 6                |
+| Custom development cards    | Lobby option              | 12               |
 
 More ideas from the group will be added here.
 
 - **Gentle start:** until everyone has had two turns, a 7 does nothing and knights cannot be played.
-- **Fairer dice:** instead of rolling, turn over a card from a shuffled deck of the 36 two-dice results. Reshuffle all 36 when 6 are left, so the last ones cannot be counted _(6 is proposed)_.
+- **Fairer dice:** instead of rolling, turn over a card from a shuffled deck of the 36 two-dice results. Reshuffle all 36 when 6 are left, so the last ones cannot be counted.
 - **Protect the trailing player:** the robber cannot move to a hex touching a player who shows 2 points or fewer. Secret victory points are ignored, so the rule never gives them away. If no hex is allowed, the robber stays where it is and nobody is robbed.
-- **Catch-up tokens:** a roll other than 7 that gives you nothing earns 1 token. A token is a blank resource: it can only be traded. The bank takes 4 for any resource, or 3 if you have a 3:1 port; 2:1 ports don't help. Players can also trade tokens with each other, alone or together with cards. Tokens can't be used to build. They aren't cards, so they don't count towards the card limit and can't be stolen or discarded _(proposed)_. Everyone can see how many tokens each player has.
-- **Fog of war:** hexes and their numbers are hidden until a road or building touches one of their corners. Then they are clear for everyone. The light version hides only the numbers. _(The rest is proposed.)_ Ports are always visible. In full fog the robber starts off the board, because it would give away the desert. It may move to a hidden hex, which stays hidden. The whole map is shown when the game ends.
-- **Chaos mode:** after every roll, including a 7, the roll pays out and then all the numbers are shuffled. This includes the numbers fixed on a custom map _(proposed)_. A 6 or 8 still never lands beside another if it can be helped.
-- **The Rogue:** a second robber that nobody controls. It hops to a random hex, which stops producing, and a random player with a building beside it loses a random card to the bank. If nobody there has cards, nobody loses one. The host picks when it moves: on every 7, each time everyone has had a turn, or on every roll. _(The rest is proposed.)_ It starts off the board. A roll pays out before the Rogue moves, so everyone can see beforehand what is blocked. On a 7 it takes its card before anyone discards. It never joins the robber. It waits during a gentle start, and leaves protected trailing players alone.
-- **The Merchant:** a knight can move the Merchant to any other hex, instead of moving the robber and stealing. When the Merchant's hex pays, everyone there chooses which resources they get: 1 for a settlement, 2 for a city. _(The rest is proposed.)_ It starts on the desert, or off the board in full fog or without a desert. A 7 never moves it. The robber and the Rogue still block its hex. The knight counts towards the largest army either way. Players choose at the same time, from what the bank has. If it runs out, whoever chose first got the last cards.
-- **King of the hill:** reaching the target isn't enough. The player must still have it, with more points than anyone else, when their next turn starts. A tie means the game goes on. _(The rest is proposed.)_ Reaching the target makes a player king, and shows their secret points to everyone. If someone else reaches the target on their own turn with more points than the king, they become king and need a full round of their own. Secret points of others count when the round is over, but are not shown.
+- **Catch-up tokens:** a roll other than 7 that gives you nothing earns 1 token. A token is a blank resource: it can only be traded. The bank takes 4 for any resource, or 3 if you have a 3:1 port; 2:1 ports don't help. Players can also trade tokens with each other, alone or together with cards. Tokens can't be used to build. They aren't cards, so they can't be stolen and don't count together with cards on a 7. They are counted separately: whoever has more tokens than the card limit loses half of them, rounded down. A roll that would have paid you if your hex weren't blocked gives no token. Everyone can see how many tokens each player has.
+- **Fog of war:** hexes and their numbers are hidden until a road or building touches one of their corners. Then they are clear for everyone. The light version hides only the numbers. Ports are always visible. In full fog the robber starts off the board, because it would give away the desert. It may move to a hidden hex, which stays hidden. The whole map is shown when the game ends.
+- **Chaos mode:** after every roll, including a 7, the roll pays out and then all the numbers are shuffled. This includes the numbers fixed on a custom map. A 6 or 8 still never lands beside another if it can be helped.
+- **The Rogue:** a second robber that nobody controls. It hops to a random hex, which stops producing, and a random player with a building beside it loses a random card to the bank. If nobody there has cards, nobody loses one. A knight can also move it, instead of the robber, and then it takes a card in the same way. Whoever played the knight gets nothing. The host picks when it moves: on every 7, each time everyone has had a turn, or on every roll. It starts off the board. A roll pays out before the Rogue moves, so everyone can see beforehand what is blocked. On a 7 it takes its card before anyone discards. It never joins the robber. It waits during a gentle start, and leaves protected trailing players alone.
+- **The Merchant:** a knight can move the Merchant to any other hex, instead of moving the robber and stealing. When the Merchant's hex pays, everyone there chooses which resources they get: 1 for a settlement, 2 for a city. It starts on the desert, or off the board in full fog or without a desert. A 7 never moves it. The robber and the Rogue still block its hex. The knight counts towards the largest army either way. Players choose at the same time, from what the bank has. If it runs out, whoever chose first got the last cards.
+- **King of the hill:** reaching the target isn't enough. The player must still have it, with more points than anyone else, when their next turn starts. A tie means the game goes on. Reaching the target makes a player king, and shows their secret points to everyone. If someone else reaches the target on their own turn with more points than the king, they become king and need a full round of their own. Secret points of others count when the round is over, but are not shown.
 
 On a custom map, everyone in the room can look up what its maker fixed, even in fog.
 
@@ -222,5 +255,4 @@ Offers, discards and hidden cards already fit the engine, because several player
 
 ## Open questions
 
-- Are the lines marked _(proposed)_ right?
 - What should it look like? The resources are the familiar ones, but the artwork and player colours are ours to design.

@@ -8,6 +8,7 @@
     "./ui": "./src/Board.tsx",
     "./preview": "./src/MapPreview.tsx",
     "./summary": "./src/Summary.tsx",
+    "./deck": "./src/DeckMenu.tsx",
     "./editor": "./src/MapEditor.tsx"
   },
   "dependencies": {

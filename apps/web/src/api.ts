@@ -1,4 +1,5 @@
 import type { Animal } from '@vibey/avatars';
+import type { OptionData, Preset } from '@vibey/engine';
 import type {
   Creation,
   FriendsView,
@@ -69,7 +70,18 @@ export const creations = {
 };
 
 /** A creation is chosen by its id, and the server gives the room a copy. */
-export type OptionChoice = boolean | number | { creation: string };
+export type OptionChoice = boolean | number | { creation: string } | OptionData;
+
+/** What this player saved for a larger option, such as a deck. */
+export const presets = {
+  list: (gameId: string, optionId: string) =>
+    request<Preset[]>(
+      `/presets?game=${encodeURIComponent(gameId)}&option=${encodeURIComponent(optionId)}`,
+    ),
+  save: (gameId: string, optionId: string, name: string, value: OptionData) =>
+    request<Preset>('/presets', { gameId, optionId, name, value }),
+  remove: (id: string) => request(`/presets/${id}/delete`, {}),
+};
 
 export const rooms = {
   list: (gameId?: string) =>

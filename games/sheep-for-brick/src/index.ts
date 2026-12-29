@@ -1,48 +1,33 @@
 import { type CreationKind, type Game, IllegalMove } from '@vibey/engine';
 import { pointsOf, roadLengthOf, shownPointsOf, updateLongestRoad } from './awards.ts';
 import {
+  answerPlay,
   applyCardMove,
   type CardMove,
+  type CardPlay,
   type Cards,
   canBuyCard,
   cardsIn,
   DECK_SIZE,
+  finishPlay,
   type HeldCard,
   parseCardMove,
 } from './cards.ts';
 import { CUSTOM_MAPS, mapFrom, PLAYERS, playersFor } from './custom.ts';
+import { type Card, type DeckChoice, deckFrom } from './deck.ts';
 import { type Dice, rollDice } from './dice.ts';
 import { exploredHexes, type SeenHex, seenHexes } from './fog.ts';
 import { crown, judgeKing } from './hill.ts';
 import { addToLog, type LogEntry, logFor } from './log.ts';
-import {
-  createMap,
-  type Hex,
-  layOut,
-  type Port,
-  RESOURCES,
-  type Resource,
-  shuffleTokens,
-} from './map.ts';
-import {
-  choiceFor,
-  chooseCards,
-  merchantSpotsFor,
-  moveMerchant,
-  startChoosing,
-} from './merchant.ts';
+import { createMap, type Hex, layOut, type Port, RESOURCES, type Resource } from './map.ts';
+import { choiceFor, chooseCards, merchantSpotsFor, moveMerchant } from './merchant.ts';
 import { type HouseRules, houseRulesFrom, OPTIONS } from './options.ts';
-import {
-  countCards,
-  discard,
-  isGentle,
-  moveRobber,
-  startRobbing,
-  type Target,
-  targetsFor,
-} from './robber.ts';
-import { moveRogue } from './rogue.ts';
-import { countMissed, newTally, STATS, statsFor, type Tally } from './stats.ts';
+import { type CardTargets, cardTargets } from './plays.ts';
+import { countCards, discard, isGentle, moveRobber, type Target, targetsFor } from './robber.ts';
+import { moveRogue, rogueSpotsFor, sendRogue } from './rogue.ts';
+import { roll, TOTALS } from './roll.ts';
+import { newTally, STATS, statsFor, type Tally } from './stats.ts';
+import { handOf, piecesLeft, take } from './stock.ts';
 import { addTime, countdownsFor, forcedMove, randomCards } from './timer.ts';
 import {
   addTokens,
@@ -66,6 +51,9 @@ import {
 export type Hand = Record<Resource, number>;
 export type Piece = 'road' | 'settlement' | 'city';
 
+/** The parts of a turn in which a development card can be played. */
+export type Step = 'rolling' | 'building';
+
 export interface Building {
   seat: number;
   isCity: boolean;
@@ -77,15 +65,19 @@ export interface Building {
  * discarding and robbing between them after a 7. `owed` is how many cards each seat must discard.
  * A knight also leads to robbing, and road building to placing free roads. As both can be played
  * before rolling, `next` is the part of the turn to go back to. Choosing follows a roll that pays on
- * the Merchant's hex, where `owed` is how many cards each seat may choose.
+ * the Merchant's hex, where `owed` is how many cards each seat may choose. Denying is the moment in
+ * which the others can cancel a card, if such cards are in the deck: `passed` are those who let it
+ * happen. Spying is choosing one of the cards of the victim.
  */
 export type Phase =
   | { name: 'placing'; round: 1 | 2; settlement: number | null }
   | { name: 'rolling' }
   | { name: 'discarding'; owed: number[] }
-  | { name: 'choosing'; owed: number[] }
-  | { name: 'robbing'; next?: 'rolling' | 'building' }
-  | { name: 'roads'; left: number; next: 'rolling' | 'building' }
+  | { name: 'choosing'; owed: number[]; next?: Step }
+  | { name: 'robbing'; next?: Step }
+  | { name: 'roads'; left: number; next: Step }
+  | { name: 'denying'; move: CardPlay; next: Step; passed: number[] }
+  | { name: 'spying'; victim: number; next: Step }
   | { name: 'building' };
 
 /** What everyone can see. */
@@ -124,6 +116,10 @@ interface Table {
   tokens?: number[];
   /** With king of the hill, the seat that reached the target and must now stay ahead. */
   king?: number | null;
+  /** How many of each development card the deck started with. Older matches don't say. */
+  deckCounts?: Record<Card, number>;
+  /** Whether this turn's player has a Merchant Fleet, for better trades with the bank. */
+  fleet?: boolean;
 }
 
 export interface State extends Table {
@@ -139,6 +135,8 @@ export interface State extends Table {
   tallies?: Tally[];
   /** How often each total from 2 to 12 was rolled. Older matches start counting when they go on. */
   rolled?: number[];
+  /** Hexes that stay clear of fog although what stood there was demolished. */
+  explored?: number[];
   /** The results still to come with fairer dice. Secret. */
   diceDeck?: Dice[];
   /** How many turns have ended. */
@@ -159,7 +157,7 @@ export type Move =
   | { type: 'roll' | 'end' }
   | { type: 'discard'; cards: Hand }
   | { type: 'robber'; hex: number; victim: number | null }
-  | { type: 'merchant'; hex: number }
+  | { type: 'merchant' | 'rogue'; hex: number }
   /** What to take from the Merchant's hex. */
   | { type: 'choose'; cards: Hand }
   | CardMove
@@ -201,6 +199,12 @@ export interface View extends Omit<Table, 'hexes'> {
   targets: Target[];
   /** Where this player could move the Merchant instead. */
   merchantSpots: number[];
+  /** The same for the Rogue. */
+  rogueSpots: number[];
+  /** What this player could use our own development cards on. Null when it isn't their turn. */
+  cardTargets: CardTargets | null;
+  /** The cards of the player they are spying on. */
+  spied: Hand | null;
   /** Everywhere this player could build right now, by corner or edge. */
   spots: Record<Piece, number[]>;
 }
@@ -210,28 +214,6 @@ export const COSTS: Record<Piece, Partial<Hand>> = {
   settlement: { wood: 1, brick: 1, sheep: 1, wheat: 1 },
   city: { wheat: 2, ore: 3 },
 };
-/** From 2 to 12. */
-const TOTALS = 11;
-const PIECES: Record<Piece, number> = { road: 15, settlement: 5, city: 4 };
-
-const handOf = (count: number): Hand => ({
-  wood: count,
-  brick: count,
-  sheep: count,
-  wheat: count,
-  ore: count,
-});
-
-function piecesLeft({ buildings, roads }: Table, seat: number): Record<Piece, number> {
-  const mine = buildings.filter((building) => building?.seat === seat);
-  const cities = mine.filter((building) => building?.isCity).length;
-  return {
-    road: PIECES.road - roads.filter((owner) => owner === seat).length,
-    settlement: PIECES.settlement - (mine.length - cities),
-    city: PIECES.city - cities,
-  };
-}
-
 function winners(state: State) {
   if (state.rules?.kingOfTheHill) return state.winner === undefined ? null : [state.winner];
   return pointsOf(state, state.turn) >= state.target ? [state.turn] : null;
@@ -292,6 +274,7 @@ function ratesFor(state: State, seat: number): Record<Good, number> {
     if (resource) rates[resource] = 2;
     else for (const any of GOODS) rates[any] = Math.min(rates[any], 3);
   }
+  if (state.fleet && seat === state.turn) for (const resource of RESOURCES) rates[resource] = 2;
   return rates;
 }
 
@@ -307,48 +290,6 @@ function tradeWithBank(state: State, seat: number, terms: Terms) {
   addTokens(state, seat, -(give.token ?? 0));
   addToLog(state, { type: 'bank', seat, give, get });
 }
-
-/** Moves cards from the bank to a player, or back again if the count is negative. */
-function take(state: State, seat: number, resource: Resource, count: number) {
-  state.bank[resource] -= count;
-  (state.hands[seat] as Hand)[resource] += count;
-}
-
-/**
- * Gives everyone what a roll produces, and returns what each seat received. `choices` is how many
- * cards each seat may still choose from the Merchant's hex.
- */
-function produce(state: State, rolled: number): { gains: Hand[]; choices: number[] } {
-  const { corners } = layOut(state.hexes);
-  const gains = state.hands.map(() => handOf(0));
-  const choices = state.hands.map(() => 0);
-  const missed = state.hands.map(() => 0);
-  for (const [corner, { hexes }] of corners.entries()) {
-    const building = state.buildings[corner];
-    if (!building) continue;
-    for (const hex of hexes) {
-      const { terrain, token } = state.hexes[hex] as Hex;
-      if (token !== rolled || terrain === 'desert') continue;
-      const count = building.isCity ? 2 : 1;
-      if (isBlocked(state, hex)) missed[building.seat] = (missed[building.seat] ?? 0) + count;
-      else if (hex === state.merchant)
-        choices[building.seat] = (choices[building.seat] ?? 0) + count;
-      else (gains[building.seat] as Hand)[terrain] += count;
-    }
-  }
-  for (const resource of RESOURCES) {
-    const owed = gains.filter((gain) => gain[resource] > 0);
-    const isShort = owed.reduce((sum, gain) => sum + gain[resource], 0) > state.bank[resource];
-    // Too few cards for everyone means nobody gets any, but a single player takes what is left.
-    if (isShort)
-      for (const gain of owed) gain[resource] = owed.length > 1 ? 0 : state.bank[resource];
-    for (const [seat, gain] of gains.entries()) take(state, seat, resource, gain[resource]);
-  }
-  countMissed(state, missed);
-  return { gains, choices };
-}
-
-const isBlocked = ({ robber, rogue }: State, hex: number) => hex === robber || hex === rogue;
 
 /** Everyone places once in turn order, then again in reverse. */
 function finishPlacing(state: State, round: 1 | 2) {
@@ -400,6 +341,17 @@ function logExplored(before: State, state: State, seat: number) {
   addToLog(state, { type: 'explore', seat, hexes });
 }
 
+/** What can follow from any move, once it is done. */
+function settle(before: State, state: State, seat: number) {
+  if (state.rules?.fog) logExplored(before, state, seat);
+  updateLongestRoad(state);
+  if (state.rules?.kingOfTheHill && !winners(state)) crown(state);
+  updateOffers(state);
+  if (winners(state)) state.offers = [];
+  for (const winner of winners(state) ?? []) addToLog(state, { type: 'win', seat: winner });
+  return state;
+}
+
 export const sheepForBrick: Game<State, Move, View> = {
   id: 'sheep-for-brick',
   name: 'Sheep for Brick',
@@ -408,7 +360,7 @@ export const sheepForBrick: Game<State, Move, View> = {
   maxPlayers: PLAYERS.max,
   playersFor,
   spectators: true,
-  version: 11,
+  version: 12,
 
   upgrade(old) {
     // There was one offer at a time.
@@ -458,7 +410,8 @@ export const sheepForBrick: Game<State, Move, View> = {
       turnSeconds: Number(options.turnSeconds),
       bonusSeconds: 0,
     };
-    cardsIn(state, random, plan.deck);
+    state.deckCounts = deckFrom(options.deck as unknown as DeckChoice, plan.deck);
+    cardsIn(state, random, state.deckCounts);
     return state;
   },
 
@@ -489,7 +442,7 @@ export const sheepForBrick: Game<State, Move, View> = {
     if (type === 'robber' && typeof hex === 'number') {
       if (victim === null || typeof victim === 'number') return { type, hex, victim };
     }
-    if (type === 'merchant' && typeof hex === 'number') return { type, hex };
+    if ((type === 'merchant' || type === 'rogue') && typeof hex === 'number') return { type, hex };
     if (type === 'discard' || type === 'choose') {
       const chosen = parseHand(cards);
       return chosen && { type, cards: chosen };
@@ -506,6 +459,10 @@ export const sheepForBrick: Game<State, Move, View> = {
       move.type === 'cancel' ||
       move.type === 'block'
     ) {
+      const { name } = state.phase;
+      if (move.type !== 'block' && (name === 'denying' || name === 'spying')) {
+        throw new IllegalMove('Wait until the development card is dealt with.');
+      }
       if (applyTradeMove(state, seat, move, random)) addTime(state, 'trade');
       updateOffers(state);
       return state;
@@ -518,38 +475,17 @@ export const sheepForBrick: Game<State, Move, View> = {
       chooseCards(state, seat, move.cards);
       return state;
     }
+    if (move.type === 'deny' || move.type === 'allow') {
+      answerPlay(state, seat, move.type, random);
+      return settle(before, state, state.turn);
+    }
     // Otherwise only the player whose turn it is may act.
     if (seat !== state.turn) throw new IllegalMove("It isn't your turn.");
     switch (move.type) {
-      case 'roll': {
+      case 'roll':
         if (state.phase.name !== 'rolling') throw new IllegalMove("You can't roll now.");
-        const dice = rollDice(state, random);
-        const isSeven = dice[0] + dice[1] === 7;
-        const rolled = dice[0] + dice[1];
-        state.rolled ??= Array(TOTALS).fill(0);
-        state.rolled[rolled - 2] = (state.rolled[rolled - 2] ?? 0) + 1;
-        const { gains, choices } = produce(state, rolled);
-        const matching = state.hexes.flatMap(({ token }, hex) => (token === rolled ? [hex] : []));
-        const blocked = matching.filter((hex) => isBlocked(state, hex));
-        state.roll = { dice, gains, hexes: matching, blocked };
-        const hasChoices = choices.some((count) => count > 0);
-        addToLog(state, { type: 'roll', seat, dice, gains, ...(hasChoices && { choices }) });
-        if (state.rules?.catchUp && !isSeven) {
-          for (const [i, gain] of gains.entries()) {
-            if (countCards(gain) === 0 && !choices[i]) addTokens(state, i, 1);
-          }
-        }
-        if (state.rules?.chaos) {
-          state.hexes = shuffleTokens(state.hexes, random);
-          addToLog(state, { type: 'chaos', seat });
-        }
-        // Before anyone counts their cards for discarding.
-        const pace = state.rules?.rogue;
-        if (pace === 'roll' || (pace === 'seven' && isSeven)) moveRogue(state, random);
-        if (isSeven) startRobbing(state);
-        else startChoosing(state, choices);
+        roll(state, rollDice(state, random), random);
         break;
-      }
       case 'end':
         if (state.phase.name !== 'building') throw new IllegalMove("You can't end your turn yet.");
         for (const held of state.cards?.held[seat] ?? []) held.isNew = false;
@@ -559,6 +495,7 @@ export const sheepForBrick: Game<State, Move, View> = {
         state.played = false;
         state.offers = [];
         state.bonusSeconds = 0;
+        state.fleet = false;
         judgeKing(state);
         if (
           state.rules?.rogue === 'round' &&
@@ -568,19 +505,28 @@ export const sheepForBrick: Game<State, Move, View> = {
           moveRogue(state, random);
         }
         break;
+      case 'take':
+        applyCardMove(state, seat, move, random);
+        break;
       case 'buy':
       case 'play':
+        if (move.type === 'play' && move.card === 'roads') {
+          const placing: State = { ...state, phase: { name: 'roads', left: 2, next: 'building' } };
+          if (spotsFor(placing, seat).road.length === 0) {
+            throw new IllegalMove('You have nowhere to place a road.');
+          }
+        }
         applyCardMove(state, seat, move, random);
         addTime(state, move.type === 'buy' ? 'buy' : 'card');
-        if (state.phase.name === 'roads' && spotsFor(state, seat).road.length === 0) {
-          throw new IllegalMove('You have nowhere to place a road.');
-        }
         break;
       case 'robber':
         moveRobber(state, move.hex, move.victim, random);
         break;
       case 'merchant':
         moveMerchant(state, move.hex);
+        break;
+      case 'rogue':
+        sendRogue(state, move.hex, random);
         break;
       case 'trade':
         tradeWithBank(state, seat, move.terms);
@@ -595,13 +541,7 @@ export const sheepForBrick: Game<State, Move, View> = {
     // Not for starting pieces, or for free roads, whose card already gave more time.
     const isPiece = move.type === 'road' || move.type === 'settlement' || move.type === 'city';
     if (isPiece && before.phase.name === 'building') addTime(state, 'build');
-    if (state.rules?.fog) logExplored(before, state, seat);
-    updateLongestRoad(state);
-    if (state.rules?.kingOfTheHill && !winners(state)) crown(state);
-    updateOffers(state);
-    if (winners(state)) state.offers = [];
-    for (const winner of winners(state) ?? []) addToLog(state, { type: 'win', seat: winner });
-    return state;
+    return settle(before, state, seat);
   },
 
   viewFor(state, seat) {
@@ -636,6 +576,8 @@ export const sheepForBrick: Game<State, Move, View> = {
       rules: state.rules,
       tokens: state.tokens,
       king: state.king ?? null,
+      deckCounts: state.deckCounts,
+      fleet: state.fleet ?? false,
       isGentle: isGentle(state),
       held: cards?.held[seat] ?? [],
       deckLeft: cards?.deck.length ?? DECK_SIZE,
@@ -662,6 +604,12 @@ export const sheepForBrick: Game<State, Move, View> = {
         winner === undefined ? null : { rolled: state.rolled ?? null, stats: statsFor(state) },
       targets: state.phase.name === 'robbing' && seat === state.turn ? targetsFor(state) : [],
       merchantSpots: seat === state.turn ? merchantSpotsFor(state) : [],
+      rogueSpots: seat === state.turn ? rogueSpotsFor(state) : [],
+      cardTargets: seat === state.turn ? cardTargets(state) : null,
+      spied:
+        state.phase.name === 'spying' && seat === state.turn
+          ? (hands[state.phase.victim] ?? null)
+          : null,
       spots: spotsFor(state, seat),
     };
   },
@@ -690,6 +638,10 @@ export const sheepForBrick: Game<State, Move, View> = {
         chooseCards(state, seat, randomCards(state.bank, count, random));
       }
       return state;
+    }
+    if (state.phase.name === 'denying') {
+      finishPlay(state, random);
+      return settle(before, state, state.turn);
     }
     const { turn } = state;
     const runningId = () => countdownsFor(state).at(-1)?.id;

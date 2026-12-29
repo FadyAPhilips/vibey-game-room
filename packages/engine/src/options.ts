@@ -16,7 +16,39 @@ export type GameOption = {
       /** Whether the host can also choose something they made. The game must have `creations`. */
       creations?: boolean;
     }
+  /** Anything larger. The game has its own control for it, and people can save what they chose. */
+  | {
+      type: 'data';
+      default: OptionData;
+      /** Turns whatever the browser sent into clean data, or undefined if it can't be read. */
+      parse(input: unknown): OptionData | undefined;
+    }
 );
+
+/** Plain data, for options with a control of their own. */
+export type OptionData = Record<string, unknown>;
+
+/** A value for such an option that a player saved under a name, to use in any room. */
+export interface Preset {
+  id: string;
+  name: string;
+  value: OptionData;
+}
+
+/** What a game's control for such an option receives. */
+export interface OptionControlProps<Value = OptionData> {
+  value: Value;
+  /** Everything chosen so far, as one option can depend on another. */
+  options: Options;
+  /** Only the host can change it, and everyone else can read it. */
+  canEdit: boolean;
+  disabled: boolean;
+  onChange: (value: Value) => void;
+  presets: Preset[];
+  /** Replaces the one with that name, if there is one. */
+  onSave: (name: string, value: Value) => void;
+  onRemove: (id: string) => void;
+}
 
 /** Something a player made for a game, such as a map. Rooms keep a copy of the one they use. */
 export interface Creation {
@@ -32,18 +64,21 @@ export const isCreation = (value: unknown): value is Creation =>
   typeof value === 'object' && value !== null && 'savedAt' in value;
 
 /** The chosen value of every option, by id. */
-export type Options = Record<string, boolean | number | Creation>;
+export type OptionValue = boolean | number | Creation | OptionData;
+export type Options = Record<string, OptionValue>;
 
-/** Checks a value from a player. Creations are not accepted, as the server has to look them up. */
-export function isValidOption(option: GameOption, value: unknown): value is boolean | number {
-  if (option.type === 'switch') return typeof value === 'boolean';
-  if (option.type === 'choice') return option.choices.some((choice) => choice.value === value);
-  return (
-    typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= option.min &&
-    value <= option.max
-  );
+/**
+ * Reads a value from a player, or returns undefined if the option doesn't allow it. Creations are
+ * not accepted, as the server has to look them up.
+ */
+export function readOption(option: GameOption, value: unknown): OptionValue | undefined {
+  if (option.type === 'data') return option.parse(value);
+  if (option.type === 'switch') return typeof value === 'boolean' ? value : undefined;
+  if (option.type === 'choice') {
+    return option.choices.find((choice) => choice.value === value)?.value;
+  }
+  const isAllowed = Number.isInteger(value) && option.min <= Number(value);
+  return isAllowed && Number(value) <= option.max ? Number(value) : undefined;
 }
 
 /**
@@ -55,7 +90,7 @@ export function readOptions(options: GameOption[] = [], saved: Partial<Options> 
     options.map((option) => {
       const value = saved[option.id];
       const isMade = option.type === 'choice' && option.creations && isCreation(value);
-      return [option.id, isMade || isValidOption(option, value) ? value : option.default];
+      return [option.id, isMade ? value : (readOption(option, value) ?? option.default)];
     }),
   );
 }
