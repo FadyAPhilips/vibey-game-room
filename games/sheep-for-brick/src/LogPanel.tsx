@@ -1,30 +1,69 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { DevelopmentFace } from './CardFace.tsx';
-import { CARDS } from './CardPanel.tsx';
+import { CARDS } from './cardNames.ts';
 import type { Hand } from './index.ts';
 import type { LogEntry } from './log.ts';
 import { countCards } from './robber.ts';
 import { HexPicture } from './scenery.tsx';
 import { Figure, HiddenCard, NameTag, PieceIcon, SignIcon } from './signs.tsx';
 import { Cards, listCards, Mark, NOTHING } from './TradePanel.tsx';
+import { describeGood } from './trade.ts';
 
 /** `nameOf` gives "You" for the player reading it. */
 function describeEntry(entry: LogEntry, nameOf: (seat: number) => string): string {
   const name = nameOf(entry.seat);
   /** For the middle of a sentence. */
   const other = (seat: number) => (nameOf(seat) === 'You' ? 'you' : nameOf(seat));
+  const listGains = (gains: Hand[], choices: number[] = []) => [
+    ...gains.flatMap((gain, seat) =>
+      listCards(gain) ? [`${nameOf(seat)} got ${listCards(gain)}.`] : [],
+    ),
+    ...choices.flatMap((count, seat) =>
+      count > 0 ? [`${nameOf(seat)} can choose ${count} from the Merchant.`] : [],
+    ),
+  ];
   switch (entry.type) {
     case 'roll': {
-      const gained = entry.gains.flatMap((gain: Hand, seat) =>
-        listCards(gain) ? [`${nameOf(seat)} got ${listCards(gain)}.`] : [],
-      );
+      const gained = listGains(entry.gains, entry.choices);
       const sum = entry.dice[0] + entry.dice[1];
-      for (const [seat, count] of entry.choices?.entries() ?? []) {
-        if (count > 0) gained.push(`${nameOf(seat)} can choose ${count} from the Merchant.`);
-      }
       const result = gained.length > 0 || sum === 7 ? gained : ['Nobody got anything.'];
-      return [`${name} rolled ${sum}.`, ...result].join(' ');
+      const how = entry.by === 'loaded' ? 'chose' : 'rolled';
+      const alone = entry.by === 'personal' ? ' for one player only' : '';
+      return [`${name} ${how} ${sum}${alone}.`, ...result].join(' ');
     }
+    case 'festival':
+      return [
+        `${name} held a festival on ${entry.terrain}.`,
+        ...listGains(entry.gains, entry.choices),
+      ].join(' ');
+    case 'spoil':
+      return `${name} lost ${describeGood(entry.count, 'token')}.`;
+    case 'deny':
+      return `${name} denied ${other(entry.other)} the ${CARDS[entry.card].name}.`;
+    case 'thief': {
+      const card = entry.card ? CARDS[entry.card].name : 'a development card';
+      return `${name} took ${card} from ${other(entry.victim)}.`;
+    }
+    case 'spy': {
+      const card = entry.resource ? `1 ${entry.resource}` : 'a card';
+      return `${name} spied on ${other(entry.victim)} and took ${card}.`;
+    }
+    case 'tax': {
+      const list = entry.taken.map(
+        ({ seat, resource }) => `${resource ? `1 ${resource}` : 'a card'} from ${other(seat)}`,
+      );
+      return `${name} collected taxes: ${list.join(', ')}.`;
+    }
+    case 'demolish':
+      return entry.piece === 'road'
+        ? `${name} demolished a road of ${other(entry.victim)}.`
+        : `${name} turned a city of ${other(entry.victim)} back into a settlement.`;
+    case 'survey': {
+      const [first, second] = entry.hexes.map(({ terrain, token }) => `${terrain} ${token}`);
+      return `${name} swapped the numbers of ${first} and ${second}.`;
+    }
+    case 'masquerade':
+      return `${name} swapped all cards with ${other(entry.victim)}.`;
     case 'build':
       return `${name} built a ${entry.piece}.`;
     case 'explore': {
@@ -46,10 +85,12 @@ function describeEntry(entry: LogEntry, nameOf: (seat: number) => string): strin
       const stolen = entry.resource ? `1 ${entry.resource}` : 'a card';
       return `${name} moved the robber and stole ${stolen} from ${other(entry.victim)}.`;
     }
-    case 'rogue':
+    case 'rogue': {
+      const moved = entry.isSent ? `${name} moved the Rogue` : 'The Rogue moved';
       return entry.victim === null
-        ? 'The Rogue moved.'
-        : `The Rogue moved, and took 1 ${entry.resource} from ${other(entry.victim)} for the bank.`;
+        ? `${moved}.`
+        : `${moved}, and it took 1 ${entry.resource} from ${other(entry.victim)} for the bank.`;
+    }
     case 'merchant':
       return `${name} moved the Merchant.`;
     case 'choose':
@@ -108,7 +149,7 @@ export function LogLine({ entry, nameOf }: { entry: LogEntry; nameOf: (seat: num
       <span className="sfb-words">{words}</span>
       <span aria-hidden="true" className="sfb-pictures">
         <span>{pictureOf(entry, tag)}</span>
-        {entry.type === 'roll' &&
+        {(entry.type === 'roll' || entry.type === 'festival') &&
           entry.gains.map((gain, seat) => {
             const choices = entry.choices?.[seat] ?? 0;
             return countCards(gain) + choices > 0 ? (
@@ -135,7 +176,8 @@ function pictureOf(entry: LogEntry, tag: (seat: number) => ReactNode): ReactNode
     case 'roll':
       return (
         <>
-          {who} <SignIcon name="dice" /> <strong>{entry.dice[0] + entry.dice[1]}</strong>
+          {who} {entry.by ? <DevelopmentFace card={entry.by} /> : <SignIcon name="dice" />}{' '}
+          <strong>{entry.dice[0] + entry.dice[1]}</strong>
         </>
       );
     case 'build':
@@ -180,7 +222,7 @@ function pictureOf(entry: LogEntry, tag: (seat: number) => ReactNode): ReactNode
     case 'rogue':
       return (
         <>
-          {entry.type === 'robber' && who} <Figure name={entry.type} />
+          {(entry.type === 'robber' || entry.isSent) && who} <Figure name={entry.type} />
           {entry.victim !== null && (
             <>
               {entry.resource ? (
@@ -197,6 +239,81 @@ function pictureOf(entry: LogEntry, tag: (seat: number) => ReactNode): ReactNode
       return (
         <>
           {who} <Figure name="merchant" />
+        </>
+      );
+    case 'festival':
+      return (
+        <>
+          {who} <DevelopmentFace card="festival" />
+          <span className="sfb-found">
+            <HexPicture terrain={entry.terrain} />
+          </span>
+        </>
+      );
+    case 'spoil':
+      return (
+        <>
+          {who} <SignIcon name="tokens" /> <strong>−{entry.count}</strong>
+        </>
+      );
+    case 'deny':
+      return (
+        <>
+          {who} <DevelopmentFace card="deny" /> {tag(entry.other)}
+          <DevelopmentFace card={entry.card} />
+        </>
+      );
+    case 'thief':
+      return (
+        <>
+          {who} <DevelopmentFace card="thief" />
+          {entry.card ? <DevelopmentFace card={entry.card} /> : <HiddenCard />}
+          <Mark name="from" /> {tag(entry.victim)}
+        </>
+      );
+    case 'spy':
+    case 'tax':
+      return (
+        <>
+          {who} <DevelopmentFace card={entry.type} />
+          {(entry.type === 'spy'
+            ? [{ seat: entry.victim, resource: entry.resource }]
+            : entry.taken
+          ).map(({ seat, resource }) => (
+            <Fragment key={seat}>
+              {resource ? <Cards goods={{ ...NOTHING, [resource]: 1 }} /> : <HiddenCard />}
+              <Mark name="from" /> {tag(seat)}
+            </Fragment>
+          ))}
+        </>
+      );
+    case 'demolish':
+      return (
+        <>
+          {who} <DevelopmentFace card="demolish" />
+          <PieceIcon piece={entry.piece} seat={entry.victim} />
+        </>
+      );
+    case 'survey':
+      return (
+        <>
+          {who} <DevelopmentFace card="surveyor" />
+          {entry.hexes.map(({ terrain, token }, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a list that never changes
+            <Fragment key={i}>
+              {i > 0 && <Mark name="swap" />}
+              <span className="sfb-found">
+                <HexPicture terrain={terrain} />
+                <strong>{token}</strong>
+              </span>
+            </Fragment>
+          ))}
+        </>
+      );
+    case 'masquerade':
+      return (
+        <>
+          {who} <DevelopmentFace card="masquerade" /> {tag(entry.victim)}
         </>
       );
     case 'choose':

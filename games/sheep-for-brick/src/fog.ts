@@ -8,14 +8,17 @@ export interface SeenHex extends Omit<Hex, 'terrain'> {
   isHidden?: boolean;
 }
 
-/** The hexes with a road or building at one of their corners. These are clear for everyone. */
-export function exploredHexes({ hexes, buildings, roads }: State): Set<number> {
+/**
+ * The hexes with a road or building at one of their corners, or that had one. These are clear for
+ * everyone.
+ */
+export function exploredHexes({ hexes, buildings, roads, explored = [] }: State): Set<number> {
   const { corners, edges } = layOut(hexes);
   const reached = [
     ...buildings.flatMap((building, corner) => (building ? [corner] : [])),
     ...edges.flatMap(({ ends }, edge) => (roads[edge] === null ? [] : ends)),
   ];
-  return new Set(reached.flatMap((corner) => corners[corner]?.hexes ?? []));
+  return new Set([...explored, ...reached.flatMap((corner) => corners[corner]?.hexes ?? [])]);
 }
 
 /** The map without what is still hidden. Everything is shown once the game is over. */

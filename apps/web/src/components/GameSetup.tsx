@@ -1,9 +1,13 @@
-import { type CreationKind, type GameOption, isCreation } from '@vibey/engine';
+import {
+  type CreationKind,
+  type GameOption,
+  isCreation,
+  type OptionValue as Value,
+} from '@vibey/engine';
 import type { Creation } from '@vibey/protocol';
 import { Fragment } from 'react';
 import type { OptionChoice } from '../api.ts';
-
-type Value = boolean | number | Creation;
+import { DataOption } from './DataOption.tsx';
 
 /** For games where the host can choose something they made. */
 interface Made {
@@ -36,24 +40,37 @@ function OptionList({ options, values, canEdit, disabled, onChange, ...made }: O
   return (
     <ul className="rows setup">
       {options.map((option) => (
-        <li key={option.id}>
+        <li key={option.id} className={option.type === 'data' ? 'large' : undefined}>
           <div>
             <strong id={`option-${option.id}`}>{option.name}</strong>
             <small id={`about-${option.id}`}>{option.description}</small>
           </div>
-          <OptionValue
-            option={option}
-            value={values[option.id] ?? option.default}
-            canEdit={canEdit}
-            disabled={disabled}
-            onChange={(value) => onChange(option.id, value)}
-            {...made}
-          />
+          {option.type === 'data' ? (
+            <DataOption
+              gameId={made.gameId}
+              option={option}
+              options={values}
+              canEdit={canEdit}
+              disabled={disabled}
+              onChange={(value) => onChange(option.id, value)}
+            />
+          ) : (
+            <OptionValue
+              option={option}
+              value={values[option.id] ?? option.default}
+              canEdit={canEdit}
+              disabled={disabled}
+              onChange={(value) => onChange(option.id, value)}
+              {...made}
+            />
+          )}
         </li>
       ))}
     </ul>
   );
 }
+
+type SmallOption = Exclude<GameOption, { type: 'data' }>;
 
 function OptionValue({
   option,
@@ -65,7 +82,7 @@ function OptionValue({
   kind,
   made = [],
 }: Made & {
-  option: GameOption;
+  option: SmallOption;
   value: Value;
   canEdit: boolean;
   disabled: boolean;
@@ -168,9 +185,9 @@ function OptionValue({
   );
 }
 
-function describe(option: GameOption, value: Value) {
+function describe(option: SmallOption, value: Value) {
   if (isCreation(value)) return value.name;
   if (option.type === 'switch') return value ? 'On' : 'Off';
-  if (option.type === 'number') return value;
+  if (option.type === 'number') return Number(value);
   return option.choices.find((choice) => choice.value === value)?.label;
 }

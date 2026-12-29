@@ -1,9 +1,11 @@
 import { IllegalMove, type Random } from '@vibey/engine';
 import { shownPointsOf } from './awards.ts';
-import type { Hand, State } from './index.ts';
+import type { Hand, State, Step } from './index.ts';
 import { addToLog } from './log.ts';
 import { layOut, RESOURCES, type Resource } from './map.ts';
-import { canPay } from './trade.ts';
+import { merchantSpotsFor } from './merchant.ts';
+import { rogueSpotsFor } from './rogue.ts';
+import { addTokens, canPay } from './trade.ts';
 
 /** Somewhere the robber can go, and the players who could be robbed there. */
 export interface Target {
@@ -37,7 +39,7 @@ export function ownersBeside({ hexes, buildings }: State, hex: number): number[]
   return [...new Set(seats)].sort();
 }
 
-/** After a 7: first everyone with too many cards discards, then the robber moves. */
+/** After a 7: first everyone with too many cards or tokens discards, then the robber moves. */
 export function startRobbing(state: State) {
   if (isGentle(state)) {
     state.phase = { name: 'building' };
@@ -45,22 +47,27 @@ export function startRobbing(state: State) {
     return;
   }
   const limit = state.rules?.discardLimit ?? DISCARD_LIMIT;
-  const owed = state.hands.map((hand) => {
-    const count = countCards(hand);
-    return count > limit ? Math.floor(count / 2) : 0;
-  });
+  const lostOf = (count: number) => (count > limit ? Math.floor(count / 2) : 0);
+  // Tokens are all the same, so there is nothing to choose.
+  for (const [seat, tokens] of [...(state.tokens ?? [])].entries()) {
+    const count = lostOf(tokens);
+    if (count === 0) continue;
+    addTokens(state, seat, -count);
+    addToLog(state, { type: 'spoil', seat, count });
+  }
+  const owed = state.hands.map((hand) => lostOf(countCards(hand)));
   if (owed.some((count) => count > 0)) state.phase = { name: 'discarding', owed };
   else startMovingRobber(state);
 }
 
 /**
  * Lets the current player move the robber, unless there is nowhere it may go. After a knight, the
- * Merchant can be moved instead.
+ * Merchant or the Rogue can be moved instead.
  */
-export function startMovingRobber(state: State, next?: 'rolling' | 'building') {
-  const hasChoice = next !== undefined && state.rules?.merchant === true;
-  if (hasChoice || targetsFor(state).length > 0) state.phase = { name: 'robbing', next };
-  else {
+export function startMovingRobber(state: State, next?: Step) {
+  state.phase = { name: 'robbing', next };
+  const spots = [targetsFor(state), merchantSpotsFor(state), rogueSpotsFor(state)];
+  if (spots.every(({ length }) => length === 0)) {
     state.phase = { name: next ?? 'building' };
     addToLog(state, { type: 'stuck', seat: state.turn });
   }

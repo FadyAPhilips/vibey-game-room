@@ -434,7 +434,6 @@ test('the turn timer counts down, stops while paused, and ends the turn', async 
     pages.map((page) => page.getByRole('button', { name: /^Development card/ }).click()),
   );
   await Promise.all(pages.map((page) => expect(page.getByText('+20s')).toBeVisible()));
-  if (process.env.SHOTS) await ben.screenshot({ path: `${process.env.SHOTS}/bonus.png` });
   for (const page of pages) await expect(page.getByRole('timer')).toHaveText(/^1:[01]\d$/);
 });
 
@@ -621,8 +620,10 @@ test('a knight moves the Merchant, and the king needs a clear lead for a round',
   await choice.getByRole('button', { name: 'The robber' }).click();
   await expect(choice).toBeHidden();
   await expect(robberSpots(first)).toHaveCount(18);
-  await press(first, 'Move the Merchant instead');
-  const merchantSpots = first.getByRole('button', { name: /^Move the merchant to / });
+  // The Rogue could move too.
+  await press(first, 'Move something else');
+  await choice.getByRole('button', { name: 'The Merchant' }).click();
+  const merchantSpots = first.getByRole('button', { name: /^Move the Merchant to / });
   // Everywhere but the desert, where it starts.
   await expect(merchantSpots).toHaveCount(18);
   await merchantSpots.first().click();
@@ -716,4 +717,144 @@ test('awards and robberies are announced, and the end shows how the match went',
     const stolen = end.getByRole('row', { name: 'Cards stolen' }).getByRole('cell');
     await expect(stolen.filter({ hasText: '1' })).toHaveCount(1);
   }
+});
+
+test('the host changes the deck, saves it and uses it again', async ({ browser }) => {
+  const { pages } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben']);
+  const [ana, ben] = pages as [Page, Page];
+  const deck = ben
+    .getByRole('region', { name: 'Game setup' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Development cards' });
+  await expect(deck).toContainText('25 cards');
+
+  await ana.getByRole('switch', { name: 'Custom cards' }).click();
+  for (const card of ['Deny Development', 'Personal Roll', 'Card Thief', 'Demolitionist']) {
+    await ana.getByRole('switch', { name: card }).click();
+    await expect(ana.getByRole('switch', { name: card })).toBeChecked();
+  }
+  await expect(deck).toContainText('75 cards');
+  await expect(deck).toContainText('Card Thief 2');
+
+  await press(ana, 'Advanced');
+  await press(ana, 'Save');
+  await expect(ana.getByText('Enter a name first.')).toBeVisible();
+  const count = (card: string) => ana.getByRole('spinbutton', { name: card });
+  await count('Spy').fill('5');
+  await count('Spy').press('Enter');
+  await expect(deck).toContainText('Spy 5');
+  await press(ana, 'Card Thief: fewer');
+  await expect(deck).toContainText('Card Thief 1');
+  await count('Knight').fill('10');
+  await count('Knight').press('Enter');
+  await expect(deck).toContainText('Knight 10');
+  await press(ana, 'Set knights and victory points automatically');
+  await expect(deck).not.toContainText('Knight 10');
+
+  const total = (await deck.textContent())?.match(/\d+ cards/)?.[0] as string;
+  await ana.getByLabel('Save this deck').fill('Spies');
+  await press(ana, 'Save');
+  const decks = ana.getByRole('combobox', { name: 'Deck' });
+  await expect(decks.getByRole('option', { selected: true })).toHaveText('Spies');
+  await decks.selectOption('Original');
+  await expect(deck).toContainText('25 cards');
+
+  // It is there in any room.
+  await ana.goto('/games/sheep-for-brick');
+  await press(ana, 'Create a room');
+  await ana.waitForURL('**/rooms/*');
+  await press(ana, 'Advanced');
+  await decks.selectOption('Spies');
+  await expect(ana.getByText(total)).toBeVisible();
+  ana.once('dialog', (dialog) => dialog.accept());
+  await press(ana, 'Delete');
+  await expect(decks.getByRole('option')).toHaveText(['Not saved', 'Original']);
+});
+
+test('custom cards can be denied, and are played on players and places', async ({ browser }) => {
+  const { pages, link } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben'], (host) =>
+    host.getByRole('switch', { name: 'Custom cards' }).click(),
+  );
+  await begin(pages);
+  const [ana, ben] = pages as [Page, Page];
+  const turn = ana.getByRole('status').filter({ hasText: /^(Your turn|Waiting for Ben)$/ });
+  const isAna = (await turn.textContent()) === 'Your turn';
+  const [first, second] = isAna ? [ana, ben] : [ben, ana];
+  const other = isAna ? 'Ben' : 'Ana';
+  for (const page of [first, second, second, first]) await place(page);
+  await expect(first.getByRole('button', { name: 'Roll the dice' })).toBeVisible();
+
+  /** The first player's turn, after rolling, with this card. The second one can deny. */
+  const hold = async (card: 'spy' | 'demolish' | 'surveyor' | 'knight') => {
+    await editMatch<State>(link, (state) => {
+      const { cards } = state;
+      if (!cards) throw new Error('No development cards.');
+      cards.held = [[{ card, isNew: false }], [{ card: 'deny', isNew: false }]];
+      cards.deck.push('deny');
+      state.deckCounts = { ...state.deckCounts, deny: 4 } as State['deckCounts'];
+      state.hands = [
+        { wood: 1, brick: 0, sheep: 0, wheat: 0, ore: 0 },
+        { wood: 2, brick: 0, sheep: 0, wheat: 0, ore: 3 },
+      ];
+      state.phase = { name: 'building' };
+      state.played = false;
+    });
+    await Promise.all([first.reload(), second.reload()]);
+  };
+
+  await hold('spy');
+  await openCard(first, 'Spy');
+  await first.getByRole('region', { name: 'Spy' }).getByRole('button', { name: other }).click();
+  await expect(first.getByText('Someone may deny your Spy.')).toBeVisible();
+  await expect(second.getByText('Used on you.')).toBeVisible();
+  await press(second, 'Let it happen');
+  await expect(first.getByText('Choose one to take.')).toBeVisible();
+  await press(first, 'Take 1 ore of 3');
+  await expect(second.getByText(/spied on you and took 1 ore\./)).toBeAttached();
+
+  await hold('demolish');
+  await openCard(first, 'Demolitionist');
+  await press(first, 'Choose a road');
+  await first
+    .getByRole('button', { name: /^Demolish road / })
+    .first()
+    .click();
+  await press(second, 'Deny it');
+  await expect(first.getByText(/denied you the Demolitionist\./)).toBeAttached();
+  await expect(canEnd(first)).toBeVisible();
+
+  // Nobody answers, so it happens by itself.
+  await hold('surveyor');
+  await openCard(first, 'Surveyor');
+  await press(first, 'Choose on the map');
+  const hexes = first.getByRole('button', { name: /^Swap the number of / });
+  const before = await hexes.count();
+  await hexes.first().click();
+  await expect(first.getByText('Choose the hex to swap its number with.')).toBeVisible();
+  expect(await hexes.count()).toBeLessThan(before);
+  await hexes.first().click();
+  await expect(second.getByRole('button', { name: 'Deny it' })).toBeVisible();
+  await expect(first.getByText(/^You swapped the numbers of /)).toBeAttached({ timeout: 10_000 });
+});
+
+test('a knight can move the Rogue instead of the robber', async ({ browser }) => {
+  const { first, second, link } = await startMatch(browser, 'sheep-for-brick');
+  for (const page of [first, second, second, first]) await place(page);
+  await expect(first.getByRole('button', { name: 'Roll the dice' })).toBeVisible();
+  await editMatch<State>(link, (state) => {
+    if (state.cards) state.cards.held[0] = [{ card: 'knight', isNew: false }];
+    state.rules = { ...state.rules, rogue: 'seven' } as State['rules'];
+    state.phase = { name: 'building' };
+  });
+  await Promise.all([first.reload(), second.reload()]);
+  await playCard(first, 'Knight');
+  await press(first, 'The robber');
+  await expect(robberSpots(first)).toHaveCount(18);
+  await press(first, 'Move the Rogue instead');
+  await first
+    .getByRole('button', { name: /^Move the Rogue to / })
+    .first()
+    .click();
+  await expect(second.getByText(/ moved the Rogue/)).toBeAttached();
+  await expect(canEnd(first)).toBeVisible();
 });

@@ -91,7 +91,22 @@ function soundOf(entry: LogEntry, seat: number): Sound | null {
     case 'play':
       return notes(392, 523, 659);
     case 'discard':
+    case 'spoil':
       return whoosh;
+    case 'deny':
+      return entry.other === seat ? [...whoosh, ...ominous] : ominous;
+    case 'thief':
+    case 'spy':
+    case 'masquerade':
+      return entry.victim === seat ? [...whoosh, ...ominous] : whoosh;
+    case 'tax':
+      return entry.taken.some((one) => one.seat === seat) ? [...whoosh, ...ominous] : whoosh;
+    case 'demolish':
+      return entry.victim === seat ? [...knock, ...ominous] : knock;
+    case 'festival':
+      return notes(587, 784, 988);
+    case 'survey':
+      return rattle;
     default:
       return null;
   }

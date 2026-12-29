@@ -15,6 +15,8 @@ import { createFriendStore } from './friends/store.ts';
 import { createTraffic, createVisitorLimits } from './limits.ts';
 import { playerRoutes } from './players/routes.ts';
 import { createPlayerStore } from './players/store.ts';
+import { presetRoutes } from './presets/routes.ts';
+import { createPresetStore } from './presets/store.ts';
 import { createLiveRooms, type LiveServer } from './rooms/live.ts';
 import { Presence } from './rooms/presence.ts';
 import { roomRoutes } from './rooms/routes.ts';
@@ -131,6 +133,8 @@ export function createServer(
 
   const creations = createCreationStore(db, games);
   app.route('/api/creations', creationRoutes(creations, getUserId, config.appUrl));
+  const presets = createPresetStore(db, games);
+  app.route('/api/presets', presetRoutes(presets, getUserId, config.appUrl));
   if (config.webFolder) app.route('/', website(config.webFolder));
 
   return {

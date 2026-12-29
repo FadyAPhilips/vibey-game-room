@@ -50,7 +50,8 @@ Tick tasks as they are finished, and put your name beside anything you pick up.
 The rules are in the [spec](games/sheep-for-brick.md).
 
 - [x] Choose our own name: Sheep for Brick
-- [ ] Agree the lines marked as proposed in the spec
+- [x] Agree the lines marked as proposed in the spec
+- [x] Custom development cards, and decks that the host can change and save
 - [x] Board, setup, rolling, building and bank trades on the regular map
 
 ### A. Finish the core rules
@@ -166,3 +167,6 @@ From players who are used to Colonist.
 - [x] Phone layout, upright and on its side
 - [x] Profiles with stats and match history, friends and room invitations ([0016](decisions/0016-profiles-and-friends.md))
 - [x] Profile pictures of the player's own ([0017](decisions/0017-uploaded-photos.md))
+- [ ] Handle bad profile pictures: report and remove them, before strangers can join
+- [ ] Crop a profile picture while uploading it
+- [ ] A web address of our own

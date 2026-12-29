@@ -1,5 +1,6 @@
-import type { BoardProps, EditorProps, Options } from '@vibey/engine';
+import type { BoardProps, EditorProps, OptionControlProps, Options } from '@vibey/engine';
 import { Board as MojaBoard } from '@vibey/moja/ui';
+import { DeckMenu } from '@vibey/sheep-for-brick/deck';
 import { MapEditor } from '@vibey/sheep-for-brick/editor';
 import { MapPreview } from '@vibey/sheep-for-brick/preview';
 import { Summary } from '@vibey/sheep-for-brick/summary';
@@ -19,6 +20,11 @@ export const boards: Record<string, ComponentType<BoardProps>> = {
 /** For games with something to see on the setup screen, such as the chosen map. */
 export const previews: Record<string, ComponentType<{ options: Options }>> = {
   'sheep-for-brick': MapPreview,
+};
+
+/** The controls for larger options, by game and option id. */
+export const controls: Record<string, Record<string, ComponentType<OptionControlProps>>> = {
+  'sheep-for-brick': { deck: DeckMenu },
 };
 
 /** For games that show how the match went, once someone has won. */

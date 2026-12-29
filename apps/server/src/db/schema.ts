@@ -158,6 +158,26 @@ export const creation = pgTable(
   (table) => [index('creation_owner_id_idx').on(table.ownerId, table.gameId)],
 );
 
+/** Choices for a larger option that players saved under a name, such as a deck. */
+export const preset = pgTable(
+  'preset',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    gameId: text('game_id').notNull(),
+    optionId: text('option_id').notNull(),
+    name: text('name').notNull(),
+    /** Its shape depends on the option. */
+    value: jsonb('value').notNull(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex('preset_name_idx').on(table.ownerId, table.gameId, table.optionId, table.name),
+  ],
+);
+
 export const match = pgTable(
   'match',
   {

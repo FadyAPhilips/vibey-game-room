@@ -17,3 +17,8 @@
 - An option added later starts at its default in existing rooms. A saved value that is no longer allowed goes back to the default.
 - Matches that started before an option existed must still work without it.
 - Larger choices, such as picking a map, will need a new kind of option.
+
+## Added later
+
+- An option can also be a whole piece of data, such as a deck of cards. The game checks it, and brings its own control for the room.
+- Players can save such a choice under a name and use it again in any room. It belongs to their account and only they see it. The room keeps its own copy, so changing or deleting a saved one changes nothing there.
