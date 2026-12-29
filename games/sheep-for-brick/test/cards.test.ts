@@ -13,6 +13,7 @@ import { sheepForBrick as game, type Hand, type Move, type State } from '../src/
 import { layOut, RESOURCES } from '../src/map.ts';
 import { MAPS, type MapPlan } from '../src/maps.ts';
 import { choiceFor } from '../src/merchant.ts';
+import { hasRolled } from '../src/roll.ts';
 import { randomCards } from '../src/timer.ts';
 
 function seeded(seed: number): Random {
@@ -586,3 +587,12 @@ test('whole games with every card keep to the rules all the way to a win', () =>
   );
   expect(missing).toEqual([]);
 }, 30_000);
+
+test('a knight before the roll does not bring back the roll of the last player', () => {
+  const before: State = { ...holding(['knight']), phase: { name: 'rolling' } };
+  expect(hasRolled(before.phase)).toBe(false);
+  const robbing = act(before, 0, { type: 'play', card: 'knight' });
+  expect(robbing.phase.name).toBe('robbing');
+  expect(hasRolled(robbing.phase)).toBe(false);
+  expect(hasRolled(act(holding(['knight']), 0, { type: 'play', card: 'knight' }).phase)).toBe(true);
+});

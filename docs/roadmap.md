@@ -104,6 +104,7 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [x] The Rogue: a second robber that moves by itself, on every 7, every round or every roll
 - [x] The Merchant: a piece moved by knights that lets players choose what its hex gives
 - [x] King of the hill: hold a clear lead for a full round to win
+- [x] Zoom and move the map, and build by clicking on it
 - [ ] Our own take on the classic expansions, such as ships between islands
 
 ## 7. Second game: Moja
