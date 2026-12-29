@@ -1,6 +1,6 @@
 import type { Random } from '@vibey/engine';
 import type { Dice } from './dice.ts';
-import type { Hand, State } from './index.ts';
+import type { Hand, Phase, State } from './index.ts';
 import { addToLog } from './log.ts';
 import { type Hex, layOut, RESOURCES, shuffleTokens } from './map.ts';
 import { startChoosing } from './merchant.ts';
@@ -48,6 +48,10 @@ export function produce(state: State, pays: (hex: Hex, index: number) => boolean
   }
   return { gains, choices, missed };
 }
+
+/** Whether the dice were rolled this turn. Until then the latest roll is the last player's. */
+export const hasRolled = (phase: Phase) =>
+  phase.name !== 'rolling' && !('next' in phase && phase.next === 'rolling');
 
 /** Pays for these dice, and shows and logs them. */
 function payFor(state: State, dice: Dice, by?: 'personal' | 'loaded') {

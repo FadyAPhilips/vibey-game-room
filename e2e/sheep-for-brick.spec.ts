@@ -858,3 +858,91 @@ test('a knight can move the Rogue instead of the robber', async ({ browser }) =>
   await expect(second.getByText(/ moved the Rogue/)).toBeAttached();
   await expect(canEnd(first)).toBeVisible();
 });
+
+test('clicking the map builds, and it zooms and moves', async ({ browser }) => {
+  const { first, second, link } = await startMatch(browser, 'sheep-for-brick');
+  for (const page of [first, second, second, first]) await place(page);
+  await expect(first.getByRole('button', { name: 'Roll the dice' })).toBeVisible();
+  await editMatch<State>(link, (state) => {
+    state.hands[0] = { wood: 1, brick: 1, sheep: 0, wheat: 2, ore: 3 };
+    state.phase = { name: 'building' };
+  });
+  await Promise.all([first.reload(), second.reload()]);
+
+  // One click only shows it, and clicking elsewhere takes it back.
+  await expect(spots(first, 'city')).toHaveCount(2);
+  const check = first.getByRole('button', { name: /^Build /, pressed: true });
+  await spots(first, 'road').first().click();
+  await expect(check).toHaveText('✓');
+  await expect(
+    first.getByText('Click the ✓ to build this road for 1 wood, 1 brick.'),
+  ).toBeVisible();
+  const map = first.getByRole('img', { name: 'The island' });
+  await map.click({ position: { x: 5, y: 5 } });
+  await expect(check).toHaveCount(0);
+
+  const widthOf = async () => (await map.boundingBox())?.width ?? 0;
+  const usual = await widthOf();
+  const sea = await first.locator('.sfb-sea').boundingBox();
+  if (!sea) throw new Error('No map.');
+  const middle = { x: sea.x + sea.width / 2, y: sea.y + sea.height / 2 };
+  await first.mouse.move(middle.x, middle.y);
+  await first.mouse.wheel(0, -500);
+  await expect.poll(widthOf).toBeGreaterThan(usual * 1.3);
+  await press(first, 'Zoom in');
+  const from = await map.boundingBox();
+  // Wherever the mouse goes down or up, moving the map builds nothing.
+  await spots(first, 'road').first().hover();
+  await first.mouse.down();
+  await first.mouse.move(middle.x, middle.y - 60, { steps: 5 });
+  await first.mouse.move(middle.x + 70, middle.y - 90, { steps: 5 });
+  await first.mouse.up();
+  expect(await map.boundingBox()).not.toEqual(from);
+  await expect(check).toHaveCount(0);
+  await press(first, 'Show the map as it was');
+  await expect.poll(widthOf).toBeCloseTo(usual, 0);
+
+  await spots(first, 'road').first().click();
+  await check.click();
+  await expect(second.locator('.sfb-road')).toHaveCount(5);
+  await spots(first, 'city').first().click();
+  await check.click();
+  await expect(points(second, '3/10')).toBeVisible();
+
+  // Two fingers moving apart.
+  const touch = await first.context().newCDPSession(first);
+  const fingers = (type: 'touchStart' | 'touchMove', apart: number) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: [-apart, apart].map((x, id) => ({ x: middle.x + x, y: middle.y, id })),
+    });
+  const before = await widthOf();
+  await fingers('touchStart', 40);
+  for (const apart of [50, 60, 80]) await fingers('touchMove', apart);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(widthOf).toBeCloseTo(before * 2, 0);
+});
+
+test('a knight before rolling does not replay the last roll', async ({ browser }) => {
+  const { first, second, link } = await startMatch(browser, 'sheep-for-brick');
+  for (const page of [first, second, second, first]) await place(page);
+  await expect(first.getByRole('button', { name: 'Roll the dice' })).toBeVisible();
+  // The first player rolls something that pays, and it's the second player's turn with a knight.
+  await editMatch<State>(link, (state) => {
+    for (const hex of state.hexes) if (hex.terrain !== 'desert') hex.token = 7;
+    if (state.cards) state.cards.held[1] = [{ card: 'knight', isNew: false }];
+    const hexes = state.hexes.flatMap(({ token }, i) => (token ? [i] : []));
+    state.roll = {
+      dice: [3, 4],
+      gains: state.hands.map(() => ({ wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 })),
+      hexes,
+      blocked: [],
+    };
+    state.phase = { name: 'rolling' };
+    state.turn = 1;
+  });
+  await Promise.all([first.reload(), second.reload()]);
+  await playCard(second, 'Knight');
+  await expect(robberSpots(second)).toHaveCount(18);
+  await expect(second.locator('.sfb-paying')).toHaveCount(0);
+});
