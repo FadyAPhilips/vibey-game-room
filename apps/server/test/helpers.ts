@@ -66,6 +66,11 @@ export async function newPlayer(base: string, name: string) {
       get: (path = '') => get(`/creations${path}`),
       post: (path: string, body?: unknown) => post(`/creations${path}`, body),
     },
+    /** For choices that the player saved, such as decks. */
+    presets: {
+      get: (path = '') => get(`/presets${path}`),
+      post: (path: string, body?: unknown) => post(`/presets${path}`, body),
+    },
     async watch(code: string, server = base, how: 'watch' | 'spectate' = 'watch') {
       const socket: Socket<ServerToClient, ClientToServer> = io(server, {
         transports: ['websocket'],

@@ -27,20 +27,68 @@
 .sfb-sea {
   position: relative;
   grid-area: sea;
-  display: grid;
-  place-items: center;
-  container-type: size;
   background: var(--sea);
 }
-/* Only does something on small screens. */
-.sfb-scroll {
-  display: contents;
+.sfb-map {
+  position: absolute;
+  inset: 0;
 }
-/* As large as fits, whichever way the space is shaped. */
+/* The bars would only cover the map, which can be dragged. */
+.sfb-scroll {
+  --zoom: 1;
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+  height: 100%;
+  container-type: size;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  user-select: none;
+}
 .sfb-island {
   position: relative;
-  width: min(100cqw, 100cqh * var(--ratio));
   aspect-ratio: var(--ratio);
+}
+/* As large as fits, whichever way the space is shaped, and then zoomed. */
+.sfb-scroll .sfb-island {
+  --fit: min(100cqw, 100cqh * var(--ratio));
+  width: calc(var(--fit) * var(--zoom));
+  /* Room to move its edges out from under what lies on top. */
+  margin: clamp(0px, (var(--zoom) - 1) * 40cqmin, 30cqmin);
+}
+.sfb-zoom {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sfb-zoom-button {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: rgb(23 57 47 / 92%);
+  color: #fff;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.sfb-zoom-button:is(:hover, :focus-visible) {
+  background: var(--accent);
+  color: var(--ink);
+}
+.sfb-zoom-button > svg {
+  width: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
 }
 .sfb-preview {
   max-width: 26rem;
@@ -154,6 +202,65 @@
 .sfb-spot:hover,
 .sfb-spot:focus-visible {
   background: var(--accent);
+}
+/* What could be built, without choosing it first. It must not distract from the map. */
+.sfb-quick {
+  display: grid;
+  place-items: center;
+  width: calc(var(--spot) * 0.42);
+  border: 1.5px solid rgb(38 34 28 / 70%);
+  background: rgb(255 255 255 / 60%);
+  color: var(--ink);
+}
+.sfb-quick::after {
+  content: "";
+  position: absolute;
+  inset: -70%;
+  border-radius: 50%;
+}
+/* Around the settlement it would replace. */
+.sfb-quick-city {
+  width: calc(var(--spot) * 1.15);
+  border: 2px dashed #fff;
+  background: none;
+}
+.sfb-quick-city::after {
+  inset: 0;
+}
+.sfb-quick:is(:hover, :focus-visible) {
+  background: var(--accent);
+}
+.sfb-quick-city:is(:hover, :focus-visible) {
+  background: rgb(240 180 60 / 45%);
+}
+/* Beside the piece, so that both can be seen. */
+.sfb-picked {
+  z-index: 1;
+  width: max(1.7rem, var(--spot) * 0.8);
+  border: 2px solid #fff;
+  background: #1f7a4d;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: translate(20%, -120%);
+}
+.sfb-picked::after {
+  inset: -25%;
+}
+.sfb-ghost {
+  opacity: 0.8;
+}
+/* Around the number, which has to stay readable. */
+.sfb-ring {
+  width: var(--ring);
+  border: 4px solid #fff;
+  background: none;
+  box-shadow: 0 0 0 1.5px #26221c;
+}
+.sfb-ring:is(:hover, :focus-visible, .sfb-first) {
+  border-color: var(--accent);
+  background: rgb(240 180 60 / 45%);
 }
 /* The hexes that match the roll. */
 .sfb-paying {
@@ -352,7 +459,7 @@
   font-size: 1.4rem;
   animation: sfb-announce 0.45s ease-out;
 }
-.sfb-banner :is(.sfb-sign, .sfb-figure) {
+.sfb-banner :is(.sfb-sign, .sfb-figure, .sfb-face) {
   width: 2.2rem;
   height: 2.2rem;
 }
@@ -396,11 +503,8 @@
 }
 /* When land would be hidden, it becomes a strip above the board instead. */
 @media (min-width: 56.01rem) {
-  .sfb-strip {
-    align-items: end;
-  }
-  .sfb-strip .sfb-island {
-    width: min(100cqw, (100cqh - 3.5rem) * var(--ratio));
+  .sfb-strip .sfb-map {
+    top: 3.5rem;
   }
   .sfb-strip .sfb-status {
     top: 0;
@@ -751,6 +855,10 @@
   color: #fff3d2;
   font-size: 0.72rem;
   text-transform: none;
+}
+.sfb-label small {
+  font-size: 0.78em;
+  line-height: 1.1;
 }
 .sfb-held [aria-pressed="true"] .sfb-card {
   border-color: #fff;
@@ -1189,20 +1297,19 @@
   .sfb-sea {
     display: flex;
     flex-direction: column;
-    place-items: stretch;
-    container-type: normal;
   }
-  /* Large maps scroll, so that every place to build can be tapped. */
-  .sfb-sea .sfb-scroll {
-    display: grid;
+  .sfb-map {
+    position: relative;
     flex: 1;
-    place-items: safe center;
     min-height: 0;
-    overflow: auto;
-    container-type: size;
   }
-  .sfb-sea .sfb-island {
-    width: max(min(100cqw, 100cqh * var(--ratio)), var(--least));
+  /* Large maps start larger than the screen, so that every place to build can be tapped. */
+  .sfb-scroll .sfb-island {
+    width: calc(max(var(--fit), var(--least)) * var(--zoom));
+  }
+  /* There is little room, and fingers can pinch. */
+  .sfb-zoom-button:not(.sfb-reset) {
+    display: none;
   }
   /* A larger area to tap than what is shown. */
   .sfb-spot::after {
@@ -1249,7 +1356,8 @@
   .sfb-panel {
     right: 0;
     bottom: 0;
-    z-index: 1;
+    /* Above the log: some panels wait for only a few seconds. */
+    z-index: 3;
     width: 100%;
     max-height: 100%;
     border-width: 2px 0 0;
@@ -1402,6 +1510,9 @@
   .sfb-held .sfb-label {
     height: 1.35rem;
     font-size: 0.5rem;
+  }
+  .sfb-label small {
+    font-size: 0.68em;
   }
   .sfb-kind strong {
     top: -0.35rem;

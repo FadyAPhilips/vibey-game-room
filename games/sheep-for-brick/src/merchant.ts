@@ -1,5 +1,5 @@
 import { IllegalMove } from '@vibey/engine';
-import type { Hand, State } from './index.ts';
+import type { Hand, State, Step } from './index.ts';
 import { addToLog } from './log.ts';
 import { RESOURCES } from './map.ts';
 import { countCards } from './robber.ts';
@@ -24,10 +24,10 @@ export function moveMerchant(state: State, hex: number) {
 export const choiceFor = ({ phase, bank }: Pick<State, 'phase' | 'bank'>, seat: number) =>
   phase.name === 'choosing' ? Math.min(phase.owed[seat] ?? 0, countCards(bank)) : 0;
 
-/** After a roll, everyone the Merchant's hex pays chooses their cards. */
-export function startChoosing(state: State, owed: number[]) {
+/** Everyone the Merchant's hex pays chooses their cards, and then the turn goes on. */
+export function startChoosing(state: State, owed: number[], next: Step = 'building') {
   const isNeeded = owed.some((count) => count > 0) && countCards(state.bank) > 0;
-  state.phase = isNeeded ? { name: 'choosing', owed } : { name: 'building' };
+  state.phase = isNeeded ? { name: 'choosing', owed, next } : { name: next };
 }
 
 export function chooseCards(state: State, seat: number, cards: Hand) {
@@ -45,5 +45,5 @@ export function chooseCards(state: State, seat: number, cards: Hand) {
   }
   addToLog(state, { type: 'choose', seat, cards });
   phase.owed[seat] = 0;
-  startChoosing(state, phase.owed);
+  startChoosing(state, phase.owed, phase.next);
 }

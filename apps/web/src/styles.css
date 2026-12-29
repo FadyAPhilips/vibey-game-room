@@ -425,6 +425,11 @@ main .strip {
   display: block;
   margin-top: 0.2rem;
 }
+.rows .large {
+  display: grid;
+  gap: 0.6rem;
+  padding-block: 0.8rem;
+}
 .setup .value {
   font-weight: 700;
 }

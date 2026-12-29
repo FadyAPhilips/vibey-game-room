@@ -1025,7 +1025,8 @@ test('development cards stay secret, and hidden points can win the game', () => 
   expect(theirs.players[0]).toMatchObject({ points: 0, developmentCards: 2 });
   expect(theirs).toMatchObject({ held: [], deckLeft: 25 });
   for (const secret of ['cards', 'deck', 'hands']) expect(theirs).not.toHaveProperty(secret);
-  expect(JSON.stringify(theirs)).not.toMatch(/monopoly|"point"/);
+  // How many of each the deck started with is no secret.
+  expect(JSON.stringify({ ...theirs, deckCounts: null })).not.toMatch(/monopoly|"point"/);
 
   const close = { ...holding('point'), target: 2 };
   expect(game.winners(close)).toBeNull();
@@ -1683,7 +1684,7 @@ test("everyone beside the Merchant's hex chooses their cards", () => {
   state.buildings[beside.at(-1) as number] = { seat: 1, isCity: true };
   state.merchant = hex;
   const rolled = play(state, { type: 'roll' }, seededDice(...shown));
-  expect(rolled.phase).toEqual({ name: 'choosing', owed: [1, 2] });
+  expect(rolled.phase).toMatchObject({ name: 'choosing', owed: [1, 2] });
   expect(turnOf(rolled)).toEqual([0, 1]);
   // Choosing counts as getting something.
   expect(rolled.tokens).toEqual([0, 0]);
@@ -1808,7 +1809,9 @@ function playCards(before: State, random: Random) {
       const free: State = { ...state, phase: { name: 'roads', left: 2, next: 'building' } };
       if (spots(free).road.length === 0) continue;
     }
-    return play(state, { type: 'play', card }, random);
+    if (card === 'knight' || card === 'roads') {
+      return play(state, { type: 'play', card }, random);
+    }
   }
   return state;
 }

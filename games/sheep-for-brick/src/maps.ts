@@ -1,4 +1,4 @@
-import type { Card } from './cards.ts';
+import type { OriginalCard } from './deck.ts';
 import type { FixedPort, Hex, LandHex, Resource } from './map.ts';
 
 /** What a map is made of. Everything that isn't fixed is shuffled for every game. */
@@ -14,7 +14,8 @@ export interface MapPlan {
   ports: (Resource | null)[];
   fixedPorts?: FixedPort[];
   cardsPerResource: number;
-  deck: Record<Card, number>;
+  /** Without our own cards. */
+  deck: Record<OriginalCard, number>;
 }
 
 /** Reads a drawing, with # for land and . for water. Each row is half a hex off the last. */

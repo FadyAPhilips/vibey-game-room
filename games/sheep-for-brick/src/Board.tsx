@@ -1,21 +1,25 @@
 import { type BoardProps, SPECTATOR } from '@vibey/engine';
-import { type ReactNode, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { Banner, FlyingCard, seatInNews, useNews } from './Announcement.tsx';
 import { Icon } from './art.tsx';
 import { Bank } from './Bank.tsx';
 import './board.css';
 import { ResourceFace } from './CardFace.tsx';
 import { CardDetails, HeldCards, Kind, TakeForm, Tip } from './CardPanel.tsx';
+import { type Aim, DenyPanel, hintToAim, SpyPanel, spotsToAim } from './CustomCards.tsx';
+import { CARDS } from './cardNames.ts';
 import { CARD_COST, type Card } from './cards.ts';
 import { DiceRoll } from './DiceRoll.tsx';
+import { ALL_CARDS } from './deck.ts';
 import { lastRoll, useRoll, useSounds } from './feedback.ts';
-import { Island } from './Island.tsx';
+import { Island, type Site } from './Island.tsx';
 import { COSTS, type Hand, type Move, type Piece, type View } from './index.ts';
 import { LogLine, LogPanel } from './LogPanel.tsx';
+import { MapView } from './MapView.tsx';
 import { fillsTopLeft, RESOURCES } from './map.ts';
 import { choiceFor } from './merchant.ts';
 import { PlayerCards } from './PlayerCards.tsx';
-import { DiscardForm, PieceChoice, VictimChoice } from './RobberPanel.tsx';
+import { DiscardForm, type KnightPiece, PieceChoice, VictimChoice } from './RobberPanel.tsx';
 import type { Target } from './robber.ts';
 import { flip, NO_TERMS, Offers, ownedBy, TradeRow } from './TradePanel.tsx';
 import { GOODS, type Good, type Goods, MOST_OFFERS, type SeenOffer, type Terms } from './trade.ts';
@@ -32,6 +36,8 @@ export function Board(props: Props) {
   /** Only what happens from now on is worth an animation. */
   const [firstId] = useState(view.log.at(-1)?.id ?? 0);
   const [chosen, setChosen] = useState<Piece | null>(null);
+  /** Clicked once on the map. The second click builds it. */
+  const [pickedSite, setSite] = useState<Site | null>(null);
   /** The trade being put together, from this player's side. Null while not trading. */
   const [drafted, setDraft] = useState<Terms | null>(null);
   /** The offer it suggests a change to. */
@@ -40,9 +46,11 @@ export function Board(props: Props) {
   /** The hex chosen for the robber, while deciding whom to rob there. */
   const [target, setTarget] = useState<Target | null>(null);
   /** What a knight moves, when there is a choice. */
-  const [knightMoves, setKnightMoves] = useState<'robber' | 'merchant' | null>(null);
+  const [knightMoves, setKnightMoves] = useState<KnightPiece | null>(null);
+  /** A development card that is waiting for a place on the island. */
+  const [aimed, setAim] = useState<Aim | null>(null);
   const [turn, setTurn] = useState(view.turn);
-  const { phase, spots, offers, targets, merchantSpots, log } = view;
+  const { phase, spots, offers, targets, merchantSpots, rogueSpots, log } = view;
   const owed = phase.name === 'discarding' ? (phase.owed[seat] ?? 0) : 0;
   // Others can act too, to answer offers or discard. `canAct` is also false for a moment while a
   // move is being sent, so what is shown depends on whose turn it is instead.
@@ -60,19 +68,34 @@ export function Board(props: Props) {
       : phase.name === 'placing'
         ? 'settlement'
         : null;
+  /** Only while the card could still be played. */
+  const aim = isMyTurn && !view.played && (isBuilding || phase.name === 'rolling') ? aimed : null;
   const piece = placing ?? (isBuilding ? chosen : null);
   const canPlace = canAct && isMyTurn && piece !== null && spots[piece].length > 0;
 
-  function pick(place: number) {
-    if (!piece) return;
+  /** Without a chosen piece, anything that can be built can be clicked on the map. */
+  const canClickMap = canAct && isBuilding && !chosen && !aim;
+  const site =
+    canClickMap && pickedSite && spots[pickedSite.piece].includes(pickedSite.place)
+      ? pickedSite
+      : null;
+
+  function build({ piece, place }: Site) {
     setChosen(null);
+    setSite(null);
     play(piece === 'road' ? { type: 'road', edge: place } : { type: piece, corner: place });
+  }
+  function clickSite(next: Site) {
+    if (site?.piece === next.piece && site.place === next.place) build(next);
+    else setSite(next);
   }
   /** Only one thing is open at a time. */
   function open(next: { piece?: Piece; trade?: boolean; card?: Card }) {
     setChosen(next.piece && next.piece !== chosen ? next.piece : null);
+    setSite(null);
     setDraft(next.trade && !draft ? NO_TERMS : null);
     setCountering(null);
+    setAim(null);
     setOpenCard(next.card && next.card !== openCard ? next.card : null);
   }
   const send = (move: Move) => {
@@ -108,9 +131,15 @@ export function Board(props: Props) {
 
   const choices = choiceFor(view, seat);
   const isRobbing = canAct && isMyTurn && phase.name === 'robbing';
-  const hasMerchant = merchantSpots.length > 0;
+  const movable = (
+    [
+      ['robber', targets],
+      ['merchant', merchantSpots],
+      ['rogue', rogueSpots],
+    ] as const
+  ).flatMap(([name, places]) => (places.length > 0 ? [name] : []));
   /** The piece to move. Null until a knight's player has chosen, if there is a choice. */
-  const moving = !hasMerchant ? 'robber' : targets.length === 0 ? 'merchant' : knightMoves;
+  const moving = movable.length > 1 ? knightMoves : (movable[0] ?? 'robber');
   function rob(hex: number, victim: number | null) {
     setTarget(null);
     setKnightMoves(null);
@@ -122,12 +151,46 @@ export function Board(props: Props) {
     else rob(hex, picked?.victims[0] ?? null);
   }
 
+  function takeAim(place: number) {
+    if (!aim) return;
+    if (aim.card === 'surveyor' && aim.first === null) {
+      setAim({ card: 'surveyor', first: place });
+      return;
+    }
+    setAim(null);
+    if (aim.card === 'demolish') play({ type: 'play', ...aim, place });
+    else if (aim.card === 'festival') play({ type: 'play', card: aim.card, hex: place });
+    else play({ type: 'play', card: aim.card, hexes: [aim.first as number, place] });
+  }
+
   const nameOf = (player: number) => (player === seat ? 'You' : (players[player] ?? 'Someone'));
   const latest = log.at(-1);
   const roll = lastRoll(log);
   const freshRoll = roll && roll.id > firstId ? roll : null;
-  const robberSpots =
-    isRobbing && !target && moving === 'robber' ? targets.map(({ hex }) => hex) : null;
+
+  /** What can be clicked on the map now, and what that does. */
+  function mapActions(): Pick<ComponentProps<typeof Island>, 'spots' | 'onPick'> {
+    if (isRobbing && !target && moving === 'robber') {
+      return {
+        spots: { piece: 'robber', places: targets.map(({ hex }) => hex) },
+        onPick: pickHex,
+      };
+    }
+    if (aim && canAct) return { spots: spotsToAim(aim, view), onPick: takeAim };
+    if (isRobbing && (moving === 'merchant' || moving === 'rogue')) {
+      return {
+        spots: { piece: moving, places: moving === 'merchant' ? merchantSpots : rogueSpots },
+        onPick: (hex) => {
+          setKnightMoves(null);
+          play({ type: moving, hex });
+        },
+      };
+    }
+    return {
+      spots: canPlace ? { piece, places: spots[piece] } : null,
+      onPick: (place) => piece && build({ piece, place }),
+    };
+  }
 
   /** The most urgent thing to deal with. */
   function panel(): ReactNode {
@@ -156,7 +219,15 @@ export function Board(props: Props) {
       );
     }
     // It closes before choosing a hex, because it covers some of them.
-    if (isRobbing && !moving) return <PieceChoice onChoose={setKnightMoves} />;
+    if (phase.name === 'denying' && seat !== SPECTATOR && !isMyTurn) {
+      return <DenyPanel view={view} seat={seat} canAct={canAct} play={play} nameOf={nameOf} />;
+    }
+    if (phase.name === 'spying' && isMyTurn) {
+      return (
+        <SpyPanel view={view} name={players[phase.victim] ?? ''} canAct={canAct} play={play} />
+      );
+    }
+    if (isRobbing && !moving) return <PieceChoice pieces={movable} onChoose={setKnightMoves} />;
     if (isRobbing && target) {
       return (
         <VictimChoice
@@ -174,8 +245,10 @@ export function Board(props: Props) {
           card={openCard}
           view={view}
           seat={seat}
+          players={players}
           canAct={canAct}
           play={play}
+          onAim={setAim}
           onClose={() => setOpenCard(null)}
         />
       );
@@ -183,7 +256,12 @@ export function Board(props: Props) {
     return null;
   }
 
-  const hint = isMyTurn && canAct && !target ? hintFor(view, piece, moving) : null;
+  const hint =
+    isMyTurn && canAct && !target
+      ? aim
+        ? hintToAim(aim)
+        : hintFor(view, piece, moving, site)
+      : null;
   return (
     <div className="sfb">
       {(news?.type === 'robber' || news?.type === 'rogue') && (
@@ -191,31 +269,14 @@ export function Board(props: Props) {
       )}
       {showLog && <LogPanel log={log} nameOf={nameOf} />}
       <div className={fillsTopLeft(view.hexes) ? 'sfb-sea sfb-strip' : 'sfb-sea'}>
-        {robberSpots ? (
+        <MapView onMiss={() => setSite(null)}>
           <Island
             view={view}
             freshRoll={freshRoll}
-            spots={{ piece: 'robber', places: robberSpots }}
-            onPick={pickHex}
+            {...mapActions()}
+            quick={canClickMap ? { seat, places: spots, picked: site, onPick: clickSite } : null}
           />
-        ) : isRobbing && moving === 'merchant' ? (
-          <Island
-            view={view}
-            freshRoll={freshRoll}
-            spots={{ piece: 'merchant', places: merchantSpots }}
-            onPick={(hex) => {
-              setKnightMoves(null);
-              play({ type: 'merchant', hex });
-            }}
-          />
-        ) : (
-          <Island
-            view={view}
-            freshRoll={freshRoll}
-            spots={canPlace ? { piece, places: spots[piece] } : null}
-            onPick={pick}
-          />
-        )}
+        </MapView>
         <Banner news={news} nameOf={nameOf} />
         {rolling && <DiceRoll key={rolling.id} dice={rolling.dice} />}
         <div className={isMyTurn ? 'sfb-status sfb-mine' : 'sfb-status'}>
@@ -338,7 +399,7 @@ export function Board(props: Props) {
                   <Left count={view.players[seat]?.left[option] ?? 0} />
                 </button>
               ))}
-              <Tip text="A random card: a knight, a victory point, road building, year of plenty or monopoly.">
+              <Tip text={aboutDeck(view)}>
                 <button
                   type="button"
                   disabled={!canAct || !isBuilding || !view.canBuyCard}
@@ -358,7 +419,7 @@ export function Board(props: Props) {
               >
                 Trade
               </button>
-              {isMyTurn && phase.name === 'rolling' && (
+              {isMyTurn && phase.name === 'rolling' && !aim && (
                 <button
                   type="button"
                   className="sfb-main sfb-roll"
@@ -373,19 +434,28 @@ export function Board(props: Props) {
                   Roll the dice
                 </button>
               )}
-              {isRobbing && hasMerchant && moving && targets.length > 0 && (
+              {isRobbing && movable.length > 1 && moving && (
                 <button
                   type="button"
                   className="sfb-main"
                   onClick={() => {
                     setTarget(null);
-                    setKnightMoves(moving === 'robber' ? 'merchant' : 'robber');
+                    // With only two there is nothing more to choose.
+                    const others = movable.filter((other) => other !== moving);
+                    setKnightMoves(others.length === 1 ? (others[0] ?? null) : null);
                   }}
                 >
-                  Move the {moving === 'robber' ? 'Merchant' : 'robber'} instead
+                  {movable.length > 2
+                    ? 'Move something else'
+                    : `Move the ${NAMES[movable.find((other) => other !== moving) ?? 'robber']} instead`}
                 </button>
               )}
-              {isMyTurn && phase.name === 'building' && (
+              {aim && (
+                <button type="button" className="sfb-main" onClick={() => setAim(null)}>
+                  Don't play it
+                </button>
+              )}
+              {isMyTurn && phase.name === 'building' && !aim && (
                 <button
                   type="button"
                   className="sfb-main"
@@ -401,6 +471,20 @@ export function Board(props: Props) {
       )}
     </div>
   );
+}
+
+const NAMES: Record<KnightPiece, string> = {
+  robber: 'robber',
+  merchant: 'Merchant',
+  rogue: 'Rogue',
+};
+
+/** What someone could get when they buy a development card. */
+function aboutDeck({ deckCounts }: View) {
+  if (!deckCounts) return 'A random card from the deck.';
+  const kinds = ALL_CARDS.filter((card) => deckCounts[card] > 0);
+  const list = kinds.map((card) => `${CARDS[card].name} ${deckCounts[card]}`).join(', ');
+  return `A random card. The deck started with: ${list}.`;
 }
 
 /** Never more of anything than this player has. */
@@ -423,23 +507,29 @@ function GiveButton({ good, onGive }: { good: Good; onGive: (good: Good) => void
 function hintFor(
   { phase, rules }: View,
   piece: Piece | null,
-  moving: 'robber' | 'merchant' | null,
+  moving: KnightPiece | null,
+  site: Site | null,
 ) {
   switch (phase.name) {
     case 'rolling':
       return 'Roll to start your turn.';
     case 'robbing':
       if (!moving) return 'Choose what your knight moves.';
-      if (moving === 'merchant') return 'Move the Merchant to another hex.';
+      if (moving !== 'robber') return `Move the ${NAMES[moving]} to another hex.`;
       return rules?.protectTrailing
         ? 'Move the robber and steal a card. Hexes of players with 2 points or fewer are protected.'
         : 'Move the robber to another hex, and steal a card there.';
+    case 'denying':
+      return `Someone may deny your ${CARDS[phase.move.card].name}.`;
     case 'discarding':
     case 'choosing':
+    case 'spying':
       return null;
     case 'roads':
       return phase.left === 2 ? 'Place 2 free roads.' : 'Place 1 more free road.';
     case 'building':
+      if (site)
+        return `Click the ✓ to build this ${site.piece} for ${wordsFor(COSTS[site.piece])}.`;
       return piece ? `Choose where to build your ${piece}.` : 'Build, trade, or end your turn.';
     case 'placing':
       if (phase.settlement !== null) return 'Now place a road beside it.';
@@ -459,14 +549,16 @@ function Left({ count }: { count: number }) {
   );
 }
 
+const wordsFor = (cost: Partial<Hand>) =>
+  RESOURCES.flatMap((r) => (cost[r] ? [`${cost[r]} ${r}`] : [])).join(', ');
+
 function Cost({ cost }: { cost: Partial<Hand> }) {
   const icons = RESOURCES.flatMap((resource) =>
     Array.from({ length: cost[resource] ?? 0 }, (_, i) => ({ resource, key: resource + i })),
   );
-  const words = RESOURCES.flatMap((r) => (cost[r] ? [`${cost[r]} ${r}`] : [])).join(', ');
   return (
     <span className="sfb-cost">
-      <span className="sfb-words">costs {words}</span>
+      <span className="sfb-words">costs {wordsFor(cost)}</span>
       {icons.map(({ resource, key }) => (
         <Icon key={key} resource={resource} />
       ))}

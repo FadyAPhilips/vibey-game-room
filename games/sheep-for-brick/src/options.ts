@@ -1,4 +1,5 @@
 import type { GameOption, Options } from '@vibey/engine';
+import { parseDeck, USUAL_DECK } from './deck.ts';
 import { MAPS } from './maps.ts';
 import type { RoguePace } from './rogue.ts';
 
@@ -28,7 +29,8 @@ export const OPTIONS: GameOption[] = [
     id: 'discardLimit',
     type: 'number',
     name: 'Card limit',
-    description: 'On a 7, anyone holding more cards than this discards half of them.',
+    description:
+      'On a 7, anyone holding more cards than this discards half of them. Tokens are counted apart.',
     default: 7,
     min: 5,
     max: 20,
@@ -60,7 +62,7 @@ export const OPTIONS: GameOption[] = [
     type: 'switch',
     name: 'Catch-up tokens',
     description:
-      'A roll that gives you nothing earns a token, except a 7. Trade tokens with players, or 4 to the bank for any resource (3 with a 3:1 port).',
+      'A roll that gives you nothing earns a token, except a 7 or if your hex was blocked. Trade tokens with players, or 4 to the bank for any resource (3 with a 3:1 port).',
     default: false,
   },
   {
@@ -87,7 +89,7 @@ export const OPTIONS: GameOption[] = [
     type: 'choice',
     name: 'The Rogue',
     description:
-      'A second robber that hops to a random hex and blocks it. Each time, a random player beside it loses a card to the bank.',
+      'A second robber that hops to a random hex and blocks it. Each time, a random player beside it loses a card to the bank. A knight can move it too.',
     default: 0,
     choices: [
       { value: 0, label: 'Off' },
@@ -111,6 +113,14 @@ export const OPTIONS: GameOption[] = [
     description:
       'Reaching the target is not enough: you also need a clear lead when your next turn starts.',
     default: false,
+  },
+  {
+    id: 'deck',
+    type: 'data',
+    name: 'Development cards',
+    description: 'The deck, and cards of our own to add to it.',
+    default: { ...USUAL_DECK },
+    parse: parseDeck,
   },
   {
     id: 'turnSeconds',

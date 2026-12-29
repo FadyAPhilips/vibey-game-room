@@ -3,10 +3,13 @@ import type { Hand, Move, Piece, State } from './index.ts';
 import { RESOURCES } from './map.ts';
 import { merchantSpotsFor } from './merchant.ts';
 import { cardsOf, targetsFor } from './robber.ts';
+import { rogueSpotsFor } from './rogue.ts';
 
 /** Quick steps have their own time, however long a turn may last. */
 const ROLL_SECONDS = 10;
 const CHOICE_SECONDS = 30;
+/** To deny a card someone just played. It is short, because the whole table waits. */
+const DENY_SECONDS = 5;
 
 /** Doing something gives the turn more time, up to a limit. */
 const ACTION_BONUS = 20;
@@ -24,7 +27,9 @@ export function addTime(state: State, action: 'build' | 'buy' | 'trade' | 'card'
  */
 export function countdownsFor(state: State): Countdown[] {
   const { phase, turn, turnsTaken = 0, turnSeconds, bonusSeconds = 0 } = state;
-  if (!turnSeconds) return [];
+  const deny = { id: 'denying', seconds: DENY_SECONDS };
+  // This one is needed even without a turn timer, or the game would wait for ever.
+  if (!turnSeconds) return phase.name === 'denying' ? [deny] : [];
   const roll = { id: 'roll', seconds: ROLL_SECONDS };
   const own = { id: `turn-${turnsTaken}`, seconds: turnSeconds, bonus: bonusSeconds };
   switch (phase.name) {
@@ -34,8 +39,9 @@ export function countdownsFor(state: State): Countdown[] {
       return [roll];
     case 'building':
       return [own];
+    case 'denying':
+      return [phase.next === 'rolling' ? roll : own, deny];
     case 'discarding':
-    case 'choosing':
       return [own, { id: phase.name, seconds: CHOICE_SECONDS }];
     default:
       return [phase.next === 'rolling' ? roll : own, { id: phase.name, seconds: CHOICE_SECONDS }];
@@ -53,11 +59,16 @@ export function forcedMove(state: State, spots: Record<Piece, number[]>, random:
     case 'robbing': {
       const targets = targetsFor(state);
       if (targets.length === 0) {
-        return { type: 'merchant', hex: pick(merchantSpotsFor(state), random) };
+        const spots = merchantSpotsFor(state);
+        return spots.length > 0
+          ? { type: 'merchant', hex: pick(spots, random) }
+          : { type: 'rogue', hex: pick(rogueSpotsFor(state), random) };
       }
       const { hex, victims } = pick(targets, random);
       return { type: 'robber', hex, victim: victims.length > 0 ? pick(victims, random) : null };
     }
+    case 'spying':
+      return { type: 'take', resource: pick(cardsOf(state.hands[phase.victim] as Hand), random) };
     case 'placing':
       if (phase.settlement === null) {
         return { type: 'settlement', corner: pick(spots.settlement, random) };
