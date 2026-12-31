@@ -27,5 +27,6 @@ One short file per decision. To change an accepted decision, add a new record an
 | [0021](0021-ready-up.md)             | Everyone is ready before a match starts           | Accepted |
 | [0022](0022-sharing.md)              | Sharing maps and decks, and copying played maps   | Accepted |
 | [0023](0023-chat.md)                 | Writing to each other during a match              | Accepted |
+| [0024](0024-version-numbers.md)      | Version numbers and the changelog                 | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.

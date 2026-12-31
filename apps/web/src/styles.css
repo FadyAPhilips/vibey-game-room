@@ -264,6 +264,32 @@ h1.brand {
   align-items: center;
   overflow-wrap: anywhere;
 }
+.version-line {
+  margin-top: 2.5rem;
+}
+.release {
+  margin-top: 1rem;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--felt-light);
+}
+.release h2,
+.release p {
+  margin: 0;
+}
+.release h3 {
+  margin: 1rem 0 0.3rem;
+  font-size: 1rem;
+}
+.release ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.5;
+}
+.version {
+  margin-right: 0.3rem;
+  color: var(--accent);
+}
 /* The log beside a board. */
 .with-log {
   position: relative;
