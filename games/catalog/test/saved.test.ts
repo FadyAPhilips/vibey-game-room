@@ -17,7 +17,9 @@ const saved = readdirSync(folder).map((file) => {
  * Parts that every player sees differently, and that spectators get a version of. The game's own
  * tests must check that nothing hidden is in there.
  */
-const OWN_VERSION: Record<string, string[]> = { 'sheep-for-brick': ['log', 'players', 'rates'] };
+const OWN_VERSION: Record<string, string[]> = {
+  'sheep-for-brick': ['log', 'players', 'rates', 'others'],
+};
 /** Such as no cards, or a list of moves without any. */
 const isEmpty = (value: unknown): boolean =>
   typeof value === 'object' && value !== null ? Object.values(value).every(isEmpty) : !value;

@@ -71,6 +71,10 @@ export async function newPlayer(base: string, name: string) {
       get: (path = '') => get(`/presets${path}`),
       post: (path: string, body?: unknown) => post(`/presets${path}`, body),
     },
+    shares: {
+      get: (code: string) => get(`/shares/${code}`),
+      post: (path = '', body?: unknown) => post(`/shares${path}`, body),
+    },
     async watch(code: string, server = base, how: 'watch' | 'spectate' = 'watch') {
       const socket: Socket<ServerToClient, ClientToServer> = io(server, {
         transports: ['websocket'],

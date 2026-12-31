@@ -8,6 +8,7 @@ import type { LogEntry } from './log.ts';
 import { countCards } from './robber.ts';
 import { type Sign, SignIcon } from './signs.tsx';
 import { Mark } from './TradePanel.tsx';
+import { ordinal } from './VotePanel.tsx';
 
 /** Everyone's scores in turn order, starting with this player, or the first one for spectators. */
 export function PlayerCards({
@@ -30,7 +31,11 @@ export function PlayerCards({
   /** Stops or allows trades with someone. Missing while this player can't. */
   onBlock: ((other: number, isBlocked: boolean) => void) | undefined;
 }) {
-  const order = view.players.map((_, i) => (Math.max(seat, 0) + i) % view.players.length);
+  const turns = view.order ?? view.players.map((_, player) => player);
+  const start = Math.max(turns.indexOf(seat), 0);
+  const order = [...turns.slice(start), ...turns.slice(0, start)];
+  /** Before the first roll it matters who plays when. */
+  const showsOrder = ['voting', 'placing', 'moving'].includes(view.phase.name);
   return (
     <ul aria-label="Players" className="sfb-players">
       {order.map((player) => {
@@ -82,8 +87,17 @@ export function PlayerCards({
                 </button>
               )}
               <strong>
-                {players[player]}
-                {player === seat && <span className="sfb-you"> (you)</span>}
+                {showsOrder && (
+                  <>
+                    <span className="sfb-nth" title={`Plays ${ordinal(turns.indexOf(player))}`}>
+                      {turns.indexOf(player) + 1}
+                    </span>{' '}
+                  </>
+                )}
+                <span>
+                  {players[player]}
+                  {player === seat && <span className="sfb-you"> (you)</span>}
+                </span>
               </strong>
               {view.king === player && (
                 <Stat

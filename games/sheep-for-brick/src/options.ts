@@ -1,5 +1,6 @@
 import type { GameOption, Options } from '@vibey/engine';
-import { parseDeck, USUAL_DECK } from './deck.ts';
+import { mapFrom } from './custom.ts';
+import { type DeckChoice, exactDeck, parseDeck, USUAL_DECK } from './deck.ts';
 import { MAPS } from './maps.ts';
 import type { RoguePace } from './rogue.ts';
 
@@ -15,6 +16,22 @@ export const OPTIONS: GameOption[] = [
       value,
       label: `${name} (${players.min}–${players.max} players)`,
     })),
+  },
+  {
+    id: 'mapVote',
+    type: 'switch',
+    name: 'Vote on the map',
+    description:
+      'Before anyone builds, players can vote for a new map, as often as most of them want one. The player order is shuffled with it.',
+    default: false,
+  },
+  {
+    id: 'moveRoad',
+    type: 'switch',
+    name: 'Move a starting road',
+    description:
+      'Once everyone has placed, each player may move one of their roads to another side of the same settlement.',
+    default: false,
   },
   {
     id: 'target',
@@ -117,10 +134,12 @@ export const OPTIONS: GameOption[] = [
   {
     id: 'deck',
     type: 'data',
+    noun: 'deck',
     name: 'Development cards',
     description: 'The deck, and cards of our own to add to it.',
     default: { ...USUAL_DECK },
     parse: parseDeck,
+    settle: (value, options) => exactDeck(value as unknown as DeckChoice, mapFrom(options).deck),
   },
   {
     id: 'turnSeconds',
@@ -152,6 +171,7 @@ export interface HouseRules {
   rogue?: RoguePace | null;
   merchant?: boolean;
   kingOfTheHill?: boolean;
+  moveRoad?: boolean;
 }
 
 /** By the value of the option. */
@@ -168,4 +188,5 @@ export const houseRulesFrom = (options: Options): HouseRules => ({
   rogue: ROGUE_PACES[Number(options.rogue)] ?? null,
   merchant: options.merchant === true,
   kingOfTheHill: options.kingOfTheHill === true,
+  moveRoad: options.moveRoad === true,
 });

@@ -19,9 +19,13 @@ export type GameOption = {
   /** Anything larger. The game has its own control for it, and people can save what they chose. */
   | {
       type: 'data';
+      /** What to call one that someone saved, such as "deck". */
+      noun: string;
       default: OptionData;
       /** Turns whatever the browser sent into clean data, or undefined if it can't be read. */
       parse(input: unknown): OptionData | undefined;
+      /** Fills in whatever follows from the other options, so that it stays the same once saved. */
+      settle?(value: OptionData, options: Options): OptionData;
     }
 );
 
@@ -44,10 +48,13 @@ export interface OptionControlProps<Value = OptionData> {
   canEdit: boolean;
   disabled: boolean;
   onChange: (value: Value) => void;
-  presets: Preset[];
-  /** Replaces the one with that name, if there is one. */
-  onSave: (name: string, value: Value) => void;
-  onRemove: (id: string) => void;
+  /** What this player saved for it. Left out where they are editing one of those. */
+  library?: {
+    presets: Preset[];
+    /** Replaces the one with that name, if there is one. */
+    onSave: (name: string, value: Value) => void;
+    onRemove: (id: string) => void;
+  };
 }
 
 /** Something a player made for a game, such as a map. Rooms keep a copy of the one they use. */

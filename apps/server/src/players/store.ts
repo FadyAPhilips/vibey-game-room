@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isAnimal, type Picture, photoOf } from '@vibey/avatars';
 import type { Game } from '@vibey/engine';
 import type { GameRecord, HeadToHead, MatchHistory, Outcome, Profile } from '@vibey/protocol';
-import { and, desc, eq, inArray, lt } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Database, Tx } from '../db/index.ts';
 import { photo, result, resultPlayer, user } from '../db/schema.ts';
@@ -147,8 +147,14 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
       if (!(await maySeeMatches(viewerId, id))) {
         throw new Refusal(403, 'Only friends and people they have played with can see this.');
       }
+      const { creation, ...columns } = getTableColumns(result);
       const found = await db
-        .select({ result, outcome: resultPlayer.outcome })
+        .select({
+          result: columns,
+          outcome: resultPlayer.outcome,
+          // Only whether there is one, as they are large.
+          hasCreation: sql<boolean>`${creation} IS NOT NULL`,
+        })
         .from(resultPlayer)
         .innerJoin(result, eq(result.id, resultPlayer.resultId))
         .where(and(eq(resultPlayer.userId, id), before && lt(result.endedAt, before)))
@@ -169,7 +175,7 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
         .orderBy(resultPlayer.seat);
       return {
         hasMore: found.length > PAGE,
-        matches: page.map(({ result: { id, gameId, endedAt, leftBy }, outcome }) => {
+        matches: page.map(({ result: { id, gameId, endedAt, leftBy }, outcome, hasCreation }) => {
           const seated = players.filter((player) => player.resultId === id);
           const lowestFirst = games.find((game) => game.id === gameId)?.lowestScoreWins;
           const better = lowestFirst ? -1 : 1;
@@ -179,6 +185,7 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
             endedAt: endedAt.toISOString(),
             outcome,
             leftBy: seated.find((player) => player.id === leftBy)?.name ?? null,
+            canCopy: hasCreation && seated.some((player) => player.id === viewerId),
             players: seated
               .sort(
                 (a, b) =>

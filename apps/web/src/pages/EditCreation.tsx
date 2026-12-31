@@ -1,63 +1,58 @@
-import { editors } from '@vibey/catalog/ui';
-import type { CreationKind, GameInfo } from '@vibey/engine';
-import type { Creation } from '@vibey/protocol';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { creations, messageFrom } from '../api.ts';
-import { findGame } from '../games.ts';
+import { messageFrom } from '../api.ts';
+import type { Item, Shelf } from '../shelf.tsx';
+import { useShelf } from './Creations.tsx';
 
-/** Makes something new for a game, or changes something the player made before. */
+/** Makes something new for a game, or changes something the player made or saved before. */
 export function EditCreation() {
-  const { gameId, id = '' } = useParams();
+  const { id = '' } = useParams();
   const navigate = useNavigate();
-  const game = findGame(gameId);
+  const shelf = useShelf()?.shelf;
   const isNew = id === 'new';
-  const [saved, setSaved] = useState<Creation>();
+  const [saved, setSaved] = useState<Item>();
   const [error, setError] = useState('');
   const isLoaded = isNew || saved?.id === id;
 
   useEffect(() => {
-    if (isLoaded) return;
+    if (isLoaded || !shelf) return;
     let current = true;
-    creations.get(id).then(
+    shelf.get(id).then(
       (loaded) => current && setSaved(loaded),
       (cause) => current && setError(messageFrom(cause)),
     );
     return () => {
       current = false;
     };
-  }, [id, isLoaded]);
+  }, [id, isLoaded, shelf]);
 
-  if (!game?.creations) return <p>Page not found.</p>;
+  if (!shelf) return <p>Page not found.</p>;
   if (error) return <p role="alert">{error}</p>;
   if (!isLoaded) return <p>Loading…</p>;
   return (
     <Editor
-      game={game}
-      kind={game.creations}
+      shelf={shelf}
       saved={saved}
-      onSaved={(creation) => {
-        setSaved(creation);
+      onSaved={(item) => {
+        setSaved(item);
         // So that refreshing the page opens it again, instead of a new one.
-        if (isNew) navigate(`/games/${game.id}/creations/${creation.id}`, { replace: true });
+        if (isNew) navigate(`${shelf.path}/${item.id}`, { replace: true });
       }}
     />
   );
 }
 
 function Editor({
-  game,
-  kind,
+  shelf,
   saved,
   onSaved,
 }: {
-  game: GameInfo;
-  kind: CreationKind;
-  saved: Creation | undefined;
-  onSaved: (creation: Creation) => void;
+  shelf: Shelf;
+  saved: Item | undefined;
+  onSaved: (item: Item) => void;
 }) {
   const [name, setName] = useState(saved?.name ?? '');
-  const [data, setData] = useState(saved?.data ?? kind.blank);
+  const [data, setData] = useState(saved?.data ?? shelf.blank);
   const [isChanged, setIsChanged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -85,11 +80,10 @@ function Editor({
     setBusy(true);
     setError('');
     try {
-      const creation = saved
-        ? await creations.save(saved.id, name, data)
-        : await creations.create(game.id, name, data);
+      const item = saved ? await shelf.save(saved.id, name, data) : await shelf.create(name, data);
+      setData(item.data);
       setIsChanged(false);
-      onSaved(creation);
+      onSaved(item);
     } catch (cause) {
       setError(messageFrom(cause));
     } finally {
@@ -97,11 +91,10 @@ function Editor({
     }
   }
 
-  const Board = editors[game.id];
   return (
     <>
-      <Link to={`/games/${game.id}/creations`}>← My {kind.name}s</Link>
-      <h1>{saved ? `Edit ${kind.name}` : `New ${kind.name}`}</h1>
+      <Link to={shelf.path}>← My {shelf.noun}s</Link>
+      <h1>{saved ? `Edit ${shelf.noun}` : `New ${shelf.noun}`}</h1>
       <form className="actions" onSubmit={save}>
         <label className="field">
           Name
@@ -122,16 +115,14 @@ function Editor({
         <p role="status">{isChanged ? 'Not saved yet' : saved ? 'Saved' : ''}</p>
       </form>
       {error && <p role="alert">{error}</p>}
-      {Board && (
-        <Board
-          data={data}
-          disabled={busy}
-          onChange={(change) => {
-            setData(change);
-            setIsChanged(true);
-          }}
-        />
-      )}
+      {shelf.editor({
+        data,
+        disabled: busy,
+        onChange(change) {
+          setData(change);
+          setIsChanged(true);
+        },
+      })}
     </>
   );
 }

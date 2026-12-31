@@ -243,7 +243,14 @@ export function createRoomStore(db: Database, presence: Presence, games: Game[])
     await matches.update(tx, current.id, { endedAt, leftBy });
     // Nobody can join during a match, so whoever isn't here now has left it.
     const members = (await currentMembers(tx, current.roomCode)).map(({ userId }) => userId);
-    await saveResult(tx, findGame(current.gameId), { ...current, endedAt, leftBy }, members);
+    const game = findGame(current.gameId);
+    const [setup] = await tx
+      .select({ options: room.options })
+      .from(room)
+      .where(eq(room.code, current.roomCode));
+    // They can't change during a match, so these are what it was played with.
+    const options = readOptions(game?.options, setup?.options);
+    await saveResult(tx, game, { ...current, endedAt, leftBy }, members, options);
   }
 
   const pauseMatch = (tx: Tx, { id, clock }: typeof match.$inferSelect) =>

@@ -1,8 +1,9 @@
 import { Avatar } from '@vibey/avatars/ui';
 import type { Person } from '@vibey/protocol';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { friends } from '../api.ts';
+import { CopyLink } from '../components/CopyLink.tsx';
 import { FriendButton } from '../components/FriendButton.tsx';
 import { useAction } from '../components/useAction.ts';
 import { useFriends } from '../friends.tsx';
@@ -10,7 +11,6 @@ import { useFriends } from '../friends.tsx';
 export function Friends() {
   const { view, error: loadError, refresh } = useFriends();
   const { busy, error, run } = useAction();
-  const [copied, setCopied] = useState(false);
   if (!view) return loadError ? <p role="alert">{loadError}</p> : <p>Loading…</p>;
 
   const link = `${window.location.origin}/add-friend/${view.linkCode}`;
@@ -57,23 +57,7 @@ export function Friends() {
         <h2>Your friend link</h2>
         <p>Anyone who opens it can send you a friend request.</p>
         <div className="actions">
-          <input
-            readOnly
-            aria-label="Your friend link"
-            value={link}
-            onFocus={(e) => e.target.select()}
-          />
-          <button
-            type="button"
-            onClick={() =>
-              navigator.clipboard.writeText(link).then(() => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              })
-            }
-          >
-            <span aria-live="polite">{copied ? 'Copied' : 'Copy link'}</span>
-          </button>
+          <CopyLink label="Your friend link" link={link} />
           <button
             type="button"
             className="quiet"

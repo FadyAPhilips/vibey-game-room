@@ -159,6 +159,18 @@ input:not([type="checkbox"]) {
     flex: 1 1 8rem;
   }
 }
+.shelf li {
+  flex-wrap: wrap;
+}
+.actions + .setup {
+  margin-top: 1.5rem;
+}
+.share {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+}
 .actions,
 .heading {
   display: flex;
@@ -534,6 +546,7 @@ main .strip {
   text-align: center;
 }
 .match-end .actions {
+  align-items: center;
   justify-content: center;
 }
 @keyframes arrive {
@@ -554,8 +567,13 @@ main .strip {
   inset: 0;
   pointer-events: none;
 }
+/* Gone at the end: in a tall window they would otherwise stay on top of the text. */
 @keyframes fall {
+  75% {
+    opacity: 1;
+  }
   to {
+    opacity: 0;
     transform: translateY(32rem) rotate(900deg);
   }
 }

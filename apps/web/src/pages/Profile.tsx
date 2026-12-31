@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { friends, messageFrom, players } from '../api.ts';
 import { auth } from '../auth.ts';
+import { CopyPlayed } from '../components/CopyPlayed.tsx';
 import { FriendButton } from '../components/FriendButton.tsx';
 import { PicturePicker } from '../components/PicturePicker.tsx';
 import { useAction } from '../components/useAction.ts';
@@ -171,6 +172,11 @@ function Stats({ record }: { record: GameRecord }) {
   );
 }
 
+function Copy({ match: { id, gameId, endedAt } }: { match: PastMatch }) {
+  const game = findGame(gameId);
+  return game?.creations ? <CopyPlayed game={game} matchId={id} endedAt={endedAt} /> : null;
+}
+
 const OUTCOMES = {
   won: 'Won',
   lost: 'Lost',
@@ -228,6 +234,7 @@ function History({ id, isMe }: { id: string; isMe: boolean }) {
                 </>
               )}
             </span>
+            {match.canCopy && <Copy match={match} />}
             <span className={`outcome ${match.outcome}`}>{OUTCOMES[match.outcome]}</span>
           </li>
         ))}

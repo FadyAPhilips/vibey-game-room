@@ -13,6 +13,11 @@ export function creationRoutes(store: CreationStore, getUserId: GetUserId, appUr
     return c.json(await store.create(c.get('userId'), text(gameId), text(name), data), 201);
   });
 
+  app.post('/played', async (c) => {
+    const { matchId, name } = await readBody(c);
+    return c.json(await store.copyPlayed(c.get('userId'), text(matchId), text(name)), 201);
+  });
+
   app.post('/:id', async (c) => {
     const { name, data } = await readBody(c);
     return c.json(await store.save(c.req.param('id'), c.get('userId'), text(name), data));

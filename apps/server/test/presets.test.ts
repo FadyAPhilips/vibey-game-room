@@ -13,6 +13,7 @@ const stacks: Game = {
     {
       id: 'stack',
       type: 'data',
+      noun: 'stack',
       name: 'Stack',
       description: '',
       default: { size: 1 },

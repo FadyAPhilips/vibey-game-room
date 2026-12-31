@@ -53,17 +53,33 @@ export function updateLargestArmy(state: State, seat: number) {
 
 /** Everything this player has, including their secret victory point cards. */
 export function pointsOf(state: State, seat: number) {
-  const secret = state.cards?.held[seat]?.filter(({ card }) => card === 'point').length ?? 0;
-  return shownPointsOf(state, seat) + secret;
+  return shownPointsOf(state, seat) + secretPointsOf(state, seat).length;
+}
+
+/** The victory point cards that only this player knows about. */
+const secretPointsOf = ({ cards }: State, seat: number) =>
+  cards?.held[seat]?.filter(({ card, isShown }) => card === 'point' && !isShown) ?? [];
+
+/** Shows them to everyone from now on. Returns how many there were. */
+export function revealPoints(state: State, seat: number) {
+  const secret = secretPointsOf(state, seat);
+  for (const held of secret) held.isShown = true;
+  return secret.length;
 }
 
 /** The points everyone can see. */
 export function shownPointsOf(
-  { buildings, longestRoad, largestArmy }: Pick<State, 'buildings' | 'longestRoad' | 'largestArmy'>,
+  {
+    buildings,
+    longestRoad,
+    largestArmy,
+    cards,
+  }: Pick<State, 'buildings' | 'longestRoad' | 'largestArmy' | 'cards'>,
   seat: number,
 ) {
+  const shown = cards?.held[seat]?.filter(({ isShown }) => isShown).length ?? 0;
   return buildings.reduce(
     (sum, building) => (building?.seat === seat ? sum + (building.isCity ? 2 : 1) : sum),
-    (longestRoad === seat ? 2 : 0) + (largestArmy === seat ? 2 : 0),
+    shown + (longestRoad === seat ? 2 : 0) + (largestArmy === seat ? 2 : 0),
   );
 }

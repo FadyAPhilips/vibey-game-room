@@ -108,7 +108,7 @@ export function playCustomCard(state: State, move: CardPlay, next: Step, random:
       requireTarget(targets.thief, victim, 'Choose a player with development cards.');
       const theirs = state.cards?.held[victim] as HeldCard[];
       const [stolen] = theirs.splice(random.int(theirs.length), 1) as [HeldCard];
-      state.cards?.held[seat]?.push({ card: stolen.card, isNew: true });
+      state.cards?.held[seat]?.push({ ...stolen, isNew: true });
       addToLog(state, { type: 'thief', seat, victim, card: stolen.card });
       break;
     }

@@ -24,6 +24,19 @@ export interface Creation {
   savedAt: string;
 }
 
+/** A map, deck or anything else that someone shared with a link. */
+export interface Shared {
+  gameId: string;
+  /** The option it is a value for, such as a deck. Null for a creation, such as a map. */
+  optionId: string | null;
+  name: string;
+  data: unknown;
+  /** The name of whoever shared it. */
+  by: string;
+  /** Its id, if it belongs to the player reading this. */
+  mine: string | null;
+}
+
 export interface RoomView {
   /** Identifies the room in its invite link. */
   code: string;
@@ -122,6 +135,8 @@ export interface PastMatch {
   players: (Person & { outcome: Outcome; score: number | null })[];
   /** Who ended it early by leaving, if anyone did. */
   leftBy: string | null;
+  /** Whether the player reading this can copy what it was played on, such as the map. */
+  canCopy: boolean;
 }
 
 export interface GameRecord {
