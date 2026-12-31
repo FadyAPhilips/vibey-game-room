@@ -4,6 +4,16 @@ Every push to `main` that passes the checks is released to https://vibey-game-ro
 
 Until the secrets below exist, the job does nothing.
 
+## Before each release
+
+Add an entry at the top of [changelog.ts](../apps/web/src/changelog.ts) with the day of the release and the next version number, x.y.z ([0024](decisions/0024-version-numbers.md)):
+
+- **x** goes up for a major release that changes the site drastically
+- **y** goes up for new features
+- **z** goes up when there are only small fixes
+
+Write it for players. Leave out what they can't notice.
+
 ## Set up once
 
 All of this works in a phone's browser.
