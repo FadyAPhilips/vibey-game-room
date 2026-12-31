@@ -121,7 +121,7 @@ export interface State {
   totals: number[];
   /** Between two rounds, and after the last one. Only in a match to points. */
   roundOver: RoundOver | null;
-  /** The latest few things that happened, oldest first. */
+  /** The latest things that happened, oldest first. */
   news: News[];
 }
 
@@ -186,7 +186,8 @@ const oneRound = (playerCount: number) => ({
 });
 const HAND_SIZE = 7;
 const CATCH_PENALTY = 2;
-const NEWS_KEPT = 3;
+/** Enough for the game log. All of it is saved and sent after every move. */
+const NEWS_KEPT = 60;
 /** How long everyone may look at the result of a round. */
 const BREAK_SECONDS = 30;
 /** With this many players, one deck would run dry. */
@@ -331,8 +332,6 @@ function nextRound(state: State, { winner }: RoundOver, random: Random) {
   passTurn(state, state.left.includes(winner) ? seatAfter(state) : winner);
   state.round++;
   report(state, { type: 'deal', seat: state.turn, round: state.round });
-  // The last round is no longer news.
-  state.news = state.news.slice(-1);
 }
 
 function beReady(state: State, seat: number, random: Random) {

@@ -133,8 +133,8 @@ Ideas that need fleshing out before anyone builds them, in the order they build 
 
 - [x] Spectators: anyone with the link can watch, unless the host turns it off, and sees only what is public ([0020](decisions/0020-spectators.md))
 - [ ] Spectators in Moja
-- [x] Write to each other in the game log of Sheep for Brick ([0023](decisions/0023-chat.md))
-- [ ] Chat in the setup room and the other games
+- [x] A game log to write to each other in, for every game ([0023](decisions/0023-chat.md))
+- [ ] Chat in the setup room
 - [ ] Groups: people who always play together, with a scoreboard for each game and across all games
 - [ ] Game nights: a tournament over several games, with points for each place
 - [ ] Chips: earned by winning, never bought or cashed out, with a top-up for anyone who runs out
@@ -142,7 +142,6 @@ Ideas that need fleshing out before anyone builds them, in the order they build 
 - [ ] Something to spend chips on, for looks only
 
 - [x] Ready up before a match, in every game ([0021](decisions/0021-ready-up.md))
-- [ ] Bot players, first of all so that one person can test a game alone
 - [ ] Pass and play: several people on one device
 
 ## Feedback on Sheep for Brick
@@ -167,6 +166,13 @@ From players who are used to Colonist.
 - [x] Trix ([spec](games/trix.md))
 - [ ] Poker, once there are chips
 - [ ] Our own take on Monopoly Deal, the card game
+
+## 10. Bot players
+
+A project of its own: a computer player that knows how to play each game well. It also lets one person test a game alone.
+
+- [ ] Plan it: how bots join a room, take their turns, and see only what a player in their seat sees
+- [ ] A bot for each game
 
 ## Later
 

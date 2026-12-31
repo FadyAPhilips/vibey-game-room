@@ -1,4 +1,4 @@
-import { gamesWithLog, previews } from '@vibey/catalog/ui';
+import { previews } from '@vibey/catalog/ui';
 import type { RoomView } from '@vibey/protocol';
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
@@ -230,7 +230,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
   const closeMenu = () => menu.current?.hidePopover();
   const buttons = (
     <>
-      {match && gamesWithLog.includes(room.gameId) && (
+      {match && (
         <LogButton
           isShown={showLog}
           unread={unread}

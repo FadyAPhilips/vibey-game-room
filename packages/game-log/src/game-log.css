@@ -1,0 +1,48 @@
+/* Easy to override, so that a board can put it where it fits. */
+:where(.game-log) {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 14rem;
+  min-height: 0;
+  padding: 0.8rem;
+  background: #122d25;
+  font-size: 0.85rem;
+}
+.game-log :is(h3, p, ol) {
+  margin: 0;
+}
+.game-log ol {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.5rem;
+  overflow-y: auto;
+  padding: 0;
+  list-style: none;
+}
+.game-log li {
+  position: relative;
+  overflow-wrap: anywhere;
+}
+.game-log form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: auto;
+}
+.game-log input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+}
+.game-log form button {
+  padding: 0.45rem 0.6rem;
+}
+.game-log form small {
+  flex-basis: 100%;
+  color: #ffc2b5;
+}

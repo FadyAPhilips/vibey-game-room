@@ -264,6 +264,32 @@ h1.brand {
   align-items: center;
   overflow-wrap: anywhere;
 }
+/* The log beside a board. */
+.with-log {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.with-log > :last-child {
+  min-width: 0;
+}
+.with-log .said {
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--felt-light);
+}
+/* Above the board where there is no room beside it, and clear of the player's own cards. */
+@media (max-width: 74.99rem) {
+  .with-log > .game-log {
+    position: absolute;
+    inset: 0 auto auto 0;
+    z-index: 5;
+    width: min(100%, 26rem);
+    max-height: 60%;
+    border-bottom: 2px solid var(--accent);
+  }
+}
 .badge {
   display: inline-block;
   min-width: 1.4rem;

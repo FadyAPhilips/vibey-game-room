@@ -3,6 +3,8 @@ import { type Game, IllegalMove } from '@vibey/engine';
 /** Nine cells, left to right and top to bottom. Each holds the seat that marked it. */
 export interface State {
   cells: (number | null)[];
+  /** The cells in the order they were marked. */
+  marked: number[];
 }
 
 export interface Move {
@@ -46,8 +48,10 @@ export const ticTacToe: Game<State, Move, View> = {
   minPlayers: 2,
   maxPlayers: 2,
   spectators: true,
-  version: 1,
-  setup: () => ({ cells: Array(9).fill(null) }),
+  version: 2,
+  // Version 1 didn't keep the order, so its log starts empty.
+  upgrade: (old) => ({ ...(old as State), marked: [] }),
+  setup: () => ({ cells: Array(9).fill(null), marked: [] }),
   active: (state) =>
     winners(state) ? [] : [state.cells.filter((cell) => cell !== null).length % 2],
   parseMove(input) {
@@ -57,7 +61,7 @@ export const ticTacToe: Game<State, Move, View> = {
   },
   applyMove(state, seat, { cell }) {
     if (state.cells[cell] !== null) throw new IllegalMove('That square is taken.');
-    return { cells: state.cells.with(cell, seat) };
+    return { cells: state.cells.with(cell, seat), marked: [...state.marked, cell] };
   },
   viewFor: (state) => ({ ...state, line: winningLine(state) }),
   winners,

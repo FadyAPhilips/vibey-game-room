@@ -15,6 +15,7 @@
   "dependencies": {
     "@vibey/avatars": "*",
     "@vibey/engine": "*",
+    "@vibey/game-log": "*",
     "react": "^19.3.1"
   }
 }
