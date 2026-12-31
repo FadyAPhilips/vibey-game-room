@@ -1,4 +1,4 @@
-import type { Game } from '@vibey/engine';
+import type { Game, Options } from '@vibey/engine';
 import type { Outcome } from '@vibey/protocol';
 import type { Tx } from '../db/index.ts';
 import { type match, result, resultPlayer } from '../db/schema.ts';
@@ -10,6 +10,7 @@ export async function saveResult(
   ended: typeof match.$inferSelect & { endedAt: Date },
   /** Everyone who stayed until the end. */
   stayed: string[],
+  options: Options,
 ) {
   if (!game) return;
   const { id, gameId, startedAt, endedAt, leftBy, seats, state } = ended;
@@ -22,7 +23,8 @@ export async function saveResult(
     if (winners.length === 0) return 'draw';
     return winners.includes(seat) ? 'won' : 'lost';
   };
-  await tx.insert(result).values({ id, gameId, startedAt, endedAt, leftBy });
+  const creation = game.creations?.parse(game.creationFrom?.(state, options)) ?? null;
+  await tx.insert(result).values({ id, gameId, startedAt, endedAt, leftBy, creation });
   await tx.insert(resultPlayer).values(
     seats.map((userId, seat) => ({
       resultId: id,

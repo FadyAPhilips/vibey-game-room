@@ -29,7 +29,8 @@ const HAND_SIZE = 13;
 const BREAK_SECONDS = 30;
 /** Choosing a contract needs a good look at your cards. */
 const LEAST_CHOOSING_SECONDS = 30;
-const NEWS_KEPT = 12;
+/** Enough for the game log to hold a whole deal. All of it is saved and sent after every move. */
+const NEWS_KEPT = 80;
 
 export interface Played {
   seat: number;

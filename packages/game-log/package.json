@@ -1,0 +1,13 @@
+{
+  "name": "@vibey/game-log",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/GameLog.tsx"
+  },
+  "dependencies": {
+    "@vibey/engine": "*",
+    "react": "^19.3.1"
+  }
+}

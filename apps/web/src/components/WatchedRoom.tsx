@@ -1,13 +1,14 @@
 import { Avatar } from '@vibey/avatars/ui';
-import { gamesWithLog } from '@vibey/catalog/ui';
 import type { Person, RoomView } from '@vibey/protocol';
 import { useEffect, useState } from 'react';
 import { findGame } from '../games.ts';
 import { isMuted, setMuted } from '../sound.ts';
 import { Countdown } from './Countdown.tsx';
+import { LogButton } from './LogButton.tsx';
 import { Match } from './Match.tsx';
 import { Notice } from './Notice.tsx';
 import { TopBar } from './TopBar.tsx';
+import { useChat } from './useChat.ts';
 import { useLiveRoom } from './useLiveRoom.ts';
 
 /** A match for someone who only watches. They see what everyone at the table can see. */
@@ -27,10 +28,11 @@ export function WatchedRoom({
   /** They joined in another tab. */
   onJoined: (room: RoomView) => void;
 }) {
-  const { room, connected, isOut } = useLiveRoom(initial, 'spectate');
+  const { room, connected, isOut, messages, say } = useLiveRoom(initial, 'spectate');
   const [showLog, setShowLog] = useState(() => window.matchMedia('(min-width: 75rem)').matches);
   const [hasSound, setHasSound] = useState(() => !isMuted());
   const { match, players } = room;
+  const { chat, unread } = useChat({ messages, say }, match, showLog);
   const game = findGame(room.gameId);
 
   const isPlayer = players.some(({ id }) => id === userId);
@@ -53,10 +55,8 @@ export function WatchedRoom({
         {!connected && <span role="status">Connecting…</span>}
         {match && <Countdown match={match} />}
         <strong className="watching">Watching</strong>
-        {gamesWithLog.includes(room.gameId) && (
-          <button type="button" aria-pressed={showLog} onClick={() => setShowLog(!showLog)}>
-            Log
-          </button>
+        {match && (
+          <LogButton isShown={showLog} unread={unread} onClick={() => setShowLog(!showLog)} />
         )}
         <button
           type="button"
@@ -89,6 +89,7 @@ export function WatchedRoom({
           match={match}
           disabled
           showLog={showLog}
+          chat={chat}
           play={() => {}}
         />
       )}

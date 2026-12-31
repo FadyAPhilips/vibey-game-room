@@ -117,6 +117,8 @@ export function TradeRow({
   const canOffer = canAct && isFairTrade(terms) && canPay(ownedBy(view, seat), give);
   const given = GOODS.filter((good) => give[good]);
   const rate = given.length === 1 ? view.rates[given[0] as Good] : null;
+  /** Everyone can work this out from what is left in the bank. */
+  const isMissing = !canPay(view.others, get);
   const canSwap = canOffer && isBankTrade(terms, view.rates) && canPay(view.bank, get);
   /** Tokens can only be traded when the house rule is on. */
   const goods: readonly Good[] = view.rules?.catchUp ? GOODS : RESOURCES;
@@ -181,12 +183,14 @@ export function TradeRow({
             <button
               type="button"
               aria-label="Offer to players"
-              title="Offer to players"
-              disabled={!canOffer}
+              title={
+                isMissing ? 'The other players have too few of those cards' : 'Offer to players'
+              }
+              disabled={!canOffer || isMissing}
               onClick={onOffer}
             >
               <Mark name="people" />
-              Offer
+              {isMissing ? 'Nobody has it' : 'Offer'}
             </button>
           )}
           {onSuggest && (

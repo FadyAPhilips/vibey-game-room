@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import type { ClientToServer, RoomView, ServerToClient } from '@vibey/protocol';
+import type { ChatMessage, ClientToServer, RoomView, ServerToClient } from '@vibey/protocol';
 import { io, type Socket } from 'socket.io-client';
 import type { createServer } from '../src/server.ts';
 import { testConfig } from './test-config.ts';
@@ -49,6 +49,8 @@ export async function newPlayer(base: string, name: string) {
       await post(`/rooms/${code}/join`);
       return post(`/rooms/${code}/ready`, { ready: true });
     },
+    setName: (name: unknown) => post('/players/name', { name }),
+    updateUser: (body: unknown) => post('/auth/update-user', body),
     setPicture: (picture: unknown) => post('/players/picture', { picture }),
     setPhoto: (photo: Uint8Array<ArrayBuffer>) =>
       fetch(`${base}/api/players/photo`, {
@@ -71,6 +73,10 @@ export async function newPlayer(base: string, name: string) {
       get: (path = '') => get(`/presets${path}`),
       post: (path: string, body?: unknown) => post(`/presets${path}`, body),
     },
+    shares: {
+      get: (code: string) => get(`/shares/${code}`),
+      post: (path = '', body?: unknown) => post(`/shares${path}`, body),
+    },
     async watch(code: string, server = base, how: 'watch' | 'spectate' = 'watch') {
       const socket: Socket<ServerToClient, ClientToServer> = io(server, {
         transports: ['websocket'],
@@ -80,6 +86,10 @@ export async function newPlayer(base: string, name: string) {
       });
       const watcher = {
         latest: undefined as RoomView | undefined,
+        chat: [] as ChatMessage[],
+        /** Writes a message, and returns what went wrong. */
+        say: (message: unknown): Promise<string | null> =>
+          socket.timeout(3000).emitWithAck('say', message as Omit<ChatMessage, 'id' | 'playerId'>),
         /** How often the server said that friends or invitations changed. */
         friendChanges: 0,
         removed: false,
@@ -89,6 +99,9 @@ export async function newPlayer(base: string, name: string) {
       };
       socket.on('room', (room) => {
         watcher.latest = room;
+      });
+      socket.on('chat', (added, isAll) => {
+        watcher.chat = isAll ? added : [...watcher.chat, ...added];
       });
       socket.on('friends', () => {
         watcher.friendChanges++;

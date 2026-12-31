@@ -126,6 +126,11 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
   /** The game's stats once it is over, by seat. Leave out any that this match didn't keep. */
   statsFor?(state: State): Record<string, number>[];
   /**
+   * For games with `creations`: what this match was played on, for players to copy afterwards.
+   * `options` is what the host chose.
+   */
+  creationFrom?(state: State, options: Options): unknown;
+  /**
    * For games with a turn timer. What is being timed now: the last one runs, and any before it wait.
    * A countdown carries on for as long as its id is listed. Empty when nothing is timed.
    */
@@ -175,11 +180,24 @@ export interface BoardProps<View = unknown, Move = unknown> {
   status: string;
   /** Whether this player may act now. */
   canAct: boolean;
-  /** Whether to show the game log, for games that have one. */
+  /** Whether the game log shows, beside the board unless it draws its own. */
   showLog: boolean;
   play: (move: Move) => void;
+  /** For boards that draw their own log, which the chat is in. */
+  chat: BoardChat;
   /** Does nothing while the player has sound off. */
   playSound: (sound: Sound) => void;
+}
+
+export interface BoardChat {
+  /** Oldest first. */
+  messages: { id: number; seat: number; text: string; after: number }[];
+  /** People watching can only read. */
+  canWrite: boolean;
+  /** `after` is the latest log entry, so that the message stays below it. False if it failed. */
+  send: (text: string, after: number) => Promise<boolean>;
+  /** Why the last message wasn't sent. */
+  problem: string;
 }
 
 /** Notes played together or after each other. */

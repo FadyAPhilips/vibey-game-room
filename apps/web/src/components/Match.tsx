@@ -1,4 +1,6 @@
-import { boards } from '@vibey/catalog/ui';
+import { boards, logs } from '@vibey/catalog/ui';
+import type { BoardChat } from '@vibey/engine';
+import { GameLog } from '@vibey/game-log';
 import type { MatchView } from '@vibey/protocol';
 import { playSound } from '../sound.ts';
 
@@ -7,28 +9,48 @@ export function Match({
   match,
   disabled,
   showLog,
+  chat,
   play,
 }: {
   gameId: string;
   match: MatchView;
   disabled: boolean;
   showLog: boolean;
+  chat: BoardChat;
   play: (move: unknown) => void;
 }) {
   const Board = boards[gameId];
   if (!Board) return <p role="alert">This game has no board yet.</p>;
-  return (
+  const { view, seat } = match;
+  const players = match.players.map((player) => player.name);
+  const board = (
     <Board
-      view={match.view}
-      seat={match.seat}
-      players={match.players.map((player) => player.name)}
+      view={view}
+      seat={seat}
+      players={players}
       pictures={match.players.map((player) => player.picture)}
       status={statusOf(match)}
       showLog={showLog}
-      canAct={!disabled && match.active.includes(match.seat)}
+      chat={chat}
+      canAct={!disabled && match.active.includes(seat)}
       play={play}
       playSound={playSound}
     />
+  );
+  const linesOf = logs[gameId];
+  if (!linesOf) return board;
+  const nameFor = (player: number) => (player === seat ? 'You' : (players[player] ?? 'Someone'));
+  return (
+    <div className="with-log">
+      {showLog && (
+        <GameLog
+          lines={linesOf(view, nameFor)}
+          chat={chat}
+          tag={(player) => <strong>{nameFor(player)}:</strong>}
+        />
+      )}
+      {board}
+    </div>
   );
 }
 

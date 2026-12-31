@@ -23,6 +23,7 @@ import { DiscardForm, type KnightPiece, PieceChoice, VictimChoice } from './Robb
 import type { Target } from './robber.ts';
 import { flip, NO_TERMS, Offers, ownedBy, TradeRow } from './TradePanel.tsx';
 import { GOODS, type Good, type Goods, MOST_OFFERS, type SeenOffer, type Terms } from './trade.ts';
+import { ordinal, VotePanel } from './VotePanel.tsx';
 
 type Props = BoardProps<View, Move>;
 const BUILDABLE: Piece[] = ['road', 'settlement', 'city'];
@@ -49,6 +50,8 @@ export function Board(props: Props) {
   const [knightMoves, setKnightMoves] = useState<KnightPiece | null>(null);
   /** A development card that is waiting for a place on the island. */
   const [aimed, setAim] = useState<Aim | null>(null);
+  /** The starting road this player is moving. */
+  const [lifted, setLifted] = useState<number | null>(null);
   const [turn, setTurn] = useState(view.turn);
   const { phase, spots, offers, targets, merchantSpots, rogueSpots, log } = view;
   const owed = phase.name === 'discarding' ? (phase.owed[seat] ?? 0) : 0;
@@ -107,8 +110,13 @@ export function Board(props: Props) {
   if (turn !== view.turn) {
     setTurn(view.turn);
     setTarget(null);
-    setKnightMoves(null);
+    setLifted(null);
     open({});
+  }
+  // Time can also run out while choosing what to do with the robber.
+  if (phase.name !== 'robbing' && (target || knightMoves)) {
+    setTarget(null);
+    setKnightMoves(null);
   }
 
   function giveCard(good: Good) {
@@ -168,12 +176,36 @@ export function Board(props: Props) {
   const roll = lastRoll(log);
   const freshRoll = roll && roll.id > firstId ? roll : null;
 
+  /** Whether they could still choose the other road instead. */
+  const isLifting = lifted !== null && view.roadMoves.length > 1;
   /** What can be clicked on the map now, and what that does. */
   function mapActions(): Pick<ComponentProps<typeof Island>, 'spots' | 'onPick'> {
     if (isRobbing && !target && moving === 'robber') {
       return {
         spots: { piece: 'robber', places: targets.map(({ hex }) => hex) },
         onPick: pickHex,
+      };
+    }
+    if (phase.name === 'moving' && canAct && isMyTurn) {
+      const road = view.roadMoves.find(({ from }) => from === lifted);
+      if (!road) {
+        return {
+          spots: {
+            piece: 'road',
+            places: view.roadMoves.map(({ from }) => from),
+            verb: 'Move the road',
+          },
+          onPick: setLifted,
+        };
+      }
+      return {
+        spots: {
+          piece: 'road',
+          places: [road.from, ...road.to],
+          verb: 'Put the road',
+          first: road.from,
+        },
+        onPick: (to) => play({ type: 'moveRoad', from: road.from, to }),
       };
     }
     if (aim && canAct) return { spots: spotsToAim(aim, view), onPick: takeAim };
@@ -257,17 +289,19 @@ export function Board(props: Props) {
   }
 
   const hint =
-    isMyTurn && canAct && !target
-      ? aim
-        ? hintToAim(aim)
-        : hintFor(view, piece, moving, site)
-      : null;
+    phase.name === 'voting'
+      ? 'Everyone votes on the map first.'
+      : isMyTurn && canAct && !target
+        ? aim
+          ? hintToAim(aim)
+          : hintFor(view, piece, moving, site, lifted)
+        : null;
   return (
     <div className="sfb">
       {(news?.type === 'robber' || news?.type === 'rogue') && (
         <FlyingCard key={news.id} news={news} />
       )}
-      {showLog && <LogPanel log={log} nameOf={nameOf} />}
+      {showLog && <LogPanel log={log} chat={props.chat} nameOf={nameOf} />}
       <div className={fillsTopLeft(view.hexes) ? 'sfb-sea sfb-strip' : 'sfb-sea'}>
         <MapView onMiss={() => setSite(null)}>
           <Island
@@ -383,90 +417,110 @@ export function Board(props: Props) {
             </ul>
           </section>
           <HeldCards view={view} open={openCard} onOpen={(card) => open({ card })} />
-          <section aria-label="Actions" className="sfb-actions">
-            <h3>Actions</h3>
-            <div>
-              {BUILDABLE.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={piece === option}
-                  disabled={!canAct || !isBuilding || spots[option].length === 0}
-                  onClick={() => open({ piece: option })}
-                >
-                  <span>{option}</span>
-                  <Cost cost={COSTS[option]} />
-                  <Left count={view.players[seat]?.left[option] ?? 0} />
-                </button>
-              ))}
-              <Tip text={aboutDeck(view)}>
-                <button
-                  type="button"
-                  disabled={!canAct || !isBuilding || !view.canBuyCard}
-                  onClick={() => send({ type: 'buy' })}
-                >
-                  <span>Development card</span>
-                  <Cost cost={CARD_COST} />
-                  <Left count={view.deckLeft} />
-                </button>
-              </Tip>
-              <button
-                type="button"
-                className="sfb-trade"
-                aria-pressed={isBuilding && draft !== null}
-                disabled={!canAct || !isBuilding}
-                onClick={() => open({ trade: true })}
-              >
-                Trade
-              </button>
-              {isMyTurn && phase.name === 'rolling' && !aim && (
-                <button
-                  type="button"
-                  className="sfb-main sfb-roll"
-                  disabled={!canAct}
-                  onClick={() => send({ type: 'roll' })}
-                >
-                  <svg viewBox="0 0 34 16" aria-hidden="true">
-                    <rect x="1" y="1" width="14" height="14" rx="3" />
-                    <rect x="19" y="1" width="14" height="14" rx="3" />
-                    <path d="M5 5h0M11 11h0M8 8h0M23 5h0M29 5h0M23 11h0M29 11h0" />
-                  </svg>
-                  Roll the dice
-                </button>
-              )}
-              {isRobbing && movable.length > 1 && moving && (
+          {phase.name === 'voting' ? (
+            <VotePanel
+              phase={phase}
+              seat={seat}
+              order={view.order ?? []}
+              canAct={canAct}
+              play={play}
+            />
+          ) : (
+            <section aria-label="Actions" className="sfb-actions">
+              <h3>Actions</h3>
+              <div>
+                {BUILDABLE.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={piece === option}
+                    disabled={!canAct || !isBuilding || spots[option].length === 0}
+                    onClick={() => open({ piece: option })}
+                  >
+                    <span>{option}</span>
+                    <Cost cost={COSTS[option]} />
+                    <Left count={view.players[seat]?.left[option] ?? 0} />
+                  </button>
+                ))}
+                <Tip text={aboutDeck(view)}>
+                  <button
+                    type="button"
+                    disabled={!canAct || !isBuilding || !view.canBuyCard}
+                    onClick={() => send({ type: 'buy' })}
+                  >
+                    <span>Development card</span>
+                    <Cost cost={CARD_COST} />
+                    <Left count={view.deckLeft} />
+                  </button>
+                </Tip>
                 <button
                   type="button"
-                  className="sfb-main"
-                  onClick={() => {
-                    setTarget(null);
-                    // With only two there is nothing more to choose.
-                    const others = movable.filter((other) => other !== moving);
-                    setKnightMoves(others.length === 1 ? (others[0] ?? null) : null);
-                  }}
+                  className="sfb-trade"
+                  aria-pressed={isBuilding && draft !== null}
+                  disabled={!canAct || !isBuilding}
+                  onClick={() => open({ trade: true })}
                 >
-                  {movable.length > 2
-                    ? 'Move something else'
-                    : `Move the ${NAMES[movable.find((other) => other !== moving) ?? 'robber']} instead`}
+                  Trade
                 </button>
-              )}
-              {aim && (
-                <button type="button" className="sfb-main" onClick={() => setAim(null)}>
-                  Don't play it
-                </button>
-              )}
-              {isMyTurn && phase.name === 'building' && !aim && (
-                <button
-                  type="button"
-                  className="sfb-main"
-                  disabled={!canAct}
-                  onClick={() => send({ type: 'end' })}
-                >
-                  End turn
-                </button>
-              )}
-            </div>
-          </section>
+                {isMyTurn && phase.name === 'rolling' && !aim && (
+                  <button
+                    type="button"
+                    className="sfb-main sfb-roll"
+                    disabled={!canAct}
+                    onClick={() => send({ type: 'roll' })}
+                  >
+                    <svg viewBox="0 0 34 16" aria-hidden="true">
+                      <rect x="1" y="1" width="14" height="14" rx="3" />
+                      <rect x="19" y="1" width="14" height="14" rx="3" />
+                      <path d="M5 5h0M11 11h0M8 8h0M23 5h0M29 5h0M23 11h0M29 11h0" />
+                    </svg>
+                    Roll the dice
+                  </button>
+                )}
+                {isRobbing && movable.length > 1 && moving && (
+                  <button
+                    type="button"
+                    className="sfb-main"
+                    onClick={() => {
+                      setTarget(null);
+                      // With only two there is nothing more to choose.
+                      const others = movable.filter((other) => other !== moving);
+                      setKnightMoves(others.length === 1 ? (others[0] ?? null) : null);
+                    }}
+                  >
+                    {movable.length > 2
+                      ? 'Move something else'
+                      : `Move the ${NAMES[movable.find((other) => other !== moving) ?? 'robber']} instead`}
+                  </button>
+                )}
+                {aim && (
+                  <button type="button" className="sfb-main" onClick={() => setAim(null)}>
+                    Don't play it
+                  </button>
+                )}
+                {isMyTurn && phase.name === 'moving' && (
+                  <button
+                    type="button"
+                    className="sfb-main"
+                    disabled={!canAct}
+                    onClick={() => (isLifting ? setLifted(null) : send({ type: 'keep' }))}
+                  >
+                    {isLifting ? 'Another road' : 'Keep my roads'}
+                  </button>
+                )}
+                {isMyTurn && phase.name === 'building' && !aim && (
+                  <button
+                    type="button"
+                    className="sfb-main"
+                    disabled={!canAct}
+                    onClick={() => send({ type: 'end' })}
+                  >
+                    End turn
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>
@@ -505,12 +559,19 @@ function GiveButton({ good, onGive }: { good: Good; onGive: (good: Good) => void
 }
 
 function hintFor(
-  { phase, rules }: View,
+  { phase, rules, order = [], turn }: View,
   piece: Piece | null,
   moving: KnightPiece | null,
   site: Site | null,
+  lifted: number | null,
 ) {
   switch (phase.name) {
+    case 'voting':
+      return null;
+    case 'moving':
+      return lifted === null
+        ? 'You may move one of your roads to another side of its settlement.'
+        : 'Choose where the road goes.';
     case 'rolling':
       return 'Roll to start your turn.';
     case 'robbing':
@@ -534,7 +595,7 @@ function hintFor(
     case 'placing':
       if (phase.settlement !== null) return 'Now place a road beside it.';
       return phase.round === 1
-        ? 'Place your first settlement.'
+        ? `You are ${ordinal(order.indexOf(turn))}. Place your first settlement.`
         : 'Place your second settlement. It gives you a card from each hex it touches.';
   }
 }

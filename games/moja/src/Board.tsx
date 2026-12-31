@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { aboutCard } from './about.ts';
 import { CardFace, ColorSymbol, Direction } from './art.tsx';
 import './board.css';
-import { COLORS, isWild, nameOf, sorted } from './cards.ts';
-import { type Card, choicesFor, type Move, type News, type View, type Waiting } from './index.ts';
+import { COLORS, nameOf, sorted } from './cards.ts';
+import { type Card, choicesFor, type Move, type View, type Waiting } from './index.ts';
+import { describe, latestOf } from './log.ts';
 import { asVariables, countOf, Players, placeOf } from './Players.tsx';
 import { RoundEnd } from './RoundEnd.tsx';
 import { useSounds } from './sounds.ts';
@@ -20,6 +21,7 @@ export function Board({
   canAct,
   play,
   playSound,
+  showLog,
 }: BoardProps<View, Move>) {
   useSounds(view.news, seat, playSound);
   /** The card that is waiting for a player or a colour to be chosen. */
@@ -61,7 +63,8 @@ export function Board({
   const waitingHint = playable.length > 0 ? 'You can jump in!' : isNext && "You're next.";
   const asksPlayer = choice?.target && chosen === null;
 
-  const playedBy = view.news.findLast((news) => news.type === 'play')?.seat ?? seat;
+  const latest = latestOf(view.news);
+  const playedBy = latest.findLast((news) => news.type === 'play')?.seat ?? seat;
   const nameFor = (player: number) => (player === seat ? 'You' : (players[player] ?? 'Someone'));
   const isBreak = view.roundOver !== null && !view.isMatchOver;
   const isReady = view.roundOver?.ready.includes(seat) ?? false;
@@ -112,9 +115,14 @@ export function Board({
             {view.acting.face !== view.top.face && <small>Copy of {nameOf(view.acting)}</small>}
           </div>
         </section>
-        <ul aria-label="Latest moves" className="moja-news" aria-live="polite">
-          {view.news.length === 0 && <li>The cards are dealt.</li>}
-          {view.news.map((news) => (
+        {/* Still read aloud when the log shows them. */}
+        <ul
+          aria-label="Latest moves"
+          className={showLog ? 'moja-words' : 'moja-news'}
+          aria-live="polite"
+        >
+          {latest.length === 0 && <li>The cards are dealt.</li>}
+          {latest.map((news) => (
             <li key={news.id}>{describe(news, nameFor)}</li>
           ))}
         </ul>
@@ -260,58 +268,4 @@ function hintFor({ hasDrawn, playable, waiting }: View) {
       : "You can't answer this, so you have to draw.";
   }
   return playable.length > 0 ? 'Play a card, or draw one.' : 'Nothing matches. Draw a card.';
-}
-
-const cardCount = (count: number) => countOf(count, 'card');
-
-function describe(news: News, nameFor: (seat: number) => string) {
-  const who = nameFor(news.seat);
-  /** For the middle of a sentence. */
-  const whom = (seat: number) => (nameFor(seat) === 'You' ? 'you' : nameFor(seat));
-  const goes = (seat: number) => (nameFor(seat) === 'You' ? 'go' : 'goes');
-  switch (news.type) {
-    case 'keep':
-      return `${who} kept the card.`;
-    case 'call':
-      return `${who} called “Moja!”`;
-    case 'round':
-      return `${who} won round ${news.round}.`;
-    case 'deal':
-      return `Round ${news.round} is dealt. ${who} ${goes(news.seat)} first.`;
-    case 'timeout':
-      return `${who} ran out of time.`;
-    case 'leave':
-      return `${who} left. Their cards are back in the draw pile.`;
-    case 'catch':
-      return `${who} caught ${whom(news.victim)} not calling: ${cardCount(news.took)} extra.`;
-    case 'take':
-      return `${who} took ${cardCount(news.count)}.`;
-    case 'draw':
-      if (news.count === 0) return `${who} passed: no cards are left to draw.`;
-      return `${who} drew ${news.count === 1 ? 'a card' : cardCount(news.count)}.`;
-  }
-  const { card, color, jumpedIn, missed, swapped, passed, waiting } = news;
-  const verb = jumpedIn ? 'jumped in with' : 'played';
-  const as = news.copied ?? card;
-  const copy = news.copied ? `, a copy of ${nameOf(news.copied)}` : '';
-  const chose = isWild(as) ? ` and chose ${color}` : '';
-  const parts = [`${who} ${verb} ${nameOf(card)}${copy}${chose}.`];
-  if (swapped !== null) parts.push(`${who} swapped hands with ${whom(swapped)}.`);
-  if (passed) parts.push('Every hand moved along.');
-  if (news.dealt) parts.push('All cards were dealt again.');
-  if (news.dropped > 0) parts.push(`${who} got rid of ${cardCount(news.dropped)}.`);
-  if (news.sentTo !== null) parts.push(`${nameFor(news.sentTo)} ${goes(news.sentTo)} next.`);
-  if (news.drew.length > 0) {
-    const each = news.drew.map(({ seat, count }) => `${whom(seat)} ${count}`);
-    parts.push(`Cards drawn: ${each.join(', ')}.`);
-  }
-  if (waiting?.type === 'stack') parts.push(`${waiting.count} cards are waiting.`);
-  if (waiting?.type === 'roulette') parts.push(`The next player draws until ${waiting.color}.`);
-  if (missed) {
-    const victim = nameFor(missed.seat);
-    const isMe = victim === 'You';
-    const took = missed.took > 0 ? ` ${isMe ? 'take' : 'takes'} ${cardCount(missed.took)} and` : '';
-    parts.push(`${victim}${took} ${isMe ? 'miss your' : 'misses their'} turn.`);
-  }
-  return parts.join(' ');
 }

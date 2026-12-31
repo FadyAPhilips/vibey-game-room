@@ -23,12 +23,17 @@ const asText = (choice: unknown) => JSON.stringify(parseDeck(choice));
 
 /** Which development cards are in the deck, and how many. */
 export function DeckMenu(props: OptionControlProps) {
-  const { options, canEdit, disabled, presets, onSave, onRemove } = props;
+  const { options, canEdit, disabled, library } = props;
   const value = props.value as unknown as DeckChoice;
   const { custom, on, counts } = value;
   const deck = deckFrom(value, mapFrom(options).deck);
   const total = deckSize(deck);
-  const [isOpen, setIsOpen] = useState(false);
+  // Someone editing a saved deck came for the numbers.
+  const [isOpen, setIsOpen] = useState(!library);
+  /** The saved deck they picked, as two can be the same. */
+  const [pickedId, setPickedId] = useState<string>();
+  /** The saved deck they started from, which they can save their changes to. */
+  const [baseId, setBaseId] = useState<string>();
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
   const id = useId();
@@ -73,9 +78,15 @@ export function DeckMenu(props: OptionControlProps) {
   }
 
   const current = asText(value);
-  const saved = presets.find((preset) => asText(preset.value) === current);
   const isOriginal = current === asText(USUAL_DECK);
+  const presets = library?.presets ?? [];
+  const same = presets.filter((preset) => !isOriginal && asText(preset.value) === current);
+  const saved = same.find((preset) => preset.id === pickedId) ?? same[0];
+  const nextBase = isOriginal ? undefined : (saved?.id ?? baseId);
+  if (nextBase !== baseId) setBaseId(nextBase);
+  const base = presets.find((preset) => preset.id === nextBase);
   function pick(picked: string) {
+    setPickedId(picked);
     const preset = presets.find((one) => one.id === picked);
     if (preset) props.onChange(preset.value);
     else if (picked === 'original') change(USUAL_DECK);
@@ -86,15 +97,7 @@ export function DeckMenu(props: OptionControlProps) {
       setProblem('Enter a name first.');
       return;
     }
-    // With every number, so that it is the same deck on any map.
-    const exact = ALL_CARDS.filter((card) => !isCustom(card) || deck[card] > 0);
-    const kept = {
-      custom,
-      on,
-      counts: Object.fromEntries(exact.map((card) => [card, deck[card]])),
-    };
-    onSave(trimmed, kept);
-    props.onChange(kept);
+    library?.onSave(trimmed, props.value);
     setName('');
   }
 
@@ -165,66 +168,85 @@ export function DeckMenu(props: OptionControlProps) {
       </div>
       {isOpen && (
         <section aria-label="Advanced deck" className="deck-advanced">
-          <div className="deck-row">
-            <label htmlFor={`${id}-saved`}>
-              <strong>Deck</strong>
-            </label>
-            <select
-              id={`${id}-saved`}
-              value={isOriginal ? 'original' : (saved?.id ?? 'changed')}
-              disabled={disabled}
-              onChange={({ target }) => pick(target.value)}
-            >
-              {!isOriginal && !saved && <option value="changed">Not saved</option>}
-              <option value="original">Original</option>
-              {presets.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.name}
-                </option>
-              ))}
-            </select>
-            {saved && !isOriginal && (
-              <button
-                type="button"
-                className="quiet"
-                disabled={disabled}
-                onClick={() => {
-                  if (window.confirm(`Delete the deck "${saved.name}"?`)) onRemove(saved.id);
+          {library && (
+            <>
+              <div className="deck-row">
+                <label htmlFor={`${id}-saved`}>
+                  <strong>Deck</strong>
+                </label>
+                <select
+                  id={`${id}-saved`}
+                  value={isOriginal ? 'original' : (saved?.id ?? 'changed')}
+                  disabled={disabled}
+                  onChange={({ target }) => pick(target.value)}
+                >
+                  {!isOriginal && !saved && (
+                    <option value="changed">{base ? `${base.name} (changed)` : 'Not saved'}</option>
+                  )}
+                  <option value="original">Original</option>
+                  {presets.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.name}
+                    </option>
+                  ))}
+                </select>
+                {base && !saved && (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      setPickedId(base.id);
+                      library.onSave(base.name, props.value);
+                    }}
+                  >
+                    Save changes
+                  </button>
+                )}
+                {saved && (
+                  <button
+                    type="button"
+                    className="quiet"
+                    disabled={disabled}
+                    onClick={() => {
+                      if (window.confirm(`Delete the deck "${saved.name}"?`))
+                        library.onRemove(saved.id);
+                    }}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+              <form
+                className="deck-row"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  save();
                 }}
               >
-                Delete
-              </button>
-            )}
-          </div>
-          <form
-            className="deck-row"
-            onSubmit={(event) => {
-              event.preventDefault();
-              save();
-            }}
-          >
-            <label htmlFor={`${id}-name`}>
-              <strong>Save this deck</strong>
-              <small>Only you see your decks. Use them in any room.</small>
-            </label>
-            <input
-              id={`${id}-name`}
-              value={name}
-              maxLength={40}
-              placeholder="Name"
-              aria-describedby={`${id}-problem`}
-              onChange={({ target }) => {
-                setName(target.value);
-                setProblem('');
-              }}
-            />
-            <button type="submit" disabled={disabled}>
-              Save
-            </button>
-            <span id={`${id}-problem`} aria-live="polite" className="deck-problem">
-              {problem}
-            </span>
-          </form>
+                <label htmlFor={`${id}-name`}>
+                  <strong>Save this deck</strong>
+                  <small>Under a new name, to use it in any room.</small>
+                </label>
+                <input
+                  id={`${id}-name`}
+                  value={name}
+                  maxLength={40}
+                  placeholder="Name"
+                  aria-describedby={`${id}-problem`}
+                  onChange={({ target }) => {
+                    setName(target.value);
+                    setProblem('');
+                  }}
+                />
+                <button type="submit" disabled={disabled}>
+                  Save
+                </button>
+                <span id={`${id}-problem`} aria-live="polite" className="deck-problem">
+                  {problem}
+                </span>
+              </form>
+            </>
+          )}
           <h4>Original cards</h4>
           <ul className="deck-cards">{rows(ORIGINAL_CARDS)}</ul>
           {(counts.knight !== undefined || counts.point !== undefined) && (

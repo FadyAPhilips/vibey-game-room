@@ -2,6 +2,7 @@ import { createRandom, type Options, playMove, readOptions } from '@vibey/engine
 import { expect, test } from 'vitest';
 import { pointsFor } from '../src/cards.ts';
 import { type Card, moja, type State } from '../src/index.ts';
+import { latestOf } from '../src/log.ts';
 import { OPTIONS } from '../src/options.ts';
 import { SPECIALS } from '../src/specials.ts';
 import { card, move, play, random, table } from './table.ts';
@@ -45,8 +46,10 @@ test('cards left in a hand are added to its own total, and another round follows
   // The winner starts the next round.
   expect(state).toMatchObject({ round: 2, turn: 0, roundOver: null, totals: [30, 68, 20] });
   expect(state.hands.map((hand) => hand.length)).toEqual([7, 7, 7]);
-  expect(state.news).toMatchObject([{ type: 'deal', seat: 0, round: 2 }]);
-  expect(state.news[0]?.id).toBeGreaterThan(over.news.at(-1)?.id as number);
+  // The log goes on, but the table only shows this round.
+  expect(state.news.length).toBeGreaterThan(over.news.length);
+  expect(latestOf(state.news)).toMatchObject([{ type: 'deal', seat: 0, round: 2 }]);
+  expect(state.news.at(-1)?.id).toBeGreaterThan(over.news.at(-1)?.id as number);
   expect(moja.viewFor(state, 1).allHands).toBeNull();
   expect(() => ready(state, 1)).toThrow('The next round has already started.');
 });

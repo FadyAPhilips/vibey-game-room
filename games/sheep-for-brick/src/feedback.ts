@@ -59,7 +59,10 @@ function soundOf(entry: LogEntry, seat: number): Sound | null {
       return gain && countCards(gain) > 0 ? notes(587, 784) : null;
     }
     case 'build':
+    case 'moved':
       return knock;
+    case 'reshuffle':
+      return rattle;
     case 'explore':
       return notes(523, 659, 880);
     case 'chaos':
@@ -76,6 +79,7 @@ function soundOf(entry: LogEntry, seat: number): Sound | null {
     case 'choose':
       return entry.seat === seat ? notes(587, 784) : null;
     case 'king':
+    case 'reveal':
       return notes(523, 659, 784, 1047);
     case 'dethroned':
       return ominous;

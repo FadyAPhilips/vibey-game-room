@@ -8,6 +8,7 @@ import type {
   Profile,
   RoomLists,
   RoomView,
+  Shared,
 } from '@vibey/protocol';
 
 export class ApiError extends Error {}
@@ -36,6 +37,7 @@ export const messageFrom = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Something went wrong. Try again.';
 
 export const players = {
+  setName: (name: string) => request('/players/name', { name }),
   setPicture: (picture: Animal) => request('/players/picture', { picture }),
   setPhoto: (photo: Blob) => request('/players/photo', photo),
   profile: (id: string) => request<Profile>(`/players/${encodeURIComponent(id)}`),
@@ -67,6 +69,9 @@ export const creations = {
   save: (id: string, name: string, data: unknown) =>
     request<Creation>(`/creations/${id}`, { name, data }),
   remove: (id: string) => request(`/creations/${id}/delete`, {}),
+  /** Copies what a match was played on. */
+  copyPlayed: (matchId: string, name: string) =>
+    request<Creation>('/creations/played', { matchId, name }),
 };
 
 /** A creation is chosen by its id, and the server gives the room a copy. */
@@ -80,7 +85,23 @@ export const presets = {
     ),
   save: (gameId: string, optionId: string, name: string, value: OptionData) =>
     request<Preset>('/presets', { gameId, optionId, name, value }),
+  get: (id: string) => request<Preset>(`/presets/${encodeURIComponent(id)}`),
+  /** Unlike `save`, these never replace another one with the same name. */
+  create: (gameId: string, optionId: string, name: string, value: OptionData) =>
+    request<Preset>('/presets/new', { gameId, optionId, name, value }),
+  change: (id: string, name: string, value: OptionData) =>
+    request<Preset>(`/presets/${id}`, { name, value }),
   remove: (id: string) => request(`/presets/${id}/delete`, {}),
+};
+
+export type SharedKind = 'creation' | 'preset';
+
+/** Links to creations and presets, for others to copy them. */
+export const shares = {
+  start: (kind: SharedKind, id: string) => request<{ code: string }>('/shares', { kind, id }),
+  stop: (kind: SharedKind, id: string) => request('/shares/stop', { kind, id }),
+  open: (code: string) => request<Shared>(`/shares/${encodeURIComponent(code)}`),
+  copy: (code: string) => request<{ id: string }>(`/shares/${encodeURIComponent(code)}/copy`, {}),
 };
 
 export const rooms = {

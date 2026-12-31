@@ -85,6 +85,13 @@ button.quiet {
 .tile h2 {
   margin: 0;
 }
+/* Fills the top of the tile, to its edges. */
+.tile > svg {
+  display: block;
+  width: calc(100% + 2.5rem);
+  margin: -1.25rem -1.25rem 1rem;
+  border-radius: 0.75rem 0.75rem 0 0;
+}
 .empty {
   padding: 1.25rem;
   border: 1px dashed currentColor;
@@ -158,6 +165,18 @@ input:not([type="checkbox"]) {
   .rows li > :first-child {
     flex: 1 1 8rem;
   }
+}
+.shelf li {
+  flex-wrap: wrap;
+}
+.actions + .setup {
+  margin-top: 1.5rem;
+}
+.share {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
 }
 .actions,
 .heading {
@@ -245,6 +264,32 @@ h1.brand {
   align-items: center;
   overflow-wrap: anywhere;
 }
+/* The log beside a board. */
+.with-log {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.with-log > :last-child {
+  min-width: 0;
+}
+.with-log .said {
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--felt-light);
+}
+/* Above the board where there is no room beside it, and clear of the player's own cards. */
+@media (max-width: 74.99rem) {
+  .with-log > .game-log {
+    position: absolute;
+    inset: 0 auto auto 0;
+    z-index: 5;
+    width: min(100%, 26rem);
+    max-height: 60%;
+    border-bottom: 2px solid var(--accent);
+  }
+}
 .badge {
   display: inline-block;
   min-width: 1.4rem;
@@ -272,9 +317,18 @@ h1.brand {
 }
 .profile > .avatar,
 .person .avatar {
-  width: 5rem;
-  height: 5rem;
+  width: clamp(7rem, 24vw, 10rem);
+  height: clamp(7rem, 24vw, 10rem);
   margin: 0;
+}
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.3rem 0.6rem;
+}
+div.name {
+  align-items: center;
 }
 .person {
   display: grid;
@@ -534,6 +588,7 @@ main .strip {
   text-align: center;
 }
 .match-end .actions {
+  align-items: center;
   justify-content: center;
 }
 @keyframes arrive {
@@ -554,8 +609,13 @@ main .strip {
   inset: 0;
   pointer-events: none;
 }
+/* Gone at the end: in a tall window they would otherwise stay on top of the text. */
 @keyframes fall {
+  75% {
+    opacity: 1;
+  }
   to {
+    opacity: 0;
     transform: translateY(32rem) rotate(900deg);
   }
 }

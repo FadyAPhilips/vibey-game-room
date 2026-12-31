@@ -20,6 +20,8 @@ export interface HeldCard {
   card: Card;
   /** Bought or taken this turn, so it can't be played yet. */
   isNew: boolean;
+  /** For a victory point that everyone has seen. It stays that way. */
+  isShown?: boolean;
 }
 
 /** Secret: nobody sees the deck, and players only see their own cards. */

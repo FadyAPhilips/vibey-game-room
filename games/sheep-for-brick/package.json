@@ -9,11 +9,13 @@
     "./preview": "./src/MapPreview.tsx",
     "./summary": "./src/Summary.tsx",
     "./deck": "./src/DeckMenu.tsx",
-    "./editor": "./src/MapEditor.tsx"
+    "./editor": "./src/MapEditor.tsx",
+    "./scenery": "./src/scenery.tsx"
   },
   "dependencies": {
     "@vibey/avatars": "*",
     "@vibey/engine": "*",
+    "@vibey/game-log": "*",
     "react": "^19.3.1"
   }
 }

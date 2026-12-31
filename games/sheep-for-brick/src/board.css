@@ -592,17 +592,6 @@
 }
 .sfb-log {
   grid-area: log;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  width: 14rem;
-  min-height: 0;
-  padding: 0.8rem;
-  background: #122d25;
-  font-size: 0.85rem;
-}
-.sfb-log li {
-  position: relative;
 }
 .sfb-pictures {
   display: grid;
@@ -629,12 +618,6 @@
   width: 1.4rem;
   height: 1.5rem;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-}
-.sfb-log ol {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 0.5rem;
-  overflow-y: auto;
 }
 
 .sfb-side-bar {
@@ -694,6 +677,23 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.sfb-vote {
+  max-width: 23rem;
+}
+.sfb-vote strong {
+  font-size: 1.05rem;
+}
+/* When this player's turn comes, before the first roll. */
+.sfb-nth {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin-right: 0.35em;
+  border-radius: 50%;
+  background: #fff;
+  color: #26221c;
 }
 .sfb-avatar {
   flex: none;

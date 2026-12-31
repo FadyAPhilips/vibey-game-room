@@ -1,3 +1,5 @@
+import type { BoardChat } from '@vibey/engine';
+import { GameLog } from '@vibey/game-log';
 import { Fragment, type ReactNode } from 'react';
 import { DevelopmentFace } from './CardFace.tsx';
 import { CARDS } from './cardNames.ts';
@@ -66,6 +68,15 @@ function describeEntry(entry: LogEntry, nameOf: (seat: number) => string): strin
       return `${name} swapped all cards with ${other(entry.victim)}.`;
     case 'build':
       return `${name} built a ${entry.piece}.`;
+    case 'reshuffle':
+      return 'Most players wanted a new map. The player order was shuffled too.';
+    case 'moved':
+      return `${name} moved a road.`;
+    case 'reveal': {
+      const cards =
+        entry.count === 1 ? 'a victory point card' : `${entry.count} victory point cards`;
+      return `${name} showed ${cards}, for ${entry.points} points in all.`;
+    }
     case 'explore': {
       const found = entry.hexes.map(({ terrain, token }) =>
         token ? `${terrain} ${token}` : terrain,
@@ -126,7 +137,17 @@ function describeEntry(entry: LogEntry, nameOf: (seat: number) => string): strin
 
 /** Entries that no picture explains well keep their sentence. */
 function isSpelledOut({ type }: LogEntry) {
-  return ['chaos', 'king', 'dethroned', 'gentle', 'stuck', 'timeout', 'win'].includes(type);
+  return [
+    'reshuffle',
+    'chaos',
+    'king',
+    'reveal',
+    'dethroned',
+    'gentle',
+    'stuck',
+    'timeout',
+    'win',
+  ].includes(type);
 }
 
 /** What happened, in pictures. Screen readers get the sentence instead. */
@@ -184,6 +205,12 @@ function pictureOf(entry: LogEntry, tag: (seat: number) => ReactNode): ReactNode
       return (
         <>
           {who} <PieceIcon piece={entry.piece} seat={entry.seat} />
+        </>
+      );
+    case 'moved':
+      return (
+        <>
+          {who} <Mark name="swap" /> <PieceIcon piece="road" seat={entry.seat} />
         </>
       );
     case 'explore':
@@ -357,19 +384,24 @@ function pictureOf(entry: LogEntry, tag: (seat: number) => ReactNode): ReactNode
   }
 }
 
-export function LogPanel({ log, nameOf }: { log: LogEntry[]; nameOf: (seat: number) => string }) {
+export function LogPanel({
+  log,
+  chat,
+  nameOf,
+}: {
+  log: LogEntry[];
+  chat: BoardChat;
+  nameOf: (seat: number) => string;
+}) {
   return (
-    <section aria-label="Game log" className="sfb-log">
-      <h3>Game log</h3>
-      {log.length === 0 && <p>Nothing has happened yet.</p>}
-      {/* Newest first here and turned around by the styles, which keeps it scrolled to the end. */}
-      <ol>
-        {log.toReversed().map((entry) => (
-          <li key={entry.id}>
-            <LogLine entry={entry} nameOf={nameOf} />
-          </li>
-        ))}
-      </ol>
-    </section>
+    <GameLog
+      className="sfb-log"
+      lines={log.map((entry) => ({
+        id: entry.id,
+        text: <LogLine entry={entry} nameOf={nameOf} />,
+      }))}
+      chat={chat}
+      tag={(seat) => <NameTag seat={seat}>{nameOf(seat)}</NameTag>}
+    />
   );
 }

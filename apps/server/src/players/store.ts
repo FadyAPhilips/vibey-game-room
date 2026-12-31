@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isAnimal, type Picture, photoOf } from '@vibey/avatars';
 import type { Game } from '@vibey/engine';
 import type { GameRecord, HeadToHead, MatchHistory, Outcome, Profile } from '@vibey/protocol';
-import { and, desc, eq, inArray, lt } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Database, Tx } from '../db/index.ts';
 import { photo, result, resultPlayer, user } from '../db/schema.ts';
@@ -10,6 +10,19 @@ import type { FriendStore } from '../friends/store.ts';
 import { Refusal } from '../http.ts';
 import { PERSON, toPerson } from '../people.ts';
 import { isPhoto } from './photo.ts';
+
+/** The same as when signing up. */
+const LONGEST_NAME = 30;
+
+/** Without line breaks and invisible characters, which could make a name look empty. */
+function readPlayerName(input: string) {
+  const name = input.replace(/[\p{C}\p{Z}]+/gu, ' ').trim();
+  if (!name) throw new Refusal(400, 'Enter a name.');
+  if (name.length > LONGEST_NAME) {
+    throw new Refusal(400, `Use at most ${LONGEST_NAME} characters for your name.`);
+  }
+  return name;
+}
 
 const PAGE = 20;
 /** What counts in the stats. */
@@ -103,6 +116,11 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
       });
     },
 
+    async setName(userId: string, input: string) {
+      const name = readPlayerName(input);
+      await db.update(user).set({ name, updatedAt: new Date() }).where(eq(user.id, userId));
+    },
+
     /** Replaces the photo they had. */
     async setPhoto(userId: string, data: Buffer) {
       if (!isPhoto(data)) throw new Refusal(400, "That isn't a picture we can use.");
@@ -147,8 +165,14 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
       if (!(await maySeeMatches(viewerId, id))) {
         throw new Refusal(403, 'Only friends and people they have played with can see this.');
       }
+      const { creation, ...columns } = getTableColumns(result);
       const found = await db
-        .select({ result, outcome: resultPlayer.outcome })
+        .select({
+          result: columns,
+          outcome: resultPlayer.outcome,
+          // Only whether there is one, as they are large.
+          hasCreation: sql<boolean>`${creation} IS NOT NULL`,
+        })
         .from(resultPlayer)
         .innerJoin(result, eq(result.id, resultPlayer.resultId))
         .where(and(eq(resultPlayer.userId, id), before && lt(result.endedAt, before)))
@@ -169,7 +193,7 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
         .orderBy(resultPlayer.seat);
       return {
         hasMore: found.length > PAGE,
-        matches: page.map(({ result: { id, gameId, endedAt, leftBy }, outcome }) => {
+        matches: page.map(({ result: { id, gameId, endedAt, leftBy }, outcome, hasCreation }) => {
           const seated = players.filter((player) => player.resultId === id);
           const lowestFirst = games.find((game) => game.id === gameId)?.lowestScoreWins;
           const better = lowestFirst ? -1 : 1;
@@ -179,6 +203,7 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
             endedAt: endedAt.toISOString(),
             outcome,
             leftBy: seated.find((player) => player.id === leftBy)?.name ?? null,
+            canCopy: hasCreation && seated.some((player) => player.id === viewerId),
             players: seated
               .sort(
                 (a, b) =>

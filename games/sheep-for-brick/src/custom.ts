@@ -4,8 +4,10 @@ import {
   centreOf,
   coastOf,
   type FixedPort,
+  type Hex,
   type LandHex,
   layOut,
+  type Port,
   portsThatFit,
   RESOURCES,
   type Resource,
@@ -40,6 +42,10 @@ const isOnCanvas = ({ q, r }: { q: number; r: number }) => {
   const column = (centreOf({ q, r }).x - (r % 2)) / 2;
   return column >= 0 && column < CANVAS.columns;
 };
+const moved = ({ q, r }: { q: number; r: number }, by: { q: number; r: number }) => ({
+  q: q + by.q,
+  r: r + by.r,
+});
 export const inOrder = (hexes: LandHex[]) => hexes.toSorted((a, b) => a.r - b.r || a.q - b.q);
 
 const isResource = (value: unknown) => RESOURCES.includes(value as Resource);
@@ -113,6 +119,34 @@ export const CUSTOM_MAPS: CreationKind<CustomMap> = {
   parse,
   problems,
 };
+
+/** The exact map a match was played on, moved to the middle of the editor's canvas. */
+export function mapPlayed(
+  { hexes, ports }: { hexes: Hex[]; ports: Port[] },
+  players: CustomMap['players'],
+): CustomMap | undefined {
+  const fits = (by: { q: number; r: number }) => hexes.every((hex) => isOnCanvas(moved(hex, by)));
+  const range = Array.from({ length: 4 * CANVAS.columns + 1 }, (_, i) => i - 2 * CANVAS.columns);
+  const shifts = range.flatMap((r) => range.map((q) => ({ q, r }))).filter(fits);
+  const middleOf = <T>(items: T[]) => items[Math.floor(items.length / 2)];
+  const row = middleOf([...new Set(shifts.map(({ r }) => r))]);
+  const by = middleOf(shifts.filter(({ r }) => r === row));
+  if (!by) return;
+  const coast = coastOf(hexes, layOut(hexes));
+  return {
+    players,
+    hexes: inOrder(
+      hexes.map(({ terrain, token, ...hex }) =>
+        token === null ? { ...moved(hex, by), terrain } : { ...moved(hex, by), terrain, token },
+      ),
+    ),
+    ports: ports.flatMap(({ edge, resource }) => {
+      const place = coast.find((other) => other.edge === edge);
+      return place ? [{ ...moved(place, by), side: place.side, resource }] : [];
+    }),
+    morePorts: false,
+  };
+}
 
 /** One of each number, with 2 and 12 half as often. The likeliest come first, for small maps. */
 const TOKENS = [5, 9, 4, 10, 6, 8, 3, 11, 2, 12, 5, 9, 4, 10, 6, 8, 3, 11];

@@ -69,6 +69,17 @@ export function deckFrom(
   return deck;
 }
 
+/** The same deck with every number set, so that it doesn't depend on the map any more. */
+export function exactDeck(
+  choice: DeckChoice,
+  usual: Record<OriginalCard, number>,
+): DeckChoice & OptionData {
+  const deck = deckFrom(choice, usual);
+  const cards = ALL_CARDS.filter((card) => !isCustom(card) || deck[card] > 0);
+  const counts = Object.fromEntries(cards.map((card) => [card, deck[card]]));
+  return { custom: choice.custom, on: choice.on, counts };
+}
+
 export const deckSize = (deck: Partial<Record<Card, number>>) =>
   Object.values(deck).reduce((sum, count) => sum + count, 0);
 

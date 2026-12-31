@@ -11,7 +11,7 @@ const SHOWN_MS = 2500;
 const MOST_WAITING = 3;
 
 type News = LogEntry & {
-  type: 'award' | 'lost' | 'robber' | 'rogue' | 'king' | CardNews;
+  type: 'award' | 'lost' | 'robber' | 'rogue' | 'king' | 'reveal' | CardNews;
 };
 /** Our own development cards that do something to someone. */
 type CardNews = 'deny' | 'thief' | 'spy' | 'demolish' | 'masquerade' | 'tax' | 'festival';
@@ -28,6 +28,7 @@ const isNews = (entry: LogEntry): entry is News =>
   entry.type === 'award' ||
   entry.type === 'lost' ||
   entry.type === 'king' ||
+  entry.type === 'reveal' ||
   CARD_NEWS.includes(entry.type) ||
   ((entry.type === 'robber' || entry.type === 'rogue') && entry.victim !== null);
 
@@ -85,6 +86,14 @@ function wordsFor(news: News, nameOf: (seat: number) => string): ReactNode {
         <>
           <SignIcon name="crown" />
           {who} {isMe ? 'are' : 'is'} king of the hill
+        </>
+      );
+    case 'reveal':
+      return (
+        <>
+          <DevelopmentFace card="point" />
+          {who} {isMe ? 'have' : 'has'} {news.points} points
+          <strong> (+{news.count})</strong>
         </>
       );
     case 'deny':

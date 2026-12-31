@@ -1316,7 +1316,7 @@ test('players can trade tokens like cards', () => {
 
   const brick = some({ brick: 1 });
   expect(() => offer(state, { ...some({}), token: 3 }, brick)).toThrow("doesn't have those cards");
-  expect(() => accept(offer(state, brick, { ...some({}), token: 2 }))).toThrow("don't have those");
+  expect(() => offer(state, brick, { ...some({}), token: 2 })).toThrow('too few');
   const both = { ...some({}), token: 1 };
   expect(() => offer(state, both, both)).toThrow('Both sides must give');
   for (const token of [-1, 0.5, '1', null]) {
@@ -1333,7 +1333,8 @@ test('when time runs out, starting pieces are placed at random', () => {
   const ids: unknown[] = [];
   while (state.phase.name === 'placing') {
     const [countdown, ...others] = game.countdowns?.(state) ?? [];
-    expect([countdown?.seconds, others]).toEqual([30, []]);
+    // The first to place needs time to look at the map.
+    expect([countdown?.seconds, others]).toEqual([ids.length === 0 ? 90 : 30, []]);
     ids.push(countdown?.id);
     // Someone who has only placed their settlement still gets the road.
     if (ids.length === 2) {
@@ -1822,9 +1823,9 @@ function tryTrade(state: State, random: Random) {
   if (!state.hands[state.turn]?.[give]) return state;
   if (state.offers.length > 0) return state;
   const terms = { give: some({ [give]: 1 }), get: some({ [get]: 1 }) };
-  let next = play(state, { type: 'offer', terms }, random);
   const other = state.hands.findIndex((hand, seat) => seat !== state.turn && hand[get] > 0);
-  if (other < 0) return next;
+  if (other < 0) return state;
+  let next = play(state, { type: 'offer', terms }, random);
   next = reply(next, other, { type: 'accept' });
   const [offer] = next.offers;
   return offer ? play(next, { type: 'deal', offer: offer.id, seat: other, terms }, random) : next;
@@ -1837,7 +1838,13 @@ test('whole games keep to the rules all the way to a win', () => {
     const random = seeded(seed);
     // Half of the games use every house rule.
     const isOn = seed % 2 === 1;
-    const rules = { gentleStart: isOn, fairDice: isOn, protectTrailing: isOn, catchUp: isOn };
+    const rules = {
+      moveRoad: isOn,
+      gentleStart: isOn,
+      fairDice: isOn,
+      protectTrailing: isOn,
+      catchUp: isOn,
+    };
     const pieces = { rogue: seed % 4, merchant: seed % 3 > 0, kingOfTheHill: seed % 5 > 2 };
     const chosen = { ...rules, ...pieces, fog: seed % 3, chaos: seed % 4 > 1 };
     // Every number of players takes part, on the map that fits.
@@ -1874,6 +1881,9 @@ test('whole games keep to the rules all the way to a win', () => {
         const give = RESOURCES.find((r) => hand[r] >= rates[r] + 1);
         const get = RESOURCES.find((r) => hand[r] === 0 && state.bank[r] > 0);
         if (give && get) choices.push(swap(give, get, rates[give]));
+      }
+      for (const { from, to } of game.viewFor(state, state.turn).roadMoves) {
+        choices.push(...to.map((edge): Move => ({ type: 'moveRoad', from, to: edge })));
       }
       if (choices.length === 0) {
         choices.push({ type: state.phase.name === 'rolling' ? 'roll' : 'end' });

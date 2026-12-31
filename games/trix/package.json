@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./ui": "./src/Board.tsx"
+    "./ui": "./src/Board.tsx",
+    "./faces": "./src/CardFace.tsx",
+    "./log": "./src/log.ts"
   },
   "dependencies": {
     "@vibey/avatars": "*",
