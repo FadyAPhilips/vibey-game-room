@@ -68,7 +68,8 @@ Players make their own maps in an editor in the browser.
   - There is room for every player's two starting settlements, wherever the others are placed.
   - All five resources appear.
 - The maker can copy a map, to try a variation.
-- Maps are private to their maker until used. A host can pick any finished map they made, and everyone in the room can see it before starting.
+- A player can copy the exact map of any match they were in, from the end screen or their match history. Every hex, number and port is then fixed. After chaos mode, the numbers are where they ended up.
+- Maps are private to their maker until used or shared with a link ([0022](../decisions/0022-sharing.md)). A host can pick any finished map they made, and everyone in the room can see it before starting.
 - The room keeps its own copy of the map, so editing or deleting it changes nothing there. To use a newer version, the host picks the map again.
 - The number of each resource hex, token and port follows the size of the map, in the same proportions as the built-in maps.
 - Card counts follow the number of players the map allows:
@@ -112,6 +113,7 @@ You cannot build a road past an opponent's settlement or city.
 - **With the bank:** 4 of one resource for 1 of another, or 3:1 or 2:1 if you have a building on that port.
 - **With players:** only the player whose turn it is can trade, and always as one side of the deal. They make an offer, and the others accept, decline or suggest a change. They then choose whom to trade with. With 2 players there is no choice to make, so accepting completes the trade.
 - Up to 3 offers can be open at once. They don't get in the way of anything else, and close when the turn ends. An offer also closes once its maker can't pay it any more.
+- An offer can't ask for more of something than all the other players hold together. That gives nothing away, because everyone can see what is left in the bank.
 - An offer cannot be edited. The others can change their answer or take it back for as long as the offer is open. An answer goes by itself once that player can't pay any more.
 - If someone changes their suggestion right before it is agreed to, the trade doesn't happen, so nobody gets something they didn't see.
 - Any player can block trades with another, and allow them again, at any time during the match. Neither then sees the other's offers. Whoever makes an offer sees who is blocked, so they don't wait for them.
@@ -165,7 +167,7 @@ Off by default. The host switches them on, and then chooses which ones are in th
 - Knights and victory points keep the share of the deck they have on that map, rounded down. Adding custom cards also adds knights and victory points. For example, the first four custom cards on the regular map make a deck of 75: 42 knights, 15 victory points, 6 other original cards and 12 custom cards.
 - Larger maps have more of each custom card, like the other cards: 3 instead of 2 on the expanded map.
 - Under "Advanced", the host can set the exact number of every card, including the original ones. Knights and victory points then stay as they were set, until the host makes them automatic again.
-- The host can save a deck under a name and use it in any room. Only the deck is saved, not the other options. A saved deck has the same numbers on every map.
+- The host can save a deck under a name and use it in any room. Only the deck is saved, not the other options. A saved deck has the same numbers on every map. Changes can be saved into the same deck, in the room or on the page with all their decks, where decks can also be renamed, copied and shared with a link.
 - Everyone in the room sees how many of each card there are, and can look it up during the match.
 
 ### Out of turn
@@ -178,6 +180,7 @@ Off by default. The host can choose 30 seconds, 1 minute, 2 minutes or 5 minutes
 
 - The turn's time starts after rolling. When it runs out, the turn ends.
 - Actions add time to the turn, up to 2 minutes in total. Building, buying a development card and completing a trade each add 20 seconds, and playing a development card adds 40. Only offering a trade adds nothing.
+- Placing takes one turn's time for each settlement and its road. The very first player gets a minute more, because nobody gave them time to look at the map.
 - Rolling has its own 10 seconds, after which the server rolls and the turn starts.
 - Discarding, choosing cards, moving a piece and placing free roads have their own 30 seconds, and do not use up the turn's time. After that the server chooses at random, and the turn goes on.
 - Placing a first settlement and its road takes the same time as a turn. After that they are placed at random.
@@ -217,6 +220,8 @@ Every house rule is a switch the host sets before starting. All are off by defau
 | The Rogue                   | Lobby option              | 6                |
 | The Merchant                | Lobby option              | 6                |
 | King of the hill            | Lobby option              | 6                |
+| Vote on the map             | Lobby option              | 13               |
+| Move a starting road        | Lobby option              | 13               |
 | Custom development cards    | Lobby option              | 12               |
 
 More ideas from the group will be added here.
@@ -229,7 +234,9 @@ More ideas from the group will be added here.
 - **Chaos mode:** after every roll, including a 7, the roll pays out and then all the numbers are shuffled. This includes the numbers fixed on a custom map. A 6 or 8 still never lands beside another if it can be helped.
 - **The Rogue:** a second robber that nobody controls. It hops to a random hex, which stops producing, and a random player with a building beside it loses a random card to the bank. If nobody there has cards, nobody loses one. A knight can also move it, instead of the robber, and then it takes a card in the same way. Whoever played the knight gets nothing. The host picks when it moves: on every 7, each time everyone has had a turn, or on every roll. It starts off the board. A roll pays out before the Rogue moves, so everyone can see beforehand what is blocked. On a 7 it takes its card before anyone discards. It never joins the robber. It waits during a gentle start, and leaves protected trailing players alone.
 - **The Merchant:** a knight can move the Merchant to any other hex, instead of moving the robber and stealing. When the Merchant's hex pays, everyone there chooses which resources they get: 1 for a settlement, 2 for a city. It starts on the desert, or off the board in full fog or without a desert. A 7 never moves it. The robber and the Rogue still block its hex. The knight counts towards the largest army either way. Players choose at the same time, from what the bank has. If it runs out, whoever chose first got the last cards.
-- **King of the hill:** reaching the target isn't enough. The player must still have it, with more points than anyone else, when their next turn starts. A tie means the game goes on. Reaching the target makes a player king, and shows their secret points to everyone. If someone else reaches the target on their own turn with more points than the king, they become king and need a full round of their own. Secret points of others count when the round is over, but are not shown.
+- **Vote on the map:** before anyone builds, everyone votes to keep the map or to get a new one. More than half must want a new one, so with two players both must. Then the map and the player order are shuffled, and everyone votes again. There is no limit. With the turn timer a vote lasts 30 seconds, and whoever didn't vote doesn't mind the map.
+- **Move a starting road:** once everyone has placed, each player in turn may move one of their two roads to another side of the same settlement. Hexes the road had discovered stay clear.
+- **King of the hill:** reaching the target isn't enough. The player must still have it, with more points than anyone else, when their next turn starts. A tie means the game goes on. Reaching the target makes a player king, and shows their secret points to everyone. So does reaching it with a tie. If rivals tie with or beat the king when the round is over, their secret points are shown too. Points that were shown once stay visible, but victory point cards bought later are secret again. If someone else reaches the target on their own turn with more points than the king, they become king and need a full round of their own. Other secret points count when the round is over, but don't stop anyone from becoming king.
 
 On a custom map, everyone in the room can look up what its maker fixed, even in fog.
 

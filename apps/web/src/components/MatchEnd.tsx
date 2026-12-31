@@ -1,8 +1,10 @@
 import { Avatar } from '@vibey/avatars/ui';
 import { summaries } from '@vibey/catalog/ui';
+import { type GameInfo, SPECTATOR } from '@vibey/engine';
 import type { MatchView } from '@vibey/protocol';
 import { useEffect, useRef } from 'react';
 import { GAME_OVER, playSound, WON } from '../sound.ts';
+import { CopyPlayed } from './CopyPlayed.tsx';
 import { statusOf } from './Match.tsx';
 
 /** Long enough to see the last move first. */
@@ -13,13 +15,13 @@ const CONFETTI = Array.from({ length: 36 }, (_, i) => i);
 export function MatchEnd({
   gameId,
   match,
-  lowestScoreWins,
+  game,
   onAgain,
   onClose,
 }: {
   gameId: string;
   match: MatchView;
-  lowestScoreWins: boolean;
+  game: GameInfo | undefined;
   onAgain: () => void;
   onClose: () => void;
 }) {
@@ -37,7 +39,7 @@ export function MatchEnd({
   }, [isWinner]);
 
   const isFirst = (player: number) => (winners?.includes(player) ? 1 : 0);
-  const better = lowestScoreWins ? -1 : 1;
+  const better = game?.lowestScoreWins ? -1 : 1;
   const order = players
     .map((_, player) => player)
     .sort((a, b) => isFirst(b) - isFirst(a) || better * ((scores?.[b] ?? 0) - (scores?.[a] ?? 0)));
@@ -87,6 +89,9 @@ export function MatchEnd({
         <button type="button" className="quiet" onClick={() => dialog.current?.close()}>
           Look at the board
         </button>
+        {game?.creations && seat !== SPECTATOR && (
+          <CopyPlayed game={game} matchId={match.id} endedAt={undefined} />
+        )}
       </div>
     </dialog>
   );

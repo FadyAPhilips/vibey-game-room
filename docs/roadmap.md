@@ -84,6 +84,8 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [x] Use your map in a room
 - [x] Fix chosen resources, numbers and ports in place
 - [x] Copy a map
+- [x] Copy the map of a match you played
+- [x] Share maps and decks with a link, and edit saved decks
 
 ### E. Graphics and animations
 
@@ -105,6 +107,7 @@ The rules are in the [spec](games/sheep-for-brick.md).
 - [x] The Merchant: a piece moved by knights that lets players choose what its hex gives
 - [x] King of the hill: hold a clear lead for a full round to win
 - [x] Zoom and move the map, and build by clicking on it
+- [x] Vote for a new map and player order, and move a starting road
 - [ ] Our own take on the classic expansions, such as ships between islands
 
 ## 7. Second game: Moja

@@ -404,7 +404,10 @@ test('the turn timer counts down, stops while paused, and ends the turn', async 
     '1 minute',
   );
   await begin(pages);
-  for (const page of pages) await expect(page.getByRole('timer')).toHaveText(/^0:5\d$/);
+  // The first player to place gets a minute more.
+  for (const page of pages) {
+    await expect(page.getByRole('timer')).toHaveText(/^(2:00|1:5\d)$/);
+  }
 
   await press(ana, 'Pause game');
   await expect(ana.getByRole('button', { name: 'Resume game' })).toBeEnabled();
@@ -479,7 +482,7 @@ test('nothing covers the places to build on a map that fills the corner', async 
 test('a player draws a map, saves it and hosts a game on it', async ({ browser }) => {
   const { pages } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben'], async (host) => {
     const opening = host.waitForEvent('popup');
-    await host.getByRole('link', { name: 'Make or edit maps' }).click();
+    await host.getByRole('link', { name: 'Make, edit or share maps' }).click();
     const editor = await opening;
     await editor.getByRole('link', { name: 'New map' }).click();
     await editor.getByLabel('Name').fill('Two rows');
@@ -717,6 +720,14 @@ test('awards and robberies are announced, and the end shows how the match went',
     const stolen = end.getByRole('row', { name: 'Cards stolen' }).getByRole('cell');
     await expect(stolen.filter({ hasText: '1' })).toHaveCount(1);
   }
+  // Once the confetti has fallen, none of it is left on top of the numbers.
+  const confetti = first.locator('.confetti span');
+  await expect(confetti).not.toHaveCount(0);
+  const left = () =>
+    confetti.evaluateAll(
+      (all) => all.filter((one) => getComputedStyle(one).opacity !== '0').length,
+    );
+  await expect.poll(left, { timeout: 15_000 }).toBe(0);
 });
 
 test('the host changes the deck, saves it and uses it again', async ({ browser }) => {
@@ -766,9 +777,91 @@ test('the host changes the deck, saves it and uses it again', async ({ browser }
   await press(ana, 'Advanced');
   await decks.selectOption('Spies');
   await expect(ana.getByText(total)).toBeVisible();
+  // Changes can go back into the same deck.
+  await press(ana, 'Spy: more');
+  await expect(decks.getByRole('option', { selected: true })).toHaveText('Spies (changed)');
+  await press(ana, 'Save changes');
+  await expect(decks.getByRole('option', { selected: true })).toHaveText('Spies');
+  await decks.selectOption('Original');
+  await expect(count('Knight')).toHaveValue('14');
+  await decks.selectOption('Spies');
+  await expect(count('Spy')).toHaveValue('6');
   ana.once('dialog', (dialog) => dialog.accept());
   await press(ana, 'Delete');
   await expect(decks.getByRole('option')).toHaveText(['Not saved', 'Original']);
+});
+
+test('decks and maps can be edited and shared, and copied from a match', async ({ browser }) => {
+  const { ana, ben } = await startMatch(browser, 'sheep-for-brick');
+  const shareLink = async (name: string) => {
+    await press(ana, `Share ${name}`);
+    return ana.getByLabel(`Link to ${name}`).inputValue();
+  };
+  const count = (page: Page, card: string) => page.getByRole('spinbutton', { name: card });
+
+  // A match that ends early can be copied too.
+  await ben.getByRole('button', { name: /^Players/ }).click();
+  ben.once('dialog', (dialog) => dialog.accept());
+  await press(ben, 'Leave room');
+  const end = ana.getByRole('dialog');
+  await end.getByRole('button', { name: 'Copy this map' }).click();
+  await expect(end.getByRole('link', { name: 'Saved. Edit your map' })).toBeVisible();
+
+  await ana.goto('/games/sheep-for-brick');
+  await ana.getByRole('link', { name: 'My maps' }).click();
+  await ana.getByRole('link', { name: /^Edit Map of/ }).click();
+  await expect(
+    ana.getByText('19 hexes, for 2 to 4 players. It looks like this in every game.'),
+  ).toBeVisible();
+  await expect(ana.getByRole('button', { name: /^Row .*: any resource/ })).toHaveCount(0);
+  await ana.getByLabel('Name').fill('Our island');
+  await press(ana, 'Save');
+  await expect(ana.getByRole('status')).toHaveText('Saved');
+  await ana.getByRole('link', { name: '← My maps' }).click();
+  const map = await shareLink('Our island');
+  await ana.setViewportSize({ width: 390, height: 760 });
+
+  // Decks have the same pages.
+  await ana.goto('/games/sheep-for-brick');
+  await ana.getByRole('link', { name: 'My decks' }).click();
+  await ana.getByRole('link', { name: 'New deck' }).click();
+  await ana.getByLabel('Name').fill('Peaceful');
+  await count(ana, 'Knight').fill('3');
+  await count(ana, 'Knight').press('Enter');
+  await press(ana, 'Save');
+  await expect(ana.getByRole('status')).toHaveText('Saved');
+  await ana.setViewportSize({ width: 1280, height: 720 });
+  await ana.reload();
+  await expect(count(ana, 'Knight')).toHaveValue('3');
+  await count(ana, 'Knight').fill('4');
+  await count(ana, 'Knight').press('Enter');
+  await ana.getByLabel('Name').fill('Calm');
+  await press(ana, 'Save');
+  await expect(ana.getByRole('status')).toHaveText('Saved');
+  await ana.getByRole('link', { name: '← My decks' }).click();
+  await expect(ana.getByRole('listitem')).toHaveCount(1);
+  const deck = await shareLink('Calm');
+
+  await ben.goto(deck);
+  await expect(ben.getByRole('heading', { name: 'A deck from Ana' })).toBeVisible();
+  await expect(ben.getByText('Knight 4')).toBeVisible();
+  await press(ben, 'Save to my decks');
+  await expect(count(ben, 'Knight')).toHaveValue('4');
+  await ben.goto(map);
+  await expect(ben.getByRole('heading', { name: 'Our island' })).toBeVisible();
+  await press(ben, 'Save to my maps');
+  await expect(ben.getByLabel('Name')).toHaveValue('Our island');
+
+  // Everyone who played can also copy it later, from their profile.
+  await ben.goto('/');
+  await ben.getByRole('link', { name: /Ben/ }).first().click();
+  await press(ben, 'Copy this map');
+  await expect(ben.getByRole('link', { name: 'Saved. Edit your map' })).toBeVisible();
+
+  await press(ana, 'Stop sharing');
+  await expect(ana.getByLabel('Link to Calm')).toBeHidden();
+  await ben.goto(deck);
+  await expect(ben.getByText('This link no longer works.')).toBeVisible();
 });
 
 test('custom cards can be denied, and are played on players and places', async ({ browser }) => {
@@ -945,4 +1038,35 @@ test('a knight before rolling does not replay the last roll', async ({ browser }
   await playCard(second, 'Knight');
   await expect(robberSpots(second)).toHaveCount(18);
   await expect(second.locator('.sfb-paying')).toHaveCount(0);
+});
+
+test('players vote for a new map, and move a starting road', async ({ browser }) => {
+  const { pages } = await openTable(browser, 'sheep-for-brick', ['Ana', 'Ben'], async (host) => {
+    await host.getByRole('switch', { name: 'Vote on the map' }).click();
+    await host.getByRole('switch', { name: 'Move a starting road' }).click();
+  });
+  await begin(pages);
+  for (const page of pages) await expect(page.getByText('Play on this map?')).toBeVisible();
+  for (const page of pages) await page.getByRole('button', { name: 'New map' }).click();
+  for (const page of pages) await expect(page.getByText('And this one?')).toBeVisible();
+  // One of the two is enough to keep it.
+  await pages[0]?.getByRole('button', { name: 'Keep it' }).click();
+  await expect(pages[0]?.getByText('And this one?') as Locator).toBeHidden();
+
+  const mine = pages[0] as Page;
+  const isFirst = await mine.getByText('You are first.').isVisible();
+  const [first, second] = (isFirst ? pages : pages.toReversed()) as [Page, Page];
+  for (const page of [first, second, second, first]) await place(page);
+  const movable = first.getByRole('button', { name: /^Move the road / });
+  await expect(movable).toHaveCount(2);
+  await movable.first().click();
+  await press(first, 'Another road');
+  await movable.last().click();
+  await first
+    .getByRole('button', { name: /^Put the road / })
+    .first()
+    .click();
+  await expect(second.getByText('moved a road.')).toBeAttached();
+  await press(second, 'Keep my roads');
+  await expect(first.getByRole('button', { name: 'Roll the dice' })).toBeVisible();
 });

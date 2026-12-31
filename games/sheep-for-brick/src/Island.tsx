@@ -62,8 +62,8 @@ export function Island({
   /** A roll that just happened, to show the cards on their way. */
   freshRoll: (LogEntry & { type: 'roll' }) | null;
   /**
-   * `verb` is for spots that aren't for building or moving a piece. `first` is a hex that was
-   * already chosen.
+   * `verb` is for spots that aren't for building or moving a piece. `first` is a hex or road that
+   * was already chosen.
    */
   spots: {
     piece: Piece | HexPiece | 'hex';
@@ -391,7 +391,8 @@ export function Island({
           '--ring': `${(0.84 / width) * 100}%`,
         };
         if (place === spots.first) {
-          return <span key={place} className="sfb-spot sfb-ring sfb-first" style={style} />;
+          const shape = spots.piece === 'hex' ? 'sfb-spot sfb-ring' : 'sfb-spot';
+          return <span key={place} className={`${shape} sfb-first`} style={style} />;
         }
         return (
           <button

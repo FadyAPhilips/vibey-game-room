@@ -18,6 +18,13 @@ export const goodsOf = ({ hands, tokens }: State, seat: number) => ({
   token: tokens?.[seat] ?? 0,
 });
 
+/** What everyone else holds all together. */
+export function heldByOthers(state: State, seat: number): Goods {
+  const others = [...state.hands.keys()].filter((other) => other !== seat);
+  const sumOf = (good: Good) => others.reduce((sum, other) => sum + goodsOf(state, other)[good], 0);
+  return Object.fromEntries(GOODS.map((good) => [good, sumOf(good)])) as Goods;
+}
+
 export function addTokens(state: State, seat: number, count: number) {
   if (count === 0) return;
   state.tokens ??= state.hands.map(() => 0);
@@ -220,6 +227,9 @@ export function applyTradeMove(
       throw new IllegalMove(`You can have ${MOST_OFFERS} open offers. Withdraw one first.`);
     }
     checkTerms(state, null, move.terms);
+    if (!canPay(heldByOthers(state, seat), move.terms.get)) {
+      throw new IllegalMove('The other players have too few of those cards.');
+    }
     state.offers.push({
       ...move.terms,
       id: random.int(2 ** 32),

@@ -126,6 +126,11 @@ export interface Game<State = unknown, Move = unknown, View = unknown> extends G
   /** The game's stats once it is over, by seat. Leave out any that this match didn't keep. */
   statsFor?(state: State): Record<string, number>[];
   /**
+   * For games with `creations`: what this match was played on, for players to copy afterwards.
+   * `options` is what the host chose.
+   */
+  creationFrom?(state: State, options: Options): unknown;
+  /**
    * For games with a turn timer. What is being timed now: the last one runs, and any before it wait.
    * A countdown carries on for as long as its id is listed. Empty when nothing is timed.
    */

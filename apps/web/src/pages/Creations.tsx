@@ -1,18 +1,32 @@
-import type { CreationKind, GameInfo } from '@vibey/engine';
-import type { Creation } from '@vibey/protocol';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { creations, messageFrom } from '../api.ts';
-import { useCreations } from '../components/useCreations.ts';
+import { ShareLink } from '../components/ShareLink.tsx';
+import { useAction } from '../components/useAction.ts';
+import { useSaved } from '../components/useSaved.ts';
 import { findGame } from '../games.ts';
+import { type Item, madeShelf, type Shelf, savedShelf } from '../shelf.tsx';
 
-/** Everything the player has made for a game, such as their maps. */
+/** The shelf that the address is about: maps, or whatever was saved for one option. */
+export function useShelf() {
+  const { gameId, optionId } = useParams();
+  const game = findGame(gameId);
+  const shelf = useMemo(
+    () => game && (optionId === undefined ? madeShelf(game) : savedShelf(game, optionId)),
+    [game, optionId],
+  );
+  return game && shelf && { game, shelf };
+}
+
+/** Everything the player has made or saved for a game, such as their maps or decks. */
 export function Creations() {
-  const game = findGame(useParams().gameId);
-  return game?.creations ? (
-    <List key={game.id} game={game} kind={game.creations} />
-  ) : (
-    <p>Page not found.</p>
+  const found = useShelf();
+  if (!found) return <p>Page not found.</p>;
+  const { game, shelf } = found;
+  return (
+    <>
+      <Link to={`/games/${game.id}`}>← {game.name}</Link>
+      <List key={shelf.path} shelf={shelf} />
+    </>
   );
 }
 
@@ -20,7 +34,7 @@ export function Creations() {
 const LONGEST_NAME = 40;
 
 /** "Lake copy", then "Lake copy 2" and so on. */
-function nameForCopy(name: string, list: Creation[]) {
+function nameForCopy(name: string, list: Item[]) {
   for (let i = 1; ; i++) {
     const ending = i === 1 ? ' copy' : ` copy ${i}`;
     const copy = name.slice(0, LONGEST_NAME - ending.length).trimEnd() + ending;
@@ -28,39 +42,31 @@ function nameForCopy(name: string, list: Creation[]) {
   }
 }
 
-function List({ game, kind }: { game: GameInfo; kind: CreationKind }) {
-  const { list, error, refresh } = useCreations(game.id, true);
-  const [busy, setBusy] = useState(false);
-  const [changeError, setChangeError] = useState('');
-
-  async function change(request: () => Promise<unknown>) {
-    setBusy(true);
-    setChangeError('');
-    try {
+function List({ shelf }: { shelf: Shelf }) {
+  const { noun, isFinished } = shelf;
+  const { list, error, refresh } = useSaved(shelf.list);
+  const { busy, error: changeError, run } = useAction();
+  const [sharedId, setSharedId] = useState<string>();
+  const change = (request: () => Promise<unknown>) =>
+    run(async () => {
       await request();
       await refresh();
-    } catch (cause) {
-      setChangeError(messageFrom(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
-  const copy = ({ name, data }: Creation) =>
-    change(() => creations.create(game.id, nameForCopy(name, list ?? []), data));
+  const copy = ({ name, data }: Item) =>
+    change(() => shelf.create(nameForCopy(name, list ?? []), data));
 
-  function remove({ id, name }: Creation) {
+  function remove({ id, name }: Item) {
     if (!window.confirm(`Delete "${name}"? This can't be undone.`)) return;
-    change(() => creations.remove(id));
+    change(() => shelf.remove(id));
   }
 
   return (
     <>
-      <Link to={`/games/${game.id}`}>← {game.name}</Link>
       <div className="heading">
-        <h1>My {kind.name}s</h1>
+        <h1>My {noun}s</h1>
         <Link to="new" className="button">
-          New {kind.name}
+          New {noun}
         </Link>
       </div>
       {(changeError || error) && <p role="alert">{changeError || error}</p>}
@@ -70,34 +76,46 @@ function List({ game, kind }: { game: GameInfo; kind: CreationKind }) {
         </p>
       )}
       {list && list.length > 0 && (
-        <ul className="rows">
-          {list.map((creation) => (
-            <li key={creation.id}>
-              <strong>{creation.name}</strong>
-              <small>
-                {kind.problems(creation.data).length > 0 ? 'Not finished' : 'Ready to play'}
-              </small>
+        <ul className="rows shelf">
+          {list.map((item) => (
+            <li key={item.id}>
+              <strong>{item.name}</strong>
+              {isFinished && (
+                <small>{isFinished(item.data) ? 'Ready to play' : 'Not finished'}</small>
+              )}
               <button
                 type="button"
                 className="quiet"
-                aria-label={`Copy ${creation.name}`}
+                aria-label={`Share ${item.name}`}
+                aria-expanded={sharedId === item.id}
+                onClick={() => setSharedId(sharedId === item.id ? undefined : item.id)}
+              >
+                Share
+              </button>
+              <button
+                type="button"
+                className="quiet"
+                aria-label={`Copy ${item.name}`}
                 disabled={busy}
-                onClick={() => copy(creation)}
+                onClick={() => copy(item)}
               >
                 Copy
               </button>
               <button
                 type="button"
                 className="quiet"
-                aria-label={`Delete ${creation.name}`}
+                aria-label={`Delete ${item.name}`}
                 disabled={busy}
-                onClick={() => remove(creation)}
+                onClick={() => remove(item)}
               >
                 Delete
               </button>
-              <Link to={creation.id} className="button" aria-label={`Edit ${creation.name}`}>
+              <Link to={item.id} className="button" aria-label={`Edit ${item.name}`}>
                 Edit
               </Link>
+              {sharedId === item.id && (
+                <ShareLink shelf={shelf} item={item} onStop={() => setSharedId(undefined)} />
+              )}
             </li>
           ))}
         </ul>

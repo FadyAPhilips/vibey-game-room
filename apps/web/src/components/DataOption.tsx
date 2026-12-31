@@ -1,7 +1,9 @@
 import { controls } from '@vibey/catalog/ui';
-import type { GameOption, OptionData, Options, Preset } from '@vibey/engine';
-import { useCallback, useEffect, useState } from 'react';
-import { messageFrom, presets } from '../api.ts';
+import type { GameOption, OptionData, Options } from '@vibey/engine';
+import { useCallback } from 'react';
+import { presets } from '../api.ts';
+import { useAction } from './useAction.ts';
+import { useSaved } from './useSaved.ts';
 
 /** An option with a control of its own, and what this player saved for it. */
 export function DataOption({
@@ -13,29 +15,25 @@ export function DataOption({
   onChange,
 }: {
   gameId: string;
-  option: GameOption;
+  option: Extract<GameOption, { type: 'data' }>;
   options: Options;
   canEdit: boolean;
   disabled: boolean;
   onChange: (value: OptionData) => void;
 }) {
-  const [saved, setSaved] = useState<Preset[]>([]);
-  const [error, setError] = useState('');
-  const run = useCallback(
-    async (change?: () => Promise<unknown>) => {
-      try {
-        await change?.();
-        setSaved(await presets.list(gameId, option.id));
-        setError('');
-      } catch (cause) {
-        setError(messageFrom(cause));
-      }
-    },
-    [gameId, option.id],
-  );
-  useEffect(() => {
-    if (canEdit) run();
-  }, [canEdit, run]);
+  const load = useCallback(() => presets.list(gameId, option.id), [gameId, option.id]);
+  const { list = [], error: loadError, refresh } = useSaved(load, canEdit);
+  const { error, run } = useAction();
+  const change = (request: () => Promise<unknown>) =>
+    run(async () => {
+      await request();
+      await refresh();
+    });
+  function save(name: string, value: OptionData) {
+    const settled = option.settle?.(value, options) ?? value;
+    change(() => presets.save(gameId, option.id, name, settled));
+    onChange(settled);
+  }
 
   const Control = controls[gameId]?.[option.id];
   if (!Control) return null;
@@ -47,11 +45,19 @@ export function DataOption({
         canEdit={canEdit}
         disabled={disabled}
         onChange={onChange}
-        presets={saved}
-        onSave={(name, value) => run(() => presets.save(gameId, option.id, name, value))}
-        onRemove={(id) => run(() => presets.remove(id))}
+        library={{
+          presets: list,
+          onSave: save,
+          onRemove: (id) => change(() => presets.remove(id)),
+        }}
       />
-      {error && <p role="alert">{error}</p>}
+      {canEdit && (
+        // In a new tab, because leaving the room could hand it to another host.
+        <a href={`/games/${gameId}/saved/${option.id}`} target="_blank" rel="noreferrer">
+          Make, edit or share {option.noun}s
+        </a>
+      )}
+      {(error || loadError) && <p role="alert">{error || loadError}</p>}
     </>
   );
 }

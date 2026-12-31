@@ -13,6 +13,7 @@ import { Launcher } from './pages/Launcher.tsx';
 import { Profile } from './pages/Profile.tsx';
 import { ResetPassword } from './pages/ResetPassword.tsx';
 import { Room } from './pages/Room.tsx';
+import { Shared } from './pages/Shared.tsx';
 import { SignIn } from './pages/SignIn.tsx';
 
 export function App() {
@@ -49,6 +50,9 @@ export function App() {
           <Route path="/games/:gameId" element={<GameMenu />} />
           <Route path="/games/:gameId/creations" element={<Creations />} />
           <Route path="/games/:gameId/creations/:id" element={<EditCreation />} />
+          <Route path="/games/:gameId/saved/:optionId" element={<Creations />} />
+          <Route path="/games/:gameId/saved/:optionId/:id" element={<EditCreation />} />
+          <Route path="/shared/:code" element={<Shared />} />
           <Route path="/friends" element={<Friends />} />
           <Route path="/add-friend/:code" element={<AddFriend />} />
           <Route path="/players/:id" element={<Profile userId={id} image={image} />} />

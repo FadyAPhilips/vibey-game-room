@@ -695,6 +695,23 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.sfb-vote {
+  max-width: 23rem;
+}
+.sfb-vote strong {
+  font-size: 1.05rem;
+}
+/* When this player's turn comes, before the first roll. */
+.sfb-nth {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin-right: 0.35em;
+  border-radius: 50%;
+  background: #fff;
+  color: #26221c;
+}
 .sfb-avatar {
   flex: none;
   width: 2.7rem;

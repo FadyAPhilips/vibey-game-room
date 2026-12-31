@@ -156,7 +156,7 @@ function OptionValue({
         {select}
         {/* In a new tab, because leaving the room could hand it to another host. */}
         <a href={`/games/${gameId}/creations`} target="_blank" rel="noreferrer">
-          Make or edit {kind.name}s
+          Make, edit or share {kind.name}s
         </a>
       </span>
     );

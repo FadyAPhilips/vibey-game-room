@@ -9,6 +9,15 @@ export function presetRoutes(store: PresetStore, getUserId: GetUserId, appUrl: s
     return c.json(await store.list(c.get('userId'), game, option));
   });
 
+  app.get('/:id', async (c) => c.json(await store.get(c.req.param('id'), c.get('userId'))));
+
+  /** Unlike the next one, this never replaces anything. */
+  app.post('/new', async (c) => {
+    const { gameId, optionId, name, value } = await readBody(c);
+    const userId = c.get('userId');
+    return c.json(await store.create(userId, text(gameId), text(optionId), text(name), value), 201);
+  });
+
   app.post('/', async (c) => {
     const { gameId, optionId, name, value } = await readBody(c);
     const saved = await store.save(
@@ -19,6 +28,11 @@ export function presetRoutes(store: PresetStore, getUserId: GetUserId, appUrl: s
       value,
     );
     return c.json(saved, 201);
+  });
+
+  app.post('/:id', async (c) => {
+    const { name, value } = await readBody(c);
+    return c.json(await store.change(c.req.param('id'), c.get('userId'), text(name), value));
   });
 
   app.post('/:id/delete', async (c) => {

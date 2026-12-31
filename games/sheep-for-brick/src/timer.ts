@@ -2,12 +2,15 @@ import type { Countdown, Random } from '@vibey/engine';
 import type { Hand, Move, Piece, State } from './index.ts';
 import { RESOURCES } from './map.ts';
 import { merchantSpotsFor } from './merchant.ts';
+import { orderOf } from './opening.ts';
 import { cardsOf, targetsFor } from './robber.ts';
 import { rogueSpotsFor } from './rogue.ts';
 
 /** Quick steps have their own time, however long a turn may last. */
 const ROLL_SECONDS = 10;
 const CHOICE_SECONDS = 30;
+/** The first player to place has had no time to look at the map while others did. */
+const FIRST_LOOK_SECONDS = 60;
 /** To deny a card someone just played. It is short, because the whole table waits. */
 const DENY_SECONDS = 5;
 
@@ -33,8 +36,15 @@ export function countdownsFor(state: State): Countdown[] {
   const roll = { id: 'roll', seconds: ROLL_SECONDS };
   const own = { id: `turn-${turnsTaken}`, seconds: turnSeconds, bonus: bonusSeconds };
   switch (phase.name) {
-    case 'placing':
-      return [{ id: `place-${phase.round}-${turn}`, seconds: turnSeconds }];
+    case 'voting':
+      return [{ id: `vote-${phase.round}`, seconds: CHOICE_SECONDS }];
+    case 'placing': {
+      const isFirst = phase.round === 1 && turn === orderOf(state)[0];
+      const seconds = turnSeconds + (isFirst ? FIRST_LOOK_SECONDS : 0);
+      return [{ id: `place-${phase.round}-${turn}`, seconds }];
+    }
+    case 'moving':
+      return [{ id: `move-${turn}`, seconds: CHOICE_SECONDS }];
     case 'rolling':
       return [roll];
     case 'building':
@@ -54,6 +64,8 @@ const pick = <T>(items: readonly T[], random: Random) => items[random.int(items.
 export function forcedMove(state: State, spots: Record<Piece, number[]>, random: Random): Move {
   const { phase } = state;
   switch (phase.name) {
+    case 'moving':
+      return { type: 'keep' };
     case 'rolling':
       return { type: 'roll' };
     case 'robbing': {

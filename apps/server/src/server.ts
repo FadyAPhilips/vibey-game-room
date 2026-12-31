@@ -21,6 +21,8 @@ import { createLiveRooms, type LiveServer } from './rooms/live.ts';
 import { Presence } from './rooms/presence.ts';
 import { roomRoutes } from './rooms/routes.ts';
 import { createRoomStore } from './rooms/store.ts';
+import { shareRoutes } from './shares/routes.ts';
+import { createShareStore } from './shares/store.ts';
 import { website } from './website.ts';
 
 /** How long players can be gone before the host role passes on or their match is paused. */
@@ -135,6 +137,8 @@ export function createServer(
   app.route('/api/creations', creationRoutes(creations, getUserId, config.appUrl));
   const presets = createPresetStore(db, games);
   app.route('/api/presets', presetRoutes(presets, getUserId, config.appUrl));
+  const shares = createShareStore(db, creations, presets);
+  app.route('/api/shares', shareRoutes(shares, getUserId, config.appUrl));
   if (config.webFolder) app.route('/', website(config.webFolder));
 
   return {

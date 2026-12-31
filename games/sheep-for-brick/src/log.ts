@@ -18,6 +18,10 @@ export type LogEvent =
       by?: 'personal' | 'loaded';
     }
   | { type: 'build'; seat: number; piece: Piece }
+  /** This seat's vote decided on a new map. */
+  | { type: 'reshuffle'; seat: number }
+  /** Moved a starting road. */
+  | { type: 'moved'; seat: number }
   /** The hexes this player's road or building cleared of fog. */
   | { type: 'explore'; seat: number; hexes: Pick<Hex, 'terrain' | 'token'>[] }
   /** Chaos mode moved the numbers. */
@@ -44,6 +48,8 @@ export type LogEvent =
   /** Reached the target, and has to stay ahead for a round. */
   | { type: 'king'; seat: number; points: number }
   | { type: 'dethroned'; seat: number }
+  /** With king of the hill, showed secret points that made for a tie, or beat the king. */
+  | { type: 'reveal'; seat: number; count: number; points: number }
   /** Someone now has the longest road or largest army, taken from another player if any. */
   | { type: 'award'; seat: number; award: 'road' | 'army'; from: number | null }
   /** Their road was cut, and nobody has the longest one now. */

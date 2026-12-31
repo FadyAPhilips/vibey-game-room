@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
   customType,
   index,
   integer,
@@ -178,6 +179,23 @@ export const preset = pgTable(
   ],
 );
 
+/** Links that let anyone see and copy a creation or preset. Each belongs to one of the two. */
+export const share = pgTable(
+  'share',
+  {
+    code: text('code').primaryKey(),
+    creationId: text('creation_id')
+      .unique()
+      .references(() => creation.id, { onDelete: 'cascade' }),
+    presetId: text('preset_id')
+      .unique()
+      .references(() => preset.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    check('share_one_thing', sql`num_nonnulls(${table.creationId}, ${table.presetId}) = 1`),
+  ],
+);
+
 export const match = pgTable(
   'match',
   {
@@ -216,6 +234,8 @@ export const result = pgTable('result', {
   endedAt: time('ended_at').notNull(),
   /** Set when the match ended early because this player left or was removed. */
   leftBy: text('left_by').references(() => user.id, { onDelete: 'set null' }),
+  /** What it was played on, such as the map, for its players to copy. Null if there is nothing. */
+  creation: jsonb('creation'),
 });
 
 export const resultPlayer = pgTable(

@@ -5,6 +5,7 @@ import { messageFrom, rooms } from '../api.ts';
 import { MyRooms, RoomList } from '../components/RoomList.tsx';
 import { useRoomLists } from '../components/useRoomLists.ts';
 import { findGame, playerCount } from '../games.ts';
+import { shelvesOf } from '../shelf.tsx';
 
 export function GameMenu() {
   const game = findGame(useParams().gameId);
@@ -50,11 +51,11 @@ function Menu({ game }: { game: GameInfo }) {
           />
           Public: anyone can find and join it
         </label>
-        {game.creations && (
-          <Link to="creations" className="button">
-            My {game.creations.name}s
+        {shelvesOf(game).map(({ path, noun }) => (
+          <Link key={path} to={path} className="button">
+            My {noun}s
           </Link>
-        )}
+        ))}
       </section>
       {createError && <p role="alert">{createError}</p>}
       {error && <p role="alert">{error}</p>}
