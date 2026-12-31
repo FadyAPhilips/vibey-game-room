@@ -12,7 +12,7 @@ import {
   suitOf,
 } from './cards.ts';
 
-const SHAPES: Record<Suit, ReactNode> = {
+export const SHAPES: Record<Suit, ReactNode> = {
   spades: (
     <path d="M12 2C9 7 3 10 3 15a4.6 4.6 0 0 0 7.6 3.4L9 22h6l-1.6-3.6A4.6 4.6 0 0 0 21 15c0-5-6-8-9-13Z" />
   ),

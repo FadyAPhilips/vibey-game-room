@@ -1,4 +1,5 @@
 import { boards } from '@vibey/catalog/ui';
+import type { BoardChat } from '@vibey/engine';
 import type { MatchView } from '@vibey/protocol';
 import { playSound } from '../sound.ts';
 
@@ -7,12 +8,14 @@ export function Match({
   match,
   disabled,
   showLog,
+  chat,
   play,
 }: {
   gameId: string;
   match: MatchView;
   disabled: boolean;
   showLog: boolean;
+  chat: BoardChat;
   play: (move: unknown) => void;
 }) {
   const Board = boards[gameId];
@@ -25,6 +28,7 @@ export function Match({
       pictures={match.players.map((player) => player.picture)}
       status={statusOf(match)}
       showLog={showLog}
+      chat={chat}
       canAct={!disabled && match.active.includes(match.seat)}
       play={play}
       playSound={playSound}

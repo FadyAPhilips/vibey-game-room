@@ -183,8 +183,21 @@ export interface BoardProps<View = unknown, Move = unknown> {
   /** Whether to show the game log, for games that have one. */
   showLog: boolean;
   play: (move: Move) => void;
+  /** For boards that show the chat in their log. */
+  chat: BoardChat;
   /** Does nothing while the player has sound off. */
   playSound: (sound: Sound) => void;
+}
+
+export interface BoardChat {
+  /** Oldest first. */
+  messages: { id: number; seat: number; text: string; after: number }[];
+  /** People watching can only read. */
+  canWrite: boolean;
+  /** `after` is the latest log entry, so that the message stays below it. False if it failed. */
+  send: (text: string, after: number) => Promise<boolean>;
+  /** Why the last message wasn't sent. */
+  problem: string;
 }
 
 /** Notes played together or after each other. */

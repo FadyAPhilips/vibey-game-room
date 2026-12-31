@@ -6,6 +6,7 @@ import { friends, messageFrom, players } from '../api.ts';
 import { auth } from '../auth.ts';
 import { CopyPlayed } from '../components/CopyPlayed.tsx';
 import { FriendButton } from '../components/FriendButton.tsx';
+import { NameEditor } from '../components/NameEditor.tsx';
 import { PicturePicker } from '../components/PicturePicker.tsx';
 import { useAction } from '../components/useAction.ts';
 import { useFriends } from '../friends.tsx';
@@ -17,8 +18,9 @@ export function Profile({ userId, image }: { userId: string; image: string | nul
   const relation = useFriends().relationTo(id);
   const [profile, setProfile] = useState<ProfileView>();
   const [error, setError] = useState('');
+  const [changes, setChanges] = useState(0);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the last two only say when to load again
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the last three only say when to load again
   useEffect(() => {
     let current = true;
     players.profile(id).then(
@@ -36,7 +38,7 @@ export function Profile({ userId, image }: { userId: string; image: string | nul
     return () => {
       current = false;
     };
-  }, [id, relation, image]);
+  }, [id, relation, image, changes]);
 
   if (error) return <p role="alert">{error}</p>;
   if (profile?.id !== id) return <p>Loading…</p>;
@@ -47,7 +49,11 @@ export function Profile({ userId, image }: { userId: string; image: string | nul
       <header className="profile">
         <Avatar picture={picture} />
         <div>
-          <h1>{name}</h1>
+          {isMe ? (
+            <NameEditor name={name} onSaved={() => setChanges(changes + 1)} />
+          ) : (
+            <h1>{name}</h1>
+          )}
           {details && <small>Playing since {monthOf(details.joinedAt)}</small>}
         </div>
         {isMe ? (

@@ -7,6 +7,7 @@ import {
   openTable,
   press,
   setTimeLeft,
+  signUp,
   startMatch,
   startTable,
 } from './players.ts';
@@ -1069,4 +1070,42 @@ test('players vote for a new map, and move a starting road', async ({ browser })
   await expect(second.getByText('moved a road.')).toBeAttached();
   await press(second, 'Keep my roads');
   await expect(first.getByRole('button', { name: 'Roll the dice' })).toBeVisible();
+});
+
+test('players write to each other in the game log', async ({ browser }) => {
+  const { ana, ben, first, second } = await startMatch(browser, 'sheep-for-brick');
+  const log = (page: Page) => page.getByRole('region', { name: 'Game log' });
+  const say = async (page: Page, text: string) => {
+    await page.getByLabel('Message').fill(text);
+    await page.getByLabel('Message').press('Enter');
+  };
+  await say(ana, 'Good luck!');
+  for (const page of [ana, ben]) await expect(log(page).getByText('Good luck!')).toBeVisible();
+  await place(first);
+  await expect(log(second).getByRole('listitem')).toHaveCount(3);
+  await say(ben, 'You too');
+  // In the order it happened, with the newest first in the page and last on the screen.
+  await expect(log(ana).getByRole('listitem').first()).toContainText('You too');
+  await expect(log(ana).getByRole('listitem').last()).toContainText('Good luck!');
+
+  // With the log hidden, the button counts what is new.
+  await press(ben, 'Log');
+  await say(ana, 'Sheep for brick?');
+  await expect(ben.getByRole('button', { name: 'Log 1' })).toBeVisible();
+  await ben.getByRole('button', { name: 'Log 1' }).click();
+  await expect(log(ben).getByText('Sheep for brick?')).toBeVisible();
+  await expect(ben.getByRole('button', { name: 'Log', exact: true })).toBeVisible();
+  await ben.reload();
+  await expect(log(ben).getByText('Good luck!')).toBeVisible();
+});
+
+test('the home page has pictures, and players can change their name', async ({ browser }) => {
+  const { page } = await signUp(browser, 'Ana', '/');
+  await expect(page.locator('.tile > svg')).toHaveCount(4);
+  await page.getByTitle('Your profile').click();
+  await press(page, 'Change name');
+  await page.getByLabel('Display name').fill('Captain Sheep');
+  await press(page, 'Save');
+  await expect(page.getByRole('heading', { name: 'Captain Sheep' })).toBeVisible();
+  await expect(page.getByTitle('Your profile')).toContainText('Captain Sheep');
 });

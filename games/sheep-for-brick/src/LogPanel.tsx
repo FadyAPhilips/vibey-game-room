@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from 'react';
+import type { BoardChat } from '@vibey/engine';
+import { type FormEvent, Fragment, type ReactNode, useState } from 'react';
 import { DevelopmentFace } from './CardFace.tsx';
 import { CARDS } from './cardNames.ts';
 import type { Hand } from './index.ts';
@@ -382,19 +383,69 @@ function pictureOf(entry: LogEntry, tag: (seat: number) => ReactNode): ReactNode
   }
 }
 
-export function LogPanel({ log, nameOf }: { log: LogEntry[]; nameOf: (seat: number) => string }) {
+/** What happened, with what players wrote in between. */
+export function LogPanel({
+  log,
+  chat,
+  nameOf,
+}: {
+  log: LogEntry[];
+  chat: BoardChat;
+  nameOf: (seat: number) => string;
+}) {
+  const latest = log.at(-1)?.id ?? 0;
+  // Newest first here and turned around by the styles, which keeps it scrolled to the end.
+  const lines = [
+    ...log.map((entry) => ({ after: entry.id, key: `log ${entry.id}`, entry })),
+    ...chat.messages.map((said) => ({ after: said.after, key: `chat ${said.id}`, said })),
+  ].sort((a, b) => a.after - b.after);
   return (
     <section aria-label="Game log" className="sfb-log">
       <h3>Game log</h3>
-      {log.length === 0 && <p>Nothing has happened yet.</p>}
-      {/* Newest first here and turned around by the styles, which keeps it scrolled to the end. */}
+      {lines.length === 0 && <p>Nothing has happened yet.</p>}
       <ol>
-        {log.toReversed().map((entry) => (
-          <li key={entry.id}>
-            <LogLine entry={entry} nameOf={nameOf} />
+        {lines.toReversed().map((line) => (
+          <li key={line.key} className={'said' in line ? 'sfb-said' : undefined}>
+            {'said' in line ? (
+              <>
+                <NameTag seat={line.said.seat}>{nameOf(line.said.seat)}</NameTag> {line.said.text}
+              </>
+            ) : (
+              <LogLine entry={line.entry} nameOf={nameOf} />
+            )}
           </li>
         ))}
       </ol>
+      {chat.canWrite && <ChatBox chat={chat} latest={latest} />}
     </section>
+  );
+}
+
+function ChatBox({ chat, latest }: { chat: BoardChat; latest: number }) {
+  const [text, setText] = useState('');
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    const written = text.trim();
+    if (!written) return;
+    // Cleared at once, so that the next message can be typed. It comes back if this one fails.
+    setText('');
+    if (!(await chat.send(written, latest))) setText((newer) => newer || written);
+  }
+  return (
+    <form className="sfb-chat" onSubmit={send}>
+      <input
+        aria-label="Message"
+        placeholder="Say something"
+        maxLength={200}
+        autoComplete="off"
+        enterKeyHint="send"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <button type="submit" aria-label="Send" title="Send">
+        ➤
+      </button>
+      {chat.problem && <small role="alert">{chat.problem}</small>}
+    </form>
   );
 }

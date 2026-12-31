@@ -317,3 +317,20 @@ test('in a game that carries on, leaving counts for the others only', async () =
     });
   }
 });
+
+test('players can change their name, and others see it', async () => {
+  const [ana, ben] = [await newPlayer(base, 'ana'), await newPlayer(base, 'ben')];
+  const { code } = await (await ana.post('', { gameId: 'scored', isPublic: false })).json();
+  await ben.post(`/${code}/join`);
+  // It goes to the rooms that the player has open.
+  const [watcher, open] = [await ben.watch(code), await ana.watch(code)];
+  expect((await ana.setName('  Queen \n Ana ')).status).toBe(200);
+  await vi.waitFor(() => expect(watcher.latest?.players[0]?.name).toBe('Queen Ana'));
+  for (const one of [watcher, open]) one.close();
+  for (const name of ['  ', '\u200b\u200b', 'x'.repeat(31), 5]) {
+    expect((await ana.setName(name)).status).toBe(400);
+  }
+  expect((await ana.setName('Ana')).status).toBe(429);
+  // The way around these checks is closed.
+  expect((await ben.updateUser({ name: 'x'.repeat(500) })).status).toBe(404);
+});

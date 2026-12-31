@@ -133,6 +133,8 @@ Ideas that need fleshing out before anyone builds them, in the order they build 
 
 - [x] Spectators: anyone with the link can watch, unless the host turns it off, and sees only what is public ([0020](decisions/0020-spectators.md))
 - [ ] Spectators in Moja
+- [x] Write to each other in the game log of Sheep for Brick ([0023](decisions/0023-chat.md))
+- [ ] Chat in the setup room and the other games
 - [ ] Groups: people who always play together, with a scoreboard for each game and across all games
 - [ ] Game nights: a tournament over several games, with points for each place
 - [ ] Chips: earned by winning, never bought or cashed out, with a top-up for anyone who runs out

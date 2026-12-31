@@ -1,6 +1,7 @@
 import type { ClientToServer, ServerToClient } from '@vibey/protocol';
 import type { Server } from 'socket.io';
 import { Refusal } from '../http.ts';
+import { createChat } from './chat.ts';
 import { Presence } from './presence.ts';
 import type { RoomStore } from './store.ts';
 
@@ -32,6 +33,7 @@ export function createLiveRooms(
   const running = new Set<Promise<void>>();
   /** Kept apart, because people watching don't keep a room or a match going. */
   const spectating = new Presence();
+  const chat = createChat();
   let closing = false;
 
   async function send(code: string) {
@@ -60,6 +62,7 @@ export function createLiveRooms(
       if (error instanceof Refusal && error.status === 404) {
         io.in(code).emit('removed');
         io.in(code).disconnectSockets();
+        chat.forget(code);
       } else console.error(`Could not update room ${code}`, error);
     }
   }
@@ -199,11 +202,27 @@ export function createLiveRooms(
       socket.on('disconnect', stopWatching);
       await socket.join(code);
       answer(true);
+      socket.emit('chat', chat.messagesIn(code), true);
       // This checks again, in case the player was removed a moment ago.
       publish(code);
     }
     socket.on('watch', (code, answer) => openRoom(code, answer, false));
     socket.on('spectate', (code, answer) => openRoom(code, answer, true));
+    socket.on('say', (message, answer) => {
+      if (typeof answer !== 'function') return;
+      const { watching: code, isSpectator, userId } = socket.data;
+      // Whoever leaves or is removed is disconnected, so this is someone in the room.
+      if (!code || !socket.rooms.has(code) || isSpectator) {
+        return answer('Only players can write here.');
+      }
+      try {
+        io.in(code).emit('chat', [chat.say(code, userId, message)], false);
+        answer(null);
+      } catch (error) {
+        if (!(error instanceof Refusal)) throw error;
+        answer(error.message);
+      }
+    });
   });
 
   return {

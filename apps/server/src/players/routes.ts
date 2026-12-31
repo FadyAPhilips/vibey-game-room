@@ -1,4 +1,4 @@
-import { type GetUserId, limitEach, playerApp, Refusal, readBody } from '../http.ts';
+import { type GetUserId, limitEach, playerApp, Refusal, readBody, text } from '../http.ts';
 import type { PlayerStore } from './store.ts';
 
 const MINUTE = 60_000;
@@ -7,7 +7,7 @@ const LARGEST_PHOTO = 100 * 1024;
 
 export function playerRoutes(
   store: PlayerStore,
-  /** Shows a new picture in every room the player has open. */
+  /** Shows a new name or picture in every room the player has open. */
   onChange: (userId: string) => void,
   getUserId: GetUserId,
   appUrl: string,
@@ -18,6 +18,21 @@ export function playerRoutes(
     10 * MINUTE,
     "You've changed your picture a lot. Try again in a few minutes.",
   );
+
+  const limitNames = limitEach(
+    5,
+    10 * MINUTE,
+    "You've changed your name a lot. Try again in a few minutes.",
+  );
+
+  app.post('/name', async (c) => {
+    const { name } = await readBody(c);
+    const userId = c.get('userId');
+    limitNames(userId);
+    await store.setName(userId, text(name));
+    onChange(userId);
+    return c.json({ ok: true });
+  });
 
   app.post('/picture', async (c) => {
     const { picture } = await readBody(c);

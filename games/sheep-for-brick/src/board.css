@@ -630,6 +630,30 @@
   height: 1.5rem;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
+.sfb-said {
+  overflow-wrap: anywhere;
+}
+.sfb-chat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: auto;
+}
+.sfb-chat input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+}
+.sfb-chat button {
+  padding: 0.45rem 0.6rem;
+}
+.sfb-chat small {
+  flex-basis: 100%;
+  color: #ffc2b5;
+}
 .sfb-log ol {
   display: flex;
   flex-direction: column-reverse;

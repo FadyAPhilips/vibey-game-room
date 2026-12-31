@@ -6,12 +6,14 @@ import { messageFrom, rooms } from '../api.ts';
 import { Countdown } from '../components/Countdown.tsx';
 import { GameSetup } from '../components/GameSetup.tsx';
 import { InviteFriends } from '../components/InviteFriends.tsx';
+import { LogButton } from '../components/LogButton.tsx';
 import { Match } from '../components/Match.tsx';
 import { MatchEnd } from '../components/MatchEnd.tsx';
 import { Notice } from '../components/Notice.tsx';
 import { PauseControls } from '../components/PauseControls.tsx';
 import { RoomPlayers } from '../components/RoomPlayers.tsx';
 import { TopBar } from '../components/TopBar.tsx';
+import { useChat } from '../components/useChat.ts';
 import { useCreations } from '../components/useCreations.ts';
 import { useLiveRoom } from '../components/useLiveRoom.ts';
 import { Spectators, WatchedRoom } from '../components/WatchedRoom.tsx';
@@ -95,7 +97,7 @@ function RoomLoader({ code, userId }: { code: string; userId: string }) {
 }
 
 function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) {
-  const { room, connected, isOut } = useLiveRoom(initial, 'watch');
+  const { room, connected, isOut, messages, say } = useLiveRoom(initial, 'watch');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -107,6 +109,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
   // The finished match this player is done with. Kept for this tab, so a refresh changes nothing.
   const doneKey = `done:${code}`;
   const [doneId, setDoneId] = useState(() => sessionStorage.getItem(doneKey));
+  const { chat, unread } = useChat({ messages, say }, room.match, showLog);
   /** The finished match whose result they closed to look at the board. */
   const [closedId, setClosedId] = useState<string>();
 
@@ -228,16 +231,14 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
   const buttons = (
     <>
       {match && gamesWithLog.includes(room.gameId) && (
-        <button
-          type="button"
-          aria-pressed={showLog}
+        <LogButton
+          isShown={showLog}
+          unread={unread}
           onClick={() => {
             closeMenu();
             setShowLog(!showLog);
           }}
-        >
-          Log
-        </button>
+        />
       )}
       <button
         type="button"
@@ -287,6 +288,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
           <>
             <button type="button" className="menu-button" popoverTarget="room-menu">
               Menu
+              {unread > 0 && <span className="badge">{unread}</span>}
             </button>
             <div id="room-menu" ref={menu} className="menu dropdown" popover="auto">
               {buttons}
@@ -336,6 +338,7 @@ function JoinedRoom({ initial, userId }: { initial: RoomView; userId: string }) 
             match={match}
             disabled={busy || !connected}
             showLog={showLog}
+            chat={chat}
             play={(move) => run(() => rooms.move(code, match.id, move))}
           />
         </>
