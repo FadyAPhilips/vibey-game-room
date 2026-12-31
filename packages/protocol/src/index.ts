@@ -89,6 +89,16 @@ export interface MatchView {
   leftBy: string | null;
 }
 
+/** What a player wrote during a match. */
+export interface ChatMessage {
+  id: number;
+  matchId: string;
+  playerId: string;
+  text: string;
+  /** The latest entry in the game log when it was written, to show it in the right place. */
+  after: number;
+}
+
 export interface RoomLists {
   /** Rooms the player has joined. */
   mine: RoomView[];
@@ -175,6 +185,8 @@ export interface ServerToClient {
   friends: () => void;
   /** The latest state of the room being watched. */
   room: (room: RoomView) => void;
+  /** Everything written so far, after opening the room, and then each new message. */
+  chat: (messages: ChatMessage[], isAll: boolean) => void;
   /** The player is no longer in the room, or may no longer watch it. */
   removed: () => void;
 }
@@ -184,4 +196,9 @@ export interface ClientToServer {
   watch: (code: string, answer: (ok: boolean) => void) => void;
   /** The same for someone who only watches the match. */
   spectate: (code: string, answer: (ok: boolean) => void) => void;
+  /** Writes in the chat of the room being played in. Answers with what went wrong, if anything. */
+  say: (
+    message: Pick<ChatMessage, 'matchId' | 'text' | 'after'>,
+    answer: (problem: string | null) => void,
+  ) => void;
 }

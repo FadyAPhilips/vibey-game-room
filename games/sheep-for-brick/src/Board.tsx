@@ -301,7 +301,7 @@ export function Board(props: Props) {
       {(news?.type === 'robber' || news?.type === 'rogue') && (
         <FlyingCard key={news.id} news={news} />
       )}
-      {showLog && <LogPanel log={log} nameOf={nameOf} />}
+      {showLog && <LogPanel log={log} chat={props.chat} nameOf={nameOf} />}
       <div className={fillsTopLeft(view.hexes) ? 'sfb-sea sfb-strip' : 'sfb-sea'}>
         <MapView onMiss={() => setSite(null)}>
           <Island

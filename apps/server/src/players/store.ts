@@ -11,6 +11,19 @@ import { Refusal } from '../http.ts';
 import { PERSON, toPerson } from '../people.ts';
 import { isPhoto } from './photo.ts';
 
+/** The same as when signing up. */
+const LONGEST_NAME = 30;
+
+/** Without line breaks and invisible characters, which could make a name look empty. */
+function readPlayerName(input: string) {
+  const name = input.replace(/[\p{C}\p{Z}]+/gu, ' ').trim();
+  if (!name) throw new Refusal(400, 'Enter a name.');
+  if (name.length > LONGEST_NAME) {
+    throw new Refusal(400, `Use at most ${LONGEST_NAME} characters for your name.`);
+  }
+  return name;
+}
+
 const PAGE = 20;
 /** What counts in the stats. */
 const COUNTED: Outcome[] = ['won', 'lost', 'draw'];
@@ -101,6 +114,11 @@ export function createPlayerStore(db: Database, friends: FriendStore, games: Gam
         await tx.delete(photo).where(eq(photo.userId, userId));
         await saveImage(tx, userId, picture);
       });
+    },
+
+    async setName(userId: string, input: string) {
+      const name = readPlayerName(input);
+      await db.update(user).set({ name, updatedAt: new Date() }).where(eq(user.id, userId));
     },
 
     /** Replaces the photo they had. */

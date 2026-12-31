@@ -85,6 +85,13 @@ button.quiet {
 .tile h2 {
   margin: 0;
 }
+/* Fills the top of the tile, to its edges. */
+.tile > svg {
+  display: block;
+  width: calc(100% + 2.5rem);
+  margin: -1.25rem -1.25rem 1rem;
+  border-radius: 0.75rem 0.75rem 0 0;
+}
 .empty {
   padding: 1.25rem;
   border: 1px dashed currentColor;
@@ -284,9 +291,18 @@ h1.brand {
 }
 .profile > .avatar,
 .person .avatar {
-  width: 5rem;
-  height: 5rem;
+  width: clamp(7rem, 24vw, 10rem);
+  height: clamp(7rem, 24vw, 10rem);
   margin: 0;
+}
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.3rem 0.6rem;
+}
+div.name {
+  align-items: center;
 }
 .person {
   display: grid;

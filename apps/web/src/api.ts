@@ -37,6 +37,7 @@ export const messageFrom = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Something went wrong. Try again.';
 
 export const players = {
+  setName: (name: string) => request('/players/name', { name }),
   setPicture: (picture: Animal) => request('/players/picture', { picture }),
   setPhoto: (photo: Blob) => request('/players/photo', photo),
   profile: (id: string) => request<Profile>(`/players/${encodeURIComponent(id)}`),

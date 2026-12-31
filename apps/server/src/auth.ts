@@ -28,6 +28,8 @@ export function createAuth(config: Config, db: Database) {
     basePath: '/api/auth',
     secret: config.authSecret,
     trustedOrigins: [config.appUrl],
+    // Names and pictures are changed through our own routes, which check them.
+    disabledPaths: ['/update-user'],
     database: drizzleAdapter(db, { provider: 'pg', schema }),
     emailAndPassword: {
       enabled: true,

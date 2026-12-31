@@ -1,4 +1,5 @@
 import { games } from '@vibey/catalog';
+import { covers } from '@vibey/catalog/covers';
 import { Link } from 'react-router';
 import { MyRooms } from '../components/RoomList.tsx';
 import { useRoomLists } from '../components/useRoomLists.ts';
@@ -10,15 +11,19 @@ export function Launcher() {
     <>
       <h1>Pick a game</h1>
       <ul className="games">
-        {games.map((game) => (
-          <li key={game.id}>
-            <Link to={`/games/${game.id}`} className="tile">
-              <h2>{game.name}</h2>
-              <p>{game.description}</p>
-              <small>{playerCount(game)}</small>
-            </Link>
-          </li>
-        ))}
+        {games.map((game) => {
+          const Cover = covers[game.id];
+          return (
+            <li key={game.id}>
+              <Link to={`/games/${game.id}`} className="tile">
+                {Cover && <Cover />}
+                <h2>{game.name}</h2>
+                <p>{game.description}</p>
+                <small>{playerCount(game)}</small>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       {error && <p role="alert">{error}</p>}
       {lists && <MyRooms rooms={lists.mine} />}
