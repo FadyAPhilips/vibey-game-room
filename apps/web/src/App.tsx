@@ -5,6 +5,7 @@ import { Invitations } from './components/Invitations.tsx';
 import { TopBar } from './components/TopBar.tsx';
 import { FriendsProvider } from './friends.tsx';
 import { AddFriend } from './pages/AddFriend.tsx';
+import { Changelog } from './pages/Changelog.tsx';
 import { Creations } from './pages/Creations.tsx';
 import { EditCreation } from './pages/EditCreation.tsx';
 import { Friends } from './pages/Friends.tsx';
@@ -53,6 +54,7 @@ export function App() {
           <Route path="/games/:gameId/saved/:optionId" element={<Creations />} />
           <Route path="/games/:gameId/saved/:optionId/:id" element={<EditCreation />} />
           <Route path="/shared/:code" element={<Shared />} />
+          <Route path="/changelog" element={<Changelog />} />
           <Route path="/friends" element={<Friends />} />
           <Route path="/add-friend/:code" element={<AddFriend />} />
           <Route path="/players/:id" element={<Profile userId={id} image={image} />} />

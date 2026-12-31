@@ -179,6 +179,7 @@ A project of its own: a computer player that knows how to play each game well. I
 - [x] Phone layout, upright and on its side
 - [x] Profiles with stats and match history, friends and room invitations ([0016](decisions/0016-profiles-and-friends.md))
 - [x] Profile pictures of the player's own ([0017](decisions/0017-uploaded-photos.md))
+- [x] Version numbers and a changelog ([0024](decisions/0024-version-numbers.md))
 - [ ] Handle bad profile pictures: report and remove them, before strangers can join
 - [ ] Crop a profile picture while uploading it
 - [ ] A web address of our own

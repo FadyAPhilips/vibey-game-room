@@ -1,6 +1,7 @@
 import { games } from '@vibey/catalog';
 import { covers } from '@vibey/catalog/covers';
 import { Link } from 'react-router';
+import { version } from '../changelog.ts';
 import { MyRooms } from '../components/RoomList.tsx';
 import { useRoomLists } from '../components/useRoomLists.ts';
 import { playerCount } from '../games.ts';
@@ -27,6 +28,9 @@ export function Launcher() {
       </ul>
       {error && <p role="alert">{error}</p>}
       {lists && <MyRooms rooms={lists.mine} />}
+      <footer className="version-line">
+        Version {version} · <Link to="/changelog">Changelog</Link>
+      </footer>
     </>
   );
 }
