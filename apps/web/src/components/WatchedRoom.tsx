@@ -1,5 +1,4 @@
 import { Avatar } from '@vibey/avatars/ui';
-import { gamesWithLog } from '@vibey/catalog/ui';
 import type { Person, RoomView } from '@vibey/protocol';
 import { useEffect, useState } from 'react';
 import { findGame } from '../games.ts';
@@ -56,7 +55,7 @@ export function WatchedRoom({
         {!connected && <span role="status">Connecting…</span>}
         {match && <Countdown match={match} />}
         <strong className="watching">Watching</strong>
-        {gamesWithLog.includes(room.gameId) && (
+        {match && (
           <LogButton isShown={showLog} unread={unread} onClick={() => setShowLog(!showLog)} />
         )}
         <button

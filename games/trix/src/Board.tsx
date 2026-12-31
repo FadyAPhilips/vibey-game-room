@@ -4,9 +4,10 @@ import { type ReactNode, useEffect, useState } from 'react';
 import './board.css';
 import { CardFace } from './CardFace.tsx';
 import { ContractPicker } from './ContractPicker.tsx';
-import { nameOf, sorted, suitOf } from './cards.ts';
-import { ABOUT, namesOf } from './contracts.ts';
-import { KINGDOMS, type Move, type News, type View } from './index.ts';
+import { sorted, suitOf } from './cards.ts';
+import { ABOUT } from './contracts.ts';
+import { KINGDOMS, type Move, type View } from './index.ts';
+import { describe } from './log.ts';
 import { ScoreSheet, signed } from './ScoreSheet.tsx';
 import { useSounds } from './sounds.ts';
 import { Columns, nearestTo, sideOf, Trick } from './Table.tsx';
@@ -25,6 +26,7 @@ export function Board({
   canAct,
   play,
   playSound,
+  showLog,
 }: BoardProps<View, Move>) {
   useSounds(view.news, seat, playSound);
   const [showsScores, setShowsScores] = useState(false);
@@ -97,7 +99,12 @@ export function Board({
           )}
         </section>
       </div>
-      <ul aria-label="Latest moves" className="trix-news" aria-live="polite">
+      {/* Still read aloud when the log shows them. */}
+      <ul
+        aria-label="Latest moves"
+        className={showLog ? 'trix-words' : 'trix-news'}
+        aria-live="polite"
+      >
         {view.news.slice(-NEWS_SHOWN).map((news) => (
           <li key={news.id}>{describe(news, nameFor)}</li>
         ))}
@@ -243,24 +250,4 @@ function hintFor({ contracts, trick, playable }: View) {
   const suit = suitOf(led.card);
   if (playable.some((card) => suitOf(card) === suit)) return `Follow ${suit}.`;
   return `You have no ${suit}, so play anything.`;
-}
-
-function describe(news: News, nameFor: (seat: number) => string) {
-  const who = nameFor(news.seat);
-  switch (news.type) {
-    case 'deal':
-      return `The cards are dealt for kingdom ${news.kingdom + 1}.`;
-    case 'announce':
-      return `${who} announced ${namesOf(news.contracts)}.`;
-    case 'play':
-      return `${who} played the ${nameOf(news.card)}.`;
-    case 'pass':
-      return `${who} passed.`;
-    case 'trick':
-      return `${who} won the trick${news.points === 0 ? '' : `: ${signed(news.points)}`}.`;
-    case 'out':
-      return `${who} finished: ${signed(news.points)}.`;
-    case 'timeout':
-      return `${who} ran out of time.`;
-  }
 }

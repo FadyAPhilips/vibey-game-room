@@ -1,11 +1,14 @@
 import type { BoardProps, EditorProps, OptionControlProps, Options } from '@vibey/engine';
+import { logLines as mojaLog } from '@vibey/moja/log';
 import { Board as MojaBoard } from '@vibey/moja/ui';
 import { DeckMenu } from '@vibey/sheep-for-brick/deck';
 import { MapEditor } from '@vibey/sheep-for-brick/editor';
 import { MapPreview } from '@vibey/sheep-for-brick/preview';
 import { Summary } from '@vibey/sheep-for-brick/summary';
 import { Board as SheepForBrickBoard } from '@vibey/sheep-for-brick/ui';
+import { logLines as ticTacToeLog } from '@vibey/tic-tac-toe/log';
 import { Board as TicTacToeBoard } from '@vibey/tic-tac-toe/ui';
+import { logLines as trixLog } from '@vibey/trix/log';
 import { Board as TrixBoard } from '@vibey/trix/ui';
 import type { ComponentType } from 'react';
 
@@ -37,5 +40,14 @@ export const editors: Record<string, ComponentType<EditorProps>> = {
   'sheep-for-brick': MapEditor as ComponentType<EditorProps>,
 };
 
-/** Games whose board can show a log, so the room offers a button for it. */
-export const gamesWithLog = ['sheep-for-brick'];
+type LogLines = (
+  view: unknown,
+  nameFor: (seat: number) => string,
+) => { id: number; text: string }[];
+
+/** What the log shows beside the board, oldest first. Boards that aren't here draw their own. */
+export const logs: Record<string, LogLines> = {
+  moja: mojaLog as LogLines,
+  'tic-tac-toe': ticTacToeLog as LogLines,
+  trix: trixLog as LogLines,
+};

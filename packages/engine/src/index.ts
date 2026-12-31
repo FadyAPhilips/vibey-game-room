@@ -180,10 +180,10 @@ export interface BoardProps<View = unknown, Move = unknown> {
   status: string;
   /** Whether this player may act now. */
   canAct: boolean;
-  /** Whether to show the game log, for games that have one. */
+  /** Whether the game log shows, beside the board unless it draws its own. */
   showLog: boolean;
   play: (move: Move) => void;
-  /** For boards that show the chat in their log. */
+  /** For boards that draw their own log, which the chat is in. */
   chat: BoardChat;
   /** Does nothing while the player has sound off. */
   playSound: (sound: Sound) => void;
