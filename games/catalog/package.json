@@ -9,6 +9,7 @@
     "./covers": "./src/covers.tsx"
   },
   "dependencies": {
+    "@vibey/dibs": "*",
     "@vibey/engine": "*",
     "@vibey/moja": "*",
     "@vibey/sheep-for-brick": "*",

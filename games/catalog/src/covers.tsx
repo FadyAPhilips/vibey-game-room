@@ -1,3 +1,4 @@
+import { LOOKS } from '@vibey/dibs/art';
 import { Scene } from '@vibey/sheep-for-brick/scenery';
 import { SHAPES } from '@vibey/trix/faces';
 import type { ComponentType, ReactNode } from 'react';
@@ -125,6 +126,28 @@ const Trix = () => (
   </Cover>
 );
 
+const PLACES = [
+  { district: 'sky', x: 78, y: 100, turn: -20 },
+  { district: 'orange', x: 133, y: 86, turn: -7 },
+  { district: 'green', x: 188, y: 86, turn: 7 },
+  { district: 'blue', x: 243, y: 100, turn: 20 },
+] as const;
+
+const Dibs = () => (
+  <Cover>
+    <path d="M0 0H320V170H0z" fill="#8a2f5d" />
+    <circle cx="160" cy="95" r="95" fill="#a33d70" />
+    {PLACES.map(({ district, ...place }) => (
+      <Card key={district} {...place} fill={LOOKS[district].color}>
+        <rect x="-30" y="-26" width="60" height="71" fill="#fffdf6" opacity=".88" />
+        <g transform="translate(-22 -13) scale(1.85)" fill={LOOKS[district].color}>
+          {LOOKS[district].symbol}
+        </g>
+      </Card>
+    ))}
+  </Cover>
+);
+
 const TicTacToe = () => (
   <Cover>
     <path d="M0 0H320V170H0z" fill="#21503f" />
@@ -142,6 +165,7 @@ const TicTacToe = () => (
 
 /** The picture for each game on the home page, by game id. */
 export const covers: Record<string, ComponentType> = {
+  dibs: Dibs,
   moja: Moja,
   'sheep-for-brick': SheepForBrick,
   'tic-tac-toe': TicTacToe,

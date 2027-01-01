@@ -10,6 +10,7 @@ async function shoot(page: Page, name: string) {
 
 for (const [gameId, names] of [
   ['sheep-for-brick', ['Ana', 'Ben', 'Cleo']],
+  ['dibs', ['Ana', 'Ben', 'Cleo']],
   ['trix', ['Ana', 'Ben', 'Cleo', 'Dan']],
 ] as const) {
   test(`someone with the link watches ${gameId} without any cards`, async ({ browser }) => {

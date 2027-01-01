@@ -165,7 +165,7 @@ From players who are used to Colonist.
 
 - [x] Trix ([spec](games/trix.md))
 - [ ] Poker, once there are chips
-- [ ] Our own take on Monopoly Deal, the card game
+- [x] Dibs, our own take on Monopoly Deal ([spec](games/dibs.md))
 
 ## 10. Bot players
 
