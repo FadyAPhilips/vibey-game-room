@@ -1,0 +1,21 @@
+{
+  "name": "@vibey/dibs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui": "./src/Board.tsx",
+    "./cards": "./src/cards.ts",
+    "./payment": "./src/payment.ts",
+    "./piles": "./src/piles.ts",
+    "./art": "./src/art.tsx",
+    "./log": "./src/log.ts",
+    "./summary": "./src/Summary.tsx"
+  },
+  "dependencies": {
+    "@vibey/avatars": "*",
+    "@vibey/engine": "*",
+    "react": "^19.3.1"
+  }
+}

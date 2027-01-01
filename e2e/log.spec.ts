@@ -11,6 +11,7 @@ async function say(page: Page, text: string) {
 
 const TABLES = [
   { id: 'moja', names: ['Ana', 'Ben', 'Cleo'], first: 'Draw a card', entry: / (drew|played) / },
+  { id: 'dibs', names: ['Ana', 'Ben', 'Cleo'], first: null, entry: / drew 2 cards/ },
   { id: 'trix', names: ['Ana', 'Ben', 'Cleo', 'Dan'], first: null, entry: /The cards are dealt/ },
   {
     id: 'tic-tac-toe',

@@ -1101,7 +1101,7 @@ test('players write to each other in the game log', async ({ browser }) => {
 
 test('the home page has pictures, and players can change their name', async ({ browser }) => {
   const { page } = await signUp(browser, 'Ana', '/');
-  await expect(page.locator('.tile > svg')).toHaveCount(4);
+  await expect(page.locator('.tile > svg')).toHaveCount(5);
   await page.getByTitle('Your profile').click();
   await press(page, 'Change name');
   await page.getByLabel('Display name').fill('Captain Sheep');

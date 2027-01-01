@@ -1,3 +1,6 @@
+import { logLines as dibsLog } from '@vibey/dibs/log';
+import { Summary as DibsSummary } from '@vibey/dibs/summary';
+import { Board as DibsBoard } from '@vibey/dibs/ui';
 import type { BoardProps, EditorProps, OptionControlProps, Options } from '@vibey/engine';
 import { logLines as mojaLog } from '@vibey/moja/log';
 import { Board as MojaBoard } from '@vibey/moja/ui';
@@ -14,6 +17,7 @@ import type { ComponentType } from 'react';
 
 /** The board for each game, by game id. Kept apart from the rules, which the server also loads. */
 export const boards: Record<string, ComponentType<BoardProps>> = {
+  dibs: DibsBoard as ComponentType<BoardProps>,
   moja: MojaBoard as ComponentType<BoardProps>,
   'sheep-for-brick': SheepForBrickBoard as ComponentType<BoardProps>,
   'tic-tac-toe': TicTacToeBoard as ComponentType<BoardProps>,
@@ -32,6 +36,7 @@ export const controls: Record<string, Record<string, ComponentType<OptionControl
 
 /** For games that show how the match went, once someone has won. */
 export const summaries: Record<string, ComponentType<{ view: unknown; players: string[] }>> = {
+  dibs: DibsSummary as ComponentType<{ view: unknown; players: string[] }>,
   'sheep-for-brick': Summary as ComponentType<{ view: unknown; players: string[] }>,
 };
 
@@ -47,6 +52,7 @@ type LogLines = (
 
 /** What the log shows beside the board, oldest first. Boards that aren't here draw their own. */
 export const logs: Record<string, LogLines> = {
+  dibs: dibsLog as LogLines,
   moja: mojaLog as LogLines,
   'tic-tac-toe': ticTacToeLog as LogLines,
   trix: trixLog as LogLines,

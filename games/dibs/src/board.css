@@ -1,0 +1,1013 @@
+.dibs {
+  --size: clamp(4.5rem, 10vmin, 6.2rem);
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: 0.7rem 0.8rem;
+  background: radial-gradient(circle at 50% 38%, #2a6350, var(--felt) 70%);
+}
+.dibs :is(h2, p, ul) {
+  margin: 0;
+}
+.dibs ul {
+  padding: 0;
+  list-style: none;
+}
+.dibs small {
+  font-size: 0.85rem;
+}
+.dibs-words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dibs-icon {
+  display: block;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+}
+
+/* A card. Everything on it grows with its width. */
+.dibs-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: var(--size);
+  height: calc(var(--size) * 1.4);
+  overflow: hidden;
+  border: calc(var(--size) * 0.035) solid #fffaf0;
+  border-radius: calc(var(--size) * 0.09);
+  background: #fffaf0;
+  color: #26221c;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 45%);
+  /* On small cards, the picture gives way to the words. */
+  font-size: max(calc(var(--size) * 0.118), 0.6rem);
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: center;
+  user-select: none;
+}
+.dibs-head,
+.dibs-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  flex: none;
+  height: 2.2em;
+  padding: 0 0.3em;
+  background: var(--c);
+  color: var(--k, #fff);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.dibs-head {
+  border-radius: 0.4em 0.4em 0 0;
+  text-align: left;
+}
+.dibs-value {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 1.4em;
+  height: 1.4em;
+  border-radius: 1em;
+  background: #fffaf0;
+  color: #26221c;
+}
+.dibs-scene {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 0;
+  background: color-mix(in srgb, var(--c), #fffaf0 78%);
+  color: var(--c);
+}
+.dibs-scene > .dibs-icon {
+  width: calc(var(--size) * 0.41);
+  height: calc(var(--size) * 0.41);
+}
+.dibs-two {
+  grid-template-columns: 1fr 1fr;
+}
+.dibs-two > .dibs-icon {
+  width: calc(var(--size) * 0.3);
+  height: calc(var(--size) * 0.3);
+}
+.dibs-foot {
+  justify-content: center;
+  border-radius: 0 0 0.4em 0.4em;
+  background: var(--c2);
+  color: var(--k2);
+}
+.dibs-rents {
+  display: flex;
+  justify-content: center;
+  flex: none;
+  gap: 0.2em;
+  padding: 0.4em 0 0.2em;
+}
+.dibs-rents i {
+  display: grid;
+  place-items: center;
+  min-width: 1.5em;
+  height: 1.7em;
+  border: 0.13em solid transparent;
+  border-radius: 0.3em;
+  background: rgb(38 34 28 / 8%);
+  font-style: normal;
+  font-weight: 700;
+}
+.dibs-rents .dibs-full {
+  border-color: var(--c);
+}
+.dibs-rents .dibs-now {
+  background: var(--c);
+  color: var(--k);
+}
+.dibs-joker .dibs-head,
+.dibs-joker .dibs-foot {
+  background: #26221c;
+  color: #fff;
+}
+.dibs-joker .dibs-scene {
+  background: linear-gradient(120deg, var(--rainbow));
+  color: #fff;
+  font-size: 1em;
+}
+.dibs-disc {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--size) * 0.48);
+  height: calc(var(--size) * 0.48);
+  margin: calc(var(--size) * 0.06) auto calc(var(--size) * 0.04);
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+}
+.dibs-disc > .dibs-icon {
+  width: 60%;
+  height: 60%;
+}
+.dibs-split {
+  grid-template-columns: 1fr 1fr;
+  background: linear-gradient(90deg, var(--c) 50%, var(--c2) 50%);
+}
+.dibs-split > .dibs-icon {
+  width: 80%;
+  height: 80%;
+  color: var(--k);
+}
+.dibs-two > .dibs-icon:last-child {
+  color: var(--c2);
+}
+.dibs-split > .dibs-icon:last-child {
+  color: var(--k2);
+}
+.dibs-any {
+  background: conic-gradient(var(--rainbow));
+}
+.dibs-rent .dibs-head {
+  background: #26221c;
+  color: #fff;
+}
+.dibs-about {
+  display: block;
+  padding: 0 0.3em;
+  font-size: 0.95em;
+  line-height: 1.15;
+}
+.dibs-money {
+  align-items: center;
+  justify-content: center;
+  background: var(--c);
+}
+.dibs-money strong {
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border: 0.06em solid rgb(38 34 28 / 35%);
+  border-radius: 50%;
+  font-size: calc(var(--size) * 0.4);
+}
+.dibs-money .dibs-value {
+  position: absolute;
+  top: 0.35em;
+  left: 0.3em;
+}
+.dibs-back {
+  align-items: center;
+  justify-content: center;
+  background: #8a2f5d;
+  color: #f6cf6a;
+  font-size: calc(var(--size) * 0.26);
+  font-weight: 800;
+}
+.dibs-flying {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.dibs-empty {
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: calc(var(--size) * 1.4);
+  border: 2px dashed rgb(251 246 233 / 40%);
+  border-radius: calc(var(--size) * 0.09);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+/* Buttons around cards. */
+.dibs-slot {
+  display: block;
+  padding: 0;
+  border-radius: calc(var(--size) * 0.09);
+  background: none;
+}
+.dibs-slot:disabled {
+  opacity: 1;
+}
+.dibs-picked .dibs-card,
+.dibs-look .dibs-aim .dibs-card {
+  outline: 3px solid var(--accent);
+}
+
+.dibs-others {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: 0.6rem;
+}
+.dibs-other {
+  position: relative;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 2px solid transparent;
+  border-radius: 0.75rem;
+  background: rgb(251 246 233 / 9%);
+}
+.dibs-turn {
+  border-color: var(--accent);
+}
+.dibs-who {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dibs-who > div {
+  flex: 1;
+  min-width: 0;
+}
+.dibs-who strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dibs-who small {
+  display: flex;
+  gap: 0.7rem;
+}
+.dibs-who small > span {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.dibs-avatar {
+  flex: none;
+  width: 2.3rem;
+  height: 2.3rem;
+}
+.dibs-goal {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 0.2rem;
+  max-width: 3rem;
+}
+.dibs-goal i {
+  width: 0.7rem;
+  height: 0.95rem;
+  border: 2px solid var(--accent);
+  border-radius: 0.2rem;
+}
+.dibs-goal .dibs-on,
+.dibs-plays .dibs-on {
+  background: var(--accent);
+}
+.dibs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-height: 2.7rem;
+  margin-top: 0.5rem;
+}
+.dibs-chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.2rem;
+  width: 2.7rem;
+  height: 2.7rem;
+  padding: 0;
+  border: 2px solid rgb(251 246 233 / 35%);
+  border-radius: 0.5rem;
+  background: var(--c);
+  color: var(--k);
+  font-size: 1.15rem;
+}
+.dibs-chip.dibs-done {
+  border-color: #ffe08a;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.dibs-chip.dibs-dim {
+  opacity: 0.35;
+}
+.dibs-dots {
+  display: flex;
+  gap: 0.15rem;
+}
+.dibs-dots i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.dibs-dots .dibs-on {
+  background: currentColor;
+}
+.dibs-built {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.45rem;
+  padding: 0 0.25rem;
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+.dibs-aim {
+  border-color: #fff;
+  box-shadow: 0 0 0.7rem 0.2rem rgb(255 255 255 / 65%);
+}
+.dibs-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.dibs-note {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.dibs-table {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  min-height: 9.5rem;
+}
+.dibs-stack {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 0.3rem;
+}
+.dibs-panel {
+  display: grid;
+  flex: 0 1 34rem;
+  gap: 0.5rem;
+  justify-items: center;
+  min-width: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.9rem;
+  text-align: center;
+}
+.dibs-panel h2 {
+  font-size: 1.3rem;
+}
+.dibs-asked {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 0.4rem 1.5rem rgb(0 0 0 / 55%);
+}
+.dibs-hint meter {
+  display: block;
+  width: 15rem;
+  max-width: 100%;
+  margin: 0.4rem auto 0;
+}
+.dibs-news {
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.dibs-news > :not(:last-child) {
+  opacity: 0.7;
+}
+.dibs-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.dibs-option {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.8rem;
+}
+.dibs-plain {
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: inherit;
+}
+.dibs-plain[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--ink);
+}
+.dibs-colored {
+  border: 2px solid rgb(251 246 233 / 50%);
+  background: var(--c);
+  color: var(--k);
+}
+.dibs-look {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+}
+.dibs-look {
+  --size: 4.6rem;
+}
+.dibs-look p {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.dibs-look ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.dibs-look .dibs-plain {
+  padding: 0.3rem 0.9rem;
+}
+
+.dibs-mine {
+  --size: clamp(4rem, 8.8vmin, 5.6rem);
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 1rem;
+  min-height: calc(var(--size) * 1.4 + 3rem);
+  padding: 0.3rem 0.8rem;
+  border-radius: 0.9rem;
+  background: rgb(14 39 31 / 50%);
+}
+.dibs-mine > .dibs-goal {
+  align-self: center;
+  margin-left: auto;
+}
+.dibs-bank {
+  position: relative;
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  justify-items: center;
+  min-width: 7rem;
+  max-width: 38%;
+  border-radius: 0.5rem;
+}
+.dibs-bank.dibs-aim {
+  box-shadow: none;
+  outline: 2px dashed #fff;
+  outline-offset: 0.2rem;
+}
+.dibs-bank ul {
+  display: flex;
+  max-width: 100%;
+}
+.dibs-hand li {
+  flex: 0 1 calc(var(--size) + 0.4rem);
+  min-width: 0;
+}
+/* Notes overlap. The last one is always whole. */
+.dibs-bank li {
+  flex: 0 1 calc(var(--size) * 0.45);
+  min-width: 0.55rem;
+}
+.dibs-bank li:last-child {
+  flex: none;
+}
+.dibs-hand li:last-child {
+  flex-shrink: 0;
+}
+.dibs-tag {
+  padding: 0.1rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--c, var(--card));
+  color: var(--k, var(--ink));
+  box-shadow: 0 0 0 1.5px rgb(251 246 233 / 50%);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.dibs-piles {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 0.9rem;
+  min-width: 0;
+  overflow: auto hidden;
+  padding: 0.5rem;
+}
+.dibs-piles > .dibs-empty {
+  width: calc(var(--size) * 2);
+}
+.dibs-pile {
+  display: grid;
+  flex: none;
+  gap: 0.4rem;
+  justify-items: center;
+  border-radius: 0.5rem;
+}
+.dibs-pile li:not(:last-child) {
+  height: max(calc(var(--size) * 0.3), 1.45rem);
+}
+.dibs-pile.dibs-done .dibs-card {
+  border-color: var(--accent);
+}
+
+.dibs-hand {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 1rem;
+  padding: 0.5rem;
+  border: 2px solid transparent;
+  border-radius: 0.9rem;
+}
+.dibs-hand.dibs-turn {
+  border-color: var(--accent);
+}
+.dibs-hand ul {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  min-height: calc(var(--size) * 1.4 + 0.5rem);
+  padding-top: 0.5rem;
+}
+.dibs-raised {
+  transition: translate 0.15s;
+}
+.dibs-raised:is(:enabled:hover, .dibs-picked) {
+  translate: 0 -0.5rem;
+}
+.dibs-end {
+  display: grid;
+  flex: none;
+  gap: 0.4rem;
+  justify-items: center;
+}
+.dibs-plays {
+  display: flex;
+  gap: 0.3rem;
+}
+.dibs-plays i {
+  width: 1.1rem;
+  height: 1.5rem;
+  border: 2px solid var(--accent);
+  border-radius: 0.25rem;
+}
+
+.dibs-summary {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+.dibs-summary table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.dibs-summary :is(th, td) {
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid rgb(255 255 255 / 15%);
+  text-align: center;
+}
+.dibs-summary th:first-child {
+  text-align: left;
+}
+.dibs-summary .dibs-most {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+/* Two rows have room for everyone. */
+@media (min-width: 60.01rem) {
+  .dibs-many {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  .dibs-many .dibs-other {
+    padding: 0.3rem 0.4rem;
+  }
+  .dibs-many .dibs-avatar {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+  .dibs-many .dibs-goal i {
+    width: 0.55rem;
+    height: 0.75rem;
+  }
+  .dibs-many .dibs-chips {
+    gap: 0.25rem;
+    min-height: 2.1rem;
+    margin-top: 0.25rem;
+  }
+  .dibs-many .dibs-chip {
+    gap: 0.1rem;
+    width: 2.1rem;
+    height: 2.1rem;
+    font-size: 0.9rem;
+  }
+  .dibs-many .dibs-dots i {
+    width: 0.3rem;
+    height: 0.3rem;
+    border-width: 1px;
+  }
+}
+/* Such as a small laptop. */
+@media (min-width: 40.01rem) and (max-height: 46rem) {
+  .dibs {
+    --size: 4.2rem;
+    gap: 0.4rem;
+    padding: 0.4rem 0.8rem;
+  }
+  .dibs-table {
+    min-height: 8rem;
+  }
+  .dibs-look {
+    --size: 3.8rem;
+  }
+  .dibs-mine {
+    --size: 3.8rem;
+  }
+}
+@media (min-width: 40.01rem) and (max-height: 42rem) {
+  .dibs {
+    gap: 0.3rem;
+    padding: 0.3rem 0.8rem;
+  }
+  .dibs-other {
+    padding: 0.3rem 0.5rem;
+  }
+  .dibs-chips {
+    min-height: 2.3rem;
+    margin-top: 0.3rem;
+  }
+  .dibs-chip {
+    gap: 0.1rem;
+    width: 2.5rem;
+    height: 2.3rem;
+    font-size: 1rem;
+  }
+  .dibs-mine {
+    --size: 3.4rem;
+    min-height: 0;
+  }
+  .dibs-pile li:not(:last-child) {
+    height: 1.35rem;
+  }
+  .dibs-hand {
+    padding: 0.2rem 0.5rem;
+  }
+  .dibs-end {
+    gap: 0.2rem;
+  }
+  .dibs-finish {
+    padding: 0.35rem 0.9rem;
+  }
+}
+@media (max-width: 40rem) {
+  .dibs {
+    --size: 4.6rem;
+    gap: 0.35rem;
+    padding: 0.35rem;
+  }
+  .dibs-others {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.3rem;
+    /* With many players, this part scrolls. */
+    flex: 0 1 auto;
+    min-height: 5rem;
+    max-height: 30dvh;
+    overflow-y: auto;
+  }
+  .dibs-other {
+    padding: 0.3rem;
+  }
+  .dibs-avatar {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+  .dibs-who {
+    gap: 0.35rem;
+    font-size: 0.85rem;
+  }
+  .dibs-who small {
+    gap: 0.5rem;
+    font-size: 0.75rem;
+  }
+  .dibs-goal i {
+    width: 0.5rem;
+    height: 0.7rem;
+  }
+  .dibs-chips {
+    min-height: 2.1rem;
+    margin-top: 0.3rem;
+    gap: 0.25rem;
+  }
+  .dibs-chip {
+    width: 2.1rem;
+    height: 2.1rem;
+    font-size: 0.9rem;
+  }
+  .dibs-dots i {
+    width: 0.3rem;
+    height: 0.3rem;
+    border-width: 1px;
+  }
+  .dibs-table {
+    flex: 1 0 auto;
+    gap: 0.3rem;
+    min-height: 7rem;
+  }
+  .dibs-stack {
+    --size: 2.7rem;
+  }
+  .dibs-stack small {
+    font-size: 0.7rem;
+  }
+  .dibs-stack > .dibs-empty {
+    font-size: 0.65rem;
+  }
+  /* What there is to choose from needs the room. */
+  .dibs-busy > .dibs-stack {
+    display: none;
+  }
+  .dibs-panel {
+    flex: 1;
+    gap: 0.3rem;
+    padding: 0.4rem;
+  }
+  .dibs-panel h2 {
+    font-size: 1.05rem;
+  }
+  .dibs-hint,
+  .dibs-news {
+    font-size: 0.8rem;
+  }
+  .dibs-news > :not(:last-child) {
+    display: none;
+  }
+  .dibs-buttons {
+    gap: 0.3rem;
+  }
+  .dibs-option {
+    padding: 0.4rem 0.55rem;
+    font-size: 0.85rem;
+  }
+  .dibs-look {
+    --size: 3.4rem;
+  }
+  .dibs-mine {
+    --size: 3.5rem;
+    gap: 0.4rem;
+    min-height: 0;
+    padding: 0.35rem;
+  }
+  .dibs-mine > .dibs-goal {
+    display: none;
+  }
+  .dibs-bank {
+    min-width: 4rem;
+  }
+  .dibs-piles {
+    gap: 0.4rem;
+    padding: 0.25rem;
+  }
+  .dibs-tag {
+    padding: 0.05rem 0.4rem;
+    font-size: 0.7rem;
+  }
+  .dibs-hand {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0.3rem;
+    padding: 0.3rem;
+  }
+  .dibs-hand ul {
+    min-height: calc(var(--size) * 1.4);
+    padding-top: 0;
+  }
+  .dibs-raised:is(:enabled:hover, .dibs-picked) {
+    translate: none;
+  }
+  .dibs-end {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.85rem;
+  }
+  .dibs-finish {
+    padding: 0.4rem 0.9rem;
+  }
+  .dibs-plays i {
+    width: 0.8rem;
+    height: 1.1rem;
+  }
+}
+@media (max-width: 60rem) and (max-height: 30rem) and (orientation: landscape) {
+  .dibs {
+    --size: 3rem;
+    display: grid;
+    grid-template: "others table" minmax(0, 1fr) "others mine" auto "others hand" auto / 10.5rem minmax(
+        0,
+        1fr
+      );
+    gap: 0.25rem;
+    padding: 0.25rem;
+  }
+  .dibs-others {
+    grid-area: others;
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 0.25rem;
+    overflow-y: auto;
+  }
+  .dibs-watching {
+    grid-template: "others" minmax(0, 1fr) "table" auto / minmax(0, 1fr);
+  }
+  .dibs-watching .dibs-others {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .dibs-other {
+    padding: 0.2rem;
+  }
+  .dibs-avatar {
+    display: none;
+  }
+  .dibs-who {
+    font-size: 0.8rem;
+  }
+  .dibs-who small {
+    font-size: 0.75rem;
+  }
+  .dibs-goal i {
+    width: 0.45rem;
+    height: 0.65rem;
+  }
+  .dibs-chips {
+    min-height: 1.8rem;
+    margin-top: 0.15rem;
+    gap: 0.2rem;
+  }
+  .dibs-chip {
+    gap: 0.1rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    font-size: 0.8rem;
+  }
+  .dibs-dots i {
+    width: 0.25rem;
+    height: 0.25rem;
+    border-width: 1px;
+  }
+  .dibs-table {
+    grid-area: table;
+    gap: 0.4rem;
+    align-items: safe center;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .dibs-rents {
+    gap: 0;
+    font-size: 0.55rem;
+  }
+  .dibs-stack {
+    --size: 2.3rem;
+  }
+  .dibs-stack > :is(small, .dibs-empty) {
+    font-size: 0.65rem;
+  }
+  .dibs-panel {
+    gap: 0.2rem;
+    padding: 0.2rem 0.5rem;
+  }
+  .dibs-panel h2 {
+    font-size: 0.95rem;
+  }
+  .dibs-hint {
+    font-size: 0.75rem;
+  }
+  .dibs-news,
+  .dibs-busy .dibs-hint {
+    display: none;
+  }
+  .dibs-buttons {
+    gap: 0.25rem;
+  }
+  .dibs-option {
+    padding: 0.2rem 0.5rem;
+    font-size: 0.8rem;
+  }
+  .dibs-look {
+    --size: 2.6rem;
+    gap: 0.2rem;
+  }
+  .dibs-pile li:not(:last-child) {
+    height: 1rem;
+  }
+  .dibs-pile .dibs-head {
+    height: 1.9em;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .dibs-mine {
+    --size: 2.7rem;
+    grid-area: mine;
+    gap: 0.4rem;
+    min-height: 0;
+    padding: 0.2rem 0.4rem;
+  }
+  .dibs-piles {
+    gap: 0.4rem;
+    padding: 0.2rem;
+  }
+  .dibs-bank,
+  .dibs-pile {
+    gap: 0.15rem;
+  }
+  .dibs-tag {
+    padding: 0 0.35rem;
+    font-size: 0.65rem;
+  }
+  .dibs-hand {
+    grid-area: hand;
+    gap: 0.4rem;
+    padding: 0.2rem;
+  }
+  .dibs-hand ul {
+    min-height: calc(var(--size) * 1.4);
+    padding-top: 0;
+  }
+  .dibs-raised:is(:enabled:hover, .dibs-picked) {
+    translate: none;
+  }
+  .dibs-end {
+    gap: 0.2rem;
+    font-size: 0.75rem;
+  }
+  .dibs-finish {
+    padding: 0.3rem 0.6rem;
+  }
+  .dibs-plays i {
+    width: 0.6rem;
+    height: 0.85rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dibs * {
+    transition: none;
+  }
+}
