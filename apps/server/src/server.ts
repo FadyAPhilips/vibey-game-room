@@ -9,6 +9,7 @@ import { createAuth } from './auth.ts';
 import type { Config } from './config.ts';
 import { creationRoutes } from './creations/routes.ts';
 import { createCreationStore } from './creations/store.ts';
+import { crownsRoutes } from './crowns.ts';
 import { openDatabase } from './db/index.ts';
 import { friendRoutes } from './friends/routes.ts';
 import { createFriendStore } from './friends/store.ts';
@@ -120,6 +121,7 @@ export function createServer(
     c.json({ discord: Boolean(config.discord), email: Boolean(config.sendMail) }),
   );
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+  if (config.crowns) app.route('/api/crowns', crownsRoutes(db, config.crowns, getUserId));
   app.route('/api/rooms', roomRoutes(store, live.publish, getUserId, config.appUrl));
 
   const showInRooms = (userId: string) => {

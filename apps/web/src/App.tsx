@@ -6,6 +6,7 @@ import { TopBar } from './components/TopBar.tsx';
 import { FriendsProvider } from './friends.tsx';
 import { AddFriend } from './pages/AddFriend.tsx';
 import { Changelog } from './pages/Changelog.tsx';
+import { ContinueToCrowns } from './pages/ContinueToCrowns.tsx';
 import { Creations } from './pages/Creations.tsx';
 import { EditCreation } from './pages/EditCreation.tsx';
 import { Friends } from './pages/Friends.tsx';
@@ -40,6 +41,8 @@ export function App() {
   }
   // The address is kept, so an invite link still works after signing in.
   if (!session) return <SignIn />;
+
+  if (pathname === '/continue-to-crowns') return <ContinueToCrowns />;
 
   const { id, image } = session.user;
   return (

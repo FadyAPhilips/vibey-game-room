@@ -59,8 +59,9 @@ jobs:
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
           DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          CROWNS_SECRET: ${{ secrets.CROWNS_SECRET }}
         run: |
-          for name in DATABASE_URL SMTP_HOST SMTP_USER SMTP_PASSWORD EMAIL_FROM DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET; do
+          for name in DATABASE_URL SMTP_HOST SMTP_USER SMTP_PASSWORD EMAIL_FROM DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET CROWNS_SECRET; do
             value=$(tr -d '[:space:]' <<< "${!name}")
             if [ -n "$value" ]; then printf '%s=%s\n' "$name" "$value"; fi
           done | flyctl secrets import --stage --app "$APP"
