@@ -55,3 +55,8 @@ Add these to GitHub like the others, then re-run the latest run on `main`. To re
 1. Create an application in the [Discord developer portal](https://discord.com/developers/applications).
 2. Under OAuth2, add the redirect `https://vibey-game-room.fly.dev/api/auth/callback/discord`.
 3. Add its client ID as `DISCORD_CLIENT_ID` and its client secret as `DISCORD_CLIENT_SECRET`.
+
+**Signing in to Crowns of Aldrion.** Its "Continue with Vibey Game Room" button ([0025](decisions/0025-crowns-sign-in.md)) works once both repositories have the same secret:
+
+1. Make a long random password, for example with a password manager.
+2. Add it here as `CROWNS_SECRET`, and in the Crowns repository as `GAME_ROOM_CLIENT_SECRET`.

@@ -19,6 +19,8 @@ export interface Config {
   /** The most the server may send in a month. The site closes for the rest of it after that. */
   monthlyBytes?: number;
   discord?: { clientId: string; clientSecret: string };
+  /** Crowns of Aldrion, where players can sign in with their account from here. */
+  crowns?: { url: string; secret: string };
 }
 
 /** Stops the server from starting with a limit it can't read, rather than having none. */
@@ -44,6 +46,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const clientId = env.DISCORD_CLIENT_ID;
   const clientSecret = env.DISCORD_CLIENT_SECRET;
+  const { CROWNS_URL: crownsUrl, CROWNS_SECRET: crownsSecret } = env;
   return {
     databaseUrl: required('DATABASE_URL'),
     port: Number(env.PORT ?? 3001),
@@ -55,5 +58,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     addressHeader: env.ADDRESS_HEADER || undefined,
     monthlyBytes: monthlyBytesFrom(env.MONTHLY_GB),
     discord: clientId && clientSecret ? { clientId, clientSecret } : undefined,
+    crowns: crownsUrl && crownsSecret ? { url: crownsUrl, secret: crownsSecret } : undefined,
   };
 }

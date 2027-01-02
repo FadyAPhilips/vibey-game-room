@@ -28,5 +28,6 @@ One short file per decision. To change an accepted decision, add a new record an
 | [0022](0022-sharing.md)              | Sharing maps and decks, and copying played maps   | Accepted |
 | [0023](0023-chat.md)                 | Writing to each other during a match              | Accepted |
 | [0024](0024-version-numbers.md)      | Version numbers and the changelog                 | Accepted |
+| [0025](0025-crowns-sign-in.md)       | Signing in to Crowns of Aldrion with an account   | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.
