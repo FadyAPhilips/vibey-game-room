@@ -132,7 +132,7 @@ The rules are in the [spec](games/moja.md).
 Ideas that need fleshing out before anyone builds them, in the order they build on each other.
 
 - [x] Spectators: anyone with the link can watch, unless the host turns it off, and sees only what is public ([0020](decisions/0020-spectators.md))
-- [ ] Spectators in Moja
+- [ ] Spectators in Moja ([draft, with questions to answer](games/moja-spectators.md))
 - [x] A game log to write to each other in, for every game ([0023](decisions/0023-chat.md))
 - [ ] Chat in the setup room
 - [ ] Groups: people who always play together, with a scoreboard for each game and across all games
