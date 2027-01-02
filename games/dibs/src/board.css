@@ -804,8 +804,8 @@
     gap: 0.3rem;
   }
   .dibs-option {
-    padding: 0.4rem 0.55rem;
-    font-size: 0.85rem;
+    padding: 0.4rem;
+    font-size: 0.8rem;
   }
   .dibs-look {
     --size: 3.4rem;
